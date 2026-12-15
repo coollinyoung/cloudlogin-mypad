@@ -1,4 +1,5 @@
 import { CompactEncrypt, importJWK } from "jose";
+import {approved} from "../pilot/address.mjs";
 export const safe = (s) =>
   String(s).replace(
     /[<>"'&]/g,
@@ -54,8 +55,8 @@ export function schoolFlow({
       !h ||
       !h.school ||
       !proof.test(h.hash) ||
-      !/^https:\/\/[^/]+$/.test(h.origin) ||
-      new URL(h.origin).origin !== h.origin
+      (h.desktop!==true&&(!/^https:\/\/[^/]+$/.test(h.origin) ||
+      new URL(h.origin).origin !== h.origin))
     )
       return null;
     return h;
@@ -70,11 +71,32 @@ export function schoolFlow({
     return h && token && (await digest(token)) === h.hash ? h : null;
   };
   const missing = () => json({ error: "invalid_or_expired" }, 410);
+  async function certificate(ticket){
+    const row=await find(db,"SELECT * FROM pilot_ca WHERE token=? AND expires>?",await digest(ticket),stamp());
+    const h=row&&host(row.host);
+    if(!h?.desktop||await digest(JSON.stringify(h))!==row.registration)return missing();
+    return new Response(Uint8Array.from(atob(row.der),c=>c.charCodeAt(0)),{headers:{...headers,"Content-Type":"application/x-x509-ca-cert","Content-Disposition":'inline; filename="MyPad-Pilot.cer"',"Referrer-Policy":"no-referrer"}});
+  }
   async function api(path) {
     const h = await verifyHost();
     if (!h) return json({ error: "host_denied" }, 403);
     const f = await form(req);
     if (!f) return json({ error: "format" }, 400);
+    if(path==='/v2/cert'){
+      if(h.desktop!==true)return json({error:'host_denied'},403);
+      const der=f.get("der");
+      if(f.get("revoke")==="1"){
+        await change(db,"DELETE FROM pilot_ca WHERE host=? AND token=?",h.id,await digest(f.get("ticket")||""));
+        return json({revoked:true});
+      }
+      if(!der||der.length>4096||!/^[A-Za-z0-9+/]{700,}={0,2}$/.test(der)||der.length%4)return json({error:'invalid_certificate'},400);
+      const bytes=atob(der);
+      if(bytes.slice(0,2)!=='\x30\x82'||bytes.charCodeAt(2)*256+bytes.charCodeAt(3)+4!==bytes.length||!bytes.includes('MyPad Pilot CA '))return json({error:'invalid_certificate'},400);
+      const ticket=random(),expires=stamp()+600;
+      await db.prepare("DELETE FROM pilot_ca WHERE expires<=?").bind(stamp()).run();
+      await change(db,"INSERT OR REPLACE INTO pilot_ca(host,token,registration,der,expires) VALUES(?,?,?,?,?)",h.id,await digest(ticket),await digest(JSON.stringify(h)),der,expires);
+      return json({ticket,expires});
+    }
     if (path === "/v2/create") {
       const mode = f.get("mode"),
         binding = f.get("binding"),
@@ -85,7 +107,7 @@ export function schoolFlow({
         !proof.test(binding) ||
         !proof.test(x) ||
         !proof.test(y) ||
-        h.origin !== f.get("origin")
+        !approved(h,f.get("origin"))
       )
         return json({ error: "invalid_request" }, 400);
       const publicKey = { kty: "EC", crv: "P-256", x, y };
@@ -109,7 +131,7 @@ export function schoolFlow({
         await digest(claim),
         binding,
         mode,
-        JSON.stringify(publicKey),
+        JSON.stringify(h.desktop?{...publicKey,origin:f.get('origin')}:publicKey),
         expires,
       );
       return json({ id, launch, claim, expires });
@@ -148,9 +170,10 @@ export function schoolFlow({
   async function registered(row) {
     if (!row) return null;
     const h = host(row.host);
-    return h && row.registration === (await digest(JSON.stringify(h)))
-      ? h
-      : null;
+    if(!h||row.registration!==(await digest(JSON.stringify(h))))return null;
+    if(!h.desktop)return h;
+    const origin=JSON.parse(row.pub).origin;
+    return approved(h,origin)?{...h,origin}:null;
   }
   async function launch(code, flow) {
     if (!proof.test(code)) return null;
@@ -202,7 +225,8 @@ export function schoolFlow({
       expires: row.expires,
       profile,
     };
-    const pub = await importJWK(JSON.parse(row.pub), aes.alg);
+    const {origin:ignored,...key}=JSON.parse(row.pub);
+    const pub = await importJWK(key, aes.alg);
     const box = await new CompactEncrypt(
       new TextEncoder().encode(JSON.stringify(data)),
     )
@@ -299,5 +323,5 @@ export function schoolFlow({
     );
     return response;
   }
-  return { api, launch, query, preview, finish };
+  return { api, launch, query, preview, finish,certificate };
 }

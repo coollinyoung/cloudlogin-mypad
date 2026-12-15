@@ -63,6 +63,12 @@ export class Broker {
     }
     deny("暫時無法連線到 Google 共用登入站。可以重試或改用新北市教育帳號。");
   }
+  async publishCA(der){
+    const {ticket,expires}=await this.#api('cert',{der});
+    if(!proof(ticket)||!Number.isInteger(expires))deny();
+    return {ticket,expires,url:this.site+'/ipad/'+ticket+'.cer'};
+  }
+  revokeCA(ticket){return this.#api('cert',{revoke:'1',ticket});}
   prune() {
     for (const [id, p] of this.#attempts)
       if (p.expires <= now()) this.#attempts.delete(id);

@@ -58,6 +58,10 @@ export function patch(dir) {
     ],
     ["    prepareUpdate:", "    pilot,\n    prepareUpdate:"],
     ["store.prune();", "store.prune(); pilot.broker.prune();"],
+    ["res.json({ ok: true, value });",`if(value?.token&&value.identity&&["finishSchoolLogin","finishNtpcBrowserLogin","finishLogin"].includes(name)) authOptions.onSignedIn?.(value.identity.authProvider);
+      res.json({ ok: true, value });`],
+    ['const maintenance = maintenanceGate(app,',`app.use((req,res,next)=>{if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))return res.status(403).end();next()});
+    const maintenance = maintenanceGate(app,`],
   ]);
   edit("server/identity-links.mjs", [
     ['emailVerified: provider === "google"', "emailVerified: false"],

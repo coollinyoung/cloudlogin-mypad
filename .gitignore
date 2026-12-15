@@ -17,3 +17,11 @@ results/
 *.p12
 wrangler.jsonc.tmp
 *.secret*
+*.cer
+*.der
+*.p7b
+*.bin
+enrol.json
+allowed-ip.txt
+*.exe
+*.blockmap

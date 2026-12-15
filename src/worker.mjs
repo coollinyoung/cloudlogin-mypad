@@ -292,13 +292,15 @@ export function makeService(keys) {
               notice,
           );
         }
+        const download=path.match(/^\/ipad\/([\w-]{43})\.cer$/);
         if (
-          ![
+          !download&&![
             "/begin",
             "/auth/google/callback",
             "/lab/create",
             "/lab/check",
             "/v2/create",
+            "/v2/cert",
             "/v2/confirm",
             "/v2/return",
             "/v2/redeem",
@@ -306,7 +308,7 @@ export function makeService(keys) {
           ].includes(path)
         )
           return json({ error: "not_found" }, 404);
-        if (req.method !== (path === "/v2/return" ? "GET" : "POST"))
+        if (req.method !== (download||path === "/v2/return" ? "GET" : "POST"))
           return json({ error: "method" }, 405);
         if (!configured) return json({ error: "not_configured" }, 503);
         if (path.startsWith("/lab/")) return await relay(req, env, path);
@@ -323,6 +325,7 @@ export function makeService(keys) {
           sessionCookie,
           headers,
         });
+        if(download)return pilot.certificate(download[1]);
         if (path === "/begin") return await begin(req, env, pilot);
         if (path === "/v2/confirm" || path === "/v2/return")
           return await pilot.finish(path, cookie(req, cookieName));

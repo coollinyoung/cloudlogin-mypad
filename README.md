@@ -1,10 +1,14 @@
 # MyPad 校園共用登入試辦版
 
-在 Windows 教師主機上，讓校內瀏覽器使用 **Google 帳號** 或 **新北市教育帳號** 進入「我的看板」。以 [MyPad 通用本機版 v1.0.44](https://github.com/coollinyoung/mypad-standalone/tree/ae4e3f9fb008848136db457431b194a7e239992b) 為基礎，在獨立資料夾建置，使用獨立資料庫。尚未發行正式版或 Windows 安裝程式。
+在 Windows 教師主機上，讓校內瀏覽器使用 **Google 帳號** 或 **新北市教育帳號** 進入「我的看板」。以 [MyPad 通用本機版 v1.0.44](https://github.com/coollinyoung/mypad-standalone/tree/ae4e3f9fb008848136db457431b194a7e239992b) 為基礎，在獨立資料夾建置，使用獨立資料庫。
 
-**目前只供受邀成人測試。** [公開測試站](https://mypad-login-lab.pages.dev/) 用來確認 Google 登入是否正常。要看見兩個入口、回到班級和測試連結帳號，請從試辦主機開啟。公開站不提供班級看板。現階段只登記了本機示範主機。
+**Windows x64 試辦版 0.3.0-beta.1**　[安裝、校內 IP 偵測、iPad 雙碼與憑證操作](docs/WINDOWS-PILOT.md)。開啟「MyPad 共用登入試辦版」，按「啟動並產生 QR Code」。首次在 iPad 掃左碼設定 HTTPS，再掃右碼開啟看板。
 
-[安裝與試辦步驟](docs/PILOT.md) · [驗收紀錄及交接事項](docs/ACCEPTANCE.md) · [隱私權說明](https://mypad-login-lab.pages.dev/privacy)
+2026 年 12 月 15 日，使用者回報校內 iPad Safari 實測兩個入口都已進入「我的看板」。自動測試 23 項、線上服務檢查 24 項均通過。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
+
+**目前只供受邀成人測試。** [公開測試站](https://mypad-login-lab.pages.dev/) 用來確認 Google 登入是否正常。要看見兩個入口、回到班級和測試連結帳號，請從已登記的試辦主機開啟。公開站不提供班級看板。安裝檔不含主機密鑰。尚未發布為 MyPad 正式版。
+
+[維運及命令列手冊](docs/PILOT.md) · [驗收紀錄及交接事項](docs/ACCEPTANCE.md) · [隱私權說明](https://mypad-login-lab.pages.dev/privacy)
 
 ## 使用方式
 
@@ -33,6 +37,8 @@ npm.cmd run build
 npm.cmd test
 npm.cmd run prepare:board
 npm.cmd run test:board
+npm.cmd run test:windows
+npm.cmd run build:windows
 ```
 
 看板建置程式優先使用同層的 `mypad-standalone` 或 `MYPAD_SOURCE` 指定的 Git 儲存庫。找不到指定提交時會在 `.local/` 內從 GitHub 取得並核對標籤。只匯出建置需要的檔案，不切換原始分支。共用服務由 `src/worker.mjs` 提供，教師主機由 `pilot/start.mjs` 啟動。平台管理者另行登記主機後才能連接測試站。

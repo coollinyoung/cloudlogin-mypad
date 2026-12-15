@@ -16,7 +16,8 @@ const pem = await generate([{ name: "commonName", value: "localhost" }], {
   algorithm: "sha256",
 });
 const tls = { cert: pem.cert, key: pem.private };
-async function setup(t, offline = false) {
+async function setup(t, offline = false, testProvider = false) {
+  const indicators = [];
   const temp = mkdtempSync(path.join(tmpdir(), "mypad-pilot-"));
   const proxy = createServer(tls, async (req, res) => {
     const input = new Request(new URL(req.url, site), {
@@ -51,7 +52,8 @@ async function setup(t, offline = false) {
     tls,
     authOptions: {
       pilot: f.brokers[0],
-      ...(offline
+      onSignedIn: (provider) => indicators.push(provider),
+      ...(offline || testProvider
         ? {
             verifyNtpc: async (params) =>
               assert.equal(params["openid.sig"], "local-test-only"),
@@ -95,7 +97,19 @@ async function setup(t, offline = false) {
     );
     return rpc("finishSchoolLogin", args, undefined, boardId);
   }
-  return { site, app, f, auth, store, pilot, boards, origin, enter, rpc };
+  return {
+    site,
+    app,
+    f,
+    auth,
+    store,
+    pilot,
+    boards,
+    origin,
+    enter,
+    rpc,
+    indicators,
+  };
 }
 test("Direct NTPC adapter remains independent when Google relay is unavailable (simulated provider)", async (t) => {
   const { app, auth, origin, enter } = await setup(t, true);
@@ -228,7 +242,11 @@ for (const model of [
     "Isolated MyPad board · Google popup and direct NTPC coexist · " + model,
     { timeout: 45000 },
     async (t) => {
-      const { app, site, origin, store, f } = await setup(t);
+      const { app, site, origin, store, f, indicators } = await setup(
+        t,
+        false,
+        true,
+      );
       app.boards.initialize({
         sub: "ntpc:mock-teacher",
         name: "測試教師",
@@ -358,13 +376,57 @@ for (const model of [
       assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM pilot").get().n, 0);
       await main.reload();
       await main.locator("#homeGreeting").waitFor({ state: "visible" });
+      assert.deepEqual(indicators, ["google"]);
+      if (model === "iPad Mini") {
+        await main.locator("#homeLogout").click();
+        await ntpc.waitFor({ state: "visible" });
+        await ctx.route("https://openid.ntpc.edu.tw/**", (route) => {
+          const url = new URL(route.request().url());
+          const back = new URL(url.searchParams.get("openid.return_to"));
+          assert.equal(back.origin, origin);
+          const subject = url.origin + "/OpenId/simulated";
+          const fields = {
+            ns: "http://specs.openid.net/auth/2.0",
+            mode: "id_res",
+            op_endpoint: url.origin + url.pathname,
+            return_to: back.href,
+            claimed_id: subject,
+            identity: subject,
+            assoc_handle: "test",
+            response_nonce: new Date().toISOString() + random(),
+            "sreg.fullname": "新北試辦教師",
+            sig: "local-test-only",
+            signed:
+              "op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle,sreg.fullname",
+          };
+          for (const [key, value] of Object.entries(fields))
+            back.searchParams.set("openid." + key, value);
+          return route.fulfill({
+            contentType: "text/html",
+            body:
+              "<script>location.replace(" +
+              JSON.stringify(back.href) +
+              ")</script>",
+          });
+        });
+        await ntpc.click();
+        await main.locator("#homeGreeting").waitFor({ state: "visible" });
+        assert.match(
+          await main.locator("#homeGreeting").innerText(),
+          /新北試辦教師/,
+        );
+        assert.deepEqual(indicators, ["google", "ntpc"]);
+      }
       await main.locator("#homeJoin").click();
       await main.locator("#homeJoinCode").fill(store.board("").meta.joinCode);
       await main.locator("#homeJoinSubmit").click();
       await main.waitForURL(origin + "/?view=board");
       assert.equal(
-        store.board("").data.members.filter((m) => m.sub.startsWith("google:"))
-          .length,
+        store
+          .board("")
+          .data.members.filter((m) =>
+            m.sub.startsWith(model === "iPad Mini" ? "ntpc:" : "google:"),
+          ).length,
         1,
       );
     },

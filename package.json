@@ -8,7 +8,9 @@
     "test": "node --test test/*.test.mjs",
     "lan": "node pilot/start.mjs",
     "prepare:board": "node tools/prepare-board.mjs",
-    "test:board": "node --test pilot-test/*.test.mjs"
+    "test:board": "node --test pilot-test/*.test.mjs",
+    "build:windows": "node tools/build-pilot.mjs",
+    "test:windows": "node --test desktop-test/*.test.mjs"
   },
   "keywords": [],
   "author": "",
@@ -17,8 +19,11 @@
   "devDependencies": {
     "@napi-rs/keyring": "1.3.0",
     "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
     "miniflare": "5.20261208.1",
+    "node-forge": "1.4.4",
     "playwright": "1.66.0",
+    "pngjs": "7.0.0",
     "prettier": "3.10.2",
     "qrcode": "1.5.4",
     "selfsigned": "5.5.0",

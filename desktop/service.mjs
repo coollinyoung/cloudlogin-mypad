@@ -1,0 +1,104 @@
+import path from 'node:path';
+import {readFileSync,writeFileSync,renameSync,unlinkSync,existsSync,mkdirSync} from 'node:fs';
+import {randomBytes,X509Certificate} from 'node:crypto';
+import {get} from 'node:https';
+import QRCode from 'qrcode';
+import {startServer} from '../.local/board/src/server/server.mjs';
+import {Broker,proof} from '../pilot/broker.mjs';
+import {PORT,approved} from '../pilot/address.mjs';
+import {issue,inspect} from './tls.mjs';
+import {discover,restrict,connected} from './interfaces.mjs';
+
+export const qr=url=>QRCode.toDataURL(url,{margin:4,width:460,errorCorrectionLevel:'M',color:{dark:'#112d42',light:'#ffffff'}});
+export function vault(directory,crypto){
+ mkdirSync(directory,{recursive:true});
+ if(!crypto.isEncryptionAvailable())throw Error('無法使用 Windows 使用者加密，未啟動試辦服務。');
+ function write(file,value){
+  const encrypted=crypto.encryptString(JSON.stringify(value));
+  const dest=path.join(directory,file),temp=dest+'.'+randomBytes(8).toString('hex');
+  writeFileSync(temp,encrypted,{flag:'wx'});renameSync(temp,dest);
+ }
+ function read(file){
+  const dest=path.join(directory,file);
+  if(!existsSync(dest))return null;
+  return JSON.parse(crypto.decryptString(readFileSync(dest)));
+ }
+ function enrol(source){
+  const h=JSON.parse(readFileSync(source,'utf8'));
+  if(!h?.desktop||!proof(h.key)||!/^[a-z][a-z0-9-]{2,39}$/.test(h.id)||!h.school||!h.label)throw Error('請使用試辦主機專用登記檔。');
+  const old=read('host.bin');
+  if(old&&old.id!==h.id)throw Error('此電腦已登記，不能替換為其他主機。');
+  write('host.bin',{desktop:true,id:h.id,key:h.key,school:h.school,label:h.label});
+ }
+ const seed=path.join(directory,'enrol.json');
+ if(existsSync(seed)&&!read('host.bin')){enrol(seed);if(read('host.bin'))unlinkSync(seed)}
+ return {read,write,enrol};
+}
+export async function checkHealth(origin,ca){
+ return new Promise((resolve,reject)=>{
+   const req=get(origin+'/health',{ca,agent:false,rejectUnauthorized:true,timeout:6000},res=>{
+     let data='';res.on('data',b=>data+=b);
+     res.on('end',()=>{try{const v=JSON.parse(data);if(!v.ok||v.version!=='1.0.44-login.1')throw Error();resolve(v.version)}catch{reject(Error('看板健康檢查失敗。'))}});
+   });req.on('timeout',()=>req.destroy(Error('看板連線逾時。')));req.on('error',reject);
+ });
+}
+export function controller({directory,crypto,notify,base,simulate=false}){
+ const secret=vault(directory,crypto);
+ let active=null;
+ const extra=path.join(directory,'allowed-ip.txt');
+ const host=()=>simulate?{id:'smoke-lab',key:randomBytes(32).toString('base64url'),school:'本機自動檢測',desktop:true}:secret.read('host.bin');
+ const extraIP=()=>existsSync(extra)?readFileSync(extra,'utf8').trim():undefined;
+ async function scan(){
+  const h=host();
+  return {registered:!!h,school:h?.school,rows:simulate?[{ip:'127.0.0.1',bits:24,name:'本機自動檢測'}]:await discover(extraIP())};
+ }
+ async function stop(){
+   const a=active;if(!a)return;
+   active=null;clearInterval(a.watch);
+   await a.app.close();
+   if(a.ticket)await a.broker.revokeCA(a.ticket).catch(()=>{});
+ }
+ async function renew(){
+  const a=active;if(!a)throw Error('請先啟動試辦看板。');
+  if(simulate)return {};
+  const published=await a.broker.publishCA(a.info.der);
+  if(a!==active){await a.broker.revokeCA(published.ticket).catch(()=>{});throw Error('已停止試辦。')}
+  a.ticket=published.ticket;
+  return {certificate:await qr(published.url),until:published.expires*1000};
+ }
+ async function start(ip,ipad){
+  if(active)throw Error('請先停止目前看板。');
+  const h=host();if(!h)throw Error('請先匯入試辦主機登記檔。');
+  const row=(await scan()).rows.find(v=>v.ip===ip);
+  const origin='https://'+ip+':'+PORT;
+  if(!row||(!simulate&&!approved({...h,extraIP:extraIP()},origin)))throw Error('網路位址已變動，請重新偵測。');
+  const allow=restrict(row,ipad),broker=new Broker({...h,origin});
+  const file='tls-'+ip+'.bin';
+  let material=secret.read(file),info;
+  try{if(material)info=inspect(material,ip)}catch{}
+  if(!info){
+    material=await issue(ip);info=inspect(material,ip);
+    secret.write(file,material);
+  }
+  const certFile=path.join(directory,info.name+'.cer');
+  writeFileSync(certFile,new X509Certificate(material.ca).raw);
+  if(!connected(ip))throw Error('位址已變動，請重新偵測。');
+  const root=path.join(directory,'boards',h.id);
+  const app=await startServer({directory:root,dist:path.join(base,'.local/board/dist'),port:PORT,host:ip,
+    tls:{cert:material.cert,key:material.key,minVersion:'TLSv1.2'},
+    authOptions:{pilot:broker,allow,onSignedIn:provider=>notify({provider,at:Date.now()})}});
+  try{
+    if(!app.auth.ready())app.boards.initialize({sub:'pilot:'+randomBytes(32).toString('hex'),name:'試辦教室',email:'',emailVerified:false});
+    const version=await checkHealth(origin,material.ca);
+    const url=origin+'/?view=home';
+    const result={origin,version,ip,url,board:await qr(url),name:info.name,fingerprint:info.fingerprint,expiry:info.expiry,code:app.store.board('').meta.joinCode};
+    const watch=setInterval(()=>{if(!connected(ip)||Date.now()>=info.expiry){
+      void stop().catch(()=>{});notify({offline:true});
+    }},5000);
+    active={app,info,broker,watch,certFile};
+    try{Object.assign(result,await renew())}catch{result.failed=true}
+    return result;
+  }catch(e){await app.close();throw e}
+ }
+ return {start,scan,stop,renew,importFile:secret.enrol,certificate:()=>active?.certFile};
+}

@@ -14,3 +14,10 @@ CREATE TABLE IF NOT EXISTS pilot (
  CHECK(stage IN ('new','started','confirm','approved'))
 );
 CREATE INDEX IF NOT EXISTS pilot_expiry ON pilot(expires);
+CREATE TABLE IF NOT EXISTS pilot_ca (
+ host TEXT PRIMARY KEY NOT NULL,
+ token TEXT NOT NULL UNIQUE,
+ registration TEXT NOT NULL,
+ der TEXT NOT NULL,
+ expires INTEGER NOT NULL
+);
