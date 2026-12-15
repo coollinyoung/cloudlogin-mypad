@@ -17,6 +17,7 @@ const encode = (bytes) =>
 const random = () => encode(crypto.getRandomValues(new Uint8Array(32)));
 const digest = async (str) =>
   encode(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str)));
+import { schoolDisplay, roomDisplay } from "../pilot/product.mjs";
 const cookieName = "__Host-mypad_lab";
 const sessionCookie = (s, life) =>
   `${cookieName}=${s}; Path=/; Max-Age=${life}; HttpOnly; Secure; SameSite=None`;
@@ -44,7 +45,7 @@ const json = (data, status = 200) => Response.json(data, { status, headers });
 const fail = (status = 400) =>
   page(
     "這次登入未完成",
-    "<p>請回到原來的分頁，重新開始測試。若多次失敗，請確認瀏覽器允許網站 Cookie，並請管理者檢查 Google 登入設定。</p>",
+    "<p>請回到原來的分頁，重新登入。若多次失敗，請確認瀏覽器允許網站 Cookie，並請管理者檢查 Google 登入設定。</p>",
     status,
     sessionCookie("", 0),
   );
@@ -146,10 +147,10 @@ async function begin(req, env, pilot) {
     if (!h) return fail(410);
     school =
       "<aside><strong>" +
-      safe(h.school) +
+      safe(schoolDisplay(h.school)) +
       "</strong> · " +
-      safe(h.label) +
-      "<br>請只使用成人試辦帳號。確認後才會將基本身分交回這部校內主機。</aside>";
+      safe(roomDisplay(h.label)) +
+      "<br>請使用獲准的成人帳號。確認後才會將基本身分交回這部校內主機。</aside>";
   } else if (pair !== null) {
     if (!tokenRE.test(pair)) return fail();
     const claim = await run(
@@ -177,12 +178,12 @@ async function begin(req, env, pilot) {
   }
   const nonce = await digest("gis:" + flow);
   return page(
-    "選擇測試帳號",
+    "選擇 Google 帳號",
     school +
       `<p>點選 Google 按鈕，在同一個分頁完成驗證。請於五分鐘內完成。</p>
  <div id="g_id_onload" data-client_id="${env.GOOGLE_CLIENT_ID}" data-login_uri="${env.PUBLIC_ORIGIN}/auth/google/callback" data-nonce="${nonce}" data-ux_mode="redirect" data-auto_prompt="false" data-auto_select="false" data-itp_support="false"></div>
  <div class="g_id_signin" data-size="large" data-theme="outline" data-shape="pill" data-text="signin_with" data-locale="zh_TW"></div>
- <aside>沒有出現按鈕？請確認能連線到 Google。若 Google 顯示學校政策限制，請聯絡資訊組核對 MyPad Login Lab 的基本登入權限。也可回原分頁取消，再選擇新北登入。</aside>`,
+ <aside>沒有出現按鈕？請確認能連線到 Google。若 Google 顯示學校政策限制，請聯絡資訊組核對 MyPad 的 Google 登入權限。也可回原分頁取消，再選擇新北登入。</aside>`,
     200,
     sessionCookie(flow, ttl),
     '<script src="https://accounts.google.com/gsi/client?hl=zh_TW" async defer></script>',
@@ -243,8 +244,8 @@ async function callback(req, env, keys, pilot) {
   return page(
     "Google 登入驗證成功",
     row.paired
-      ? "<p><strong>請切回校內測試分頁</strong>，確認教師主機已收到這次結果。若沒有自動確認，請點「確認登入結果」。</p>"
-      : "<p>此瀏覽器已完成 Google 身分驗證。這次只測試公開登入站，還沒有測試校內主機連線。</p>",
+      ? "<p><strong>請切回校內看板分頁</strong>，確認教師主機已收到這次結果。若沒有自動確認，請點「確認登入結果」。</p>"
+      : "<p>此瀏覽器已完成 Google 身分驗證。如要進入課程，請掃描教師提供的看板碼，從看板選擇登入方式。</p>",
     200,
     sessionCookie("", 0),
   );
@@ -285,11 +286,11 @@ export function makeService(keys) {
           return page(...info[path]);
         if (req.method === "GET" && path === "/") {
           return page(
-            "Google 帳號登入測試",
-            `<p>用這台裝置檢查看板登入流程，完成後會在此顯示驗證結果。</p>` +
+            "Google 帳號登入",
+            `<p>要進入「我的看板」，請先掃描老師提供的看板碼或開啟學校的看板網址。</p>` +
               (configured
-                ? '<form action="/begin" method="post"><input type="hidden" name="mode" value="direct"><button>開始 Google 登入測試</button></form>'
-                : '<aside role="status"><strong>測試站已連線</strong><br>Google 登入尚未啟用。請等候測試專案完成設定。</aside>') +
+                ? '<form action="/begin" method="post"><input type="hidden" name="mode" value="direct"><button>驗證 Google 帳號</button></form>'
+                : '<aside role="status"><strong>共用登入服務已連線</strong><br>Google 登入尚未啟用。請聯絡學校資訊組。</aside>') +
               notice,
           );
         }

@@ -17,7 +17,7 @@ if (
     (d) => d.binding === "DB" && d.database_name === "mypad-login-lab",
   )
 )
-  throw Error("僅限獨立登入試辦站。");
+  throw Error("僅限共用登入服務。");
 export function execute(sql) {
   const proc = spawnSync(
     process.execPath,
@@ -92,7 +92,7 @@ if (
     });
     writeFileSync(
       file,
-      "\uFEFFMyPad 共用登入試辦版　" +
+      "\uFEFFMyPad 共用登入版　" +
         (command === "create" ? arg : "管理啟用碼重發") +
         "\r\n學校代號　" +
         invitation.id +

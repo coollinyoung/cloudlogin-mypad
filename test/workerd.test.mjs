@@ -89,7 +89,7 @@ test("Worker runtime and D1 · synthetic signed callback, encryption, confirmati
     )
     .bind(
       makeID("sch"),
-      "試辦學校",
+      "示範學校",
       manager.setup,
       Math.floor(Date.now() / 1000) + 86400,
     )
@@ -112,7 +112,7 @@ test("Worker runtime and D1 · synthetic signed callback, encryption, confirmati
   const a = await broker.begin(f.context(), "login");
   assert.match(
     await (await call("/begin", form({ launch: a.launch }))).text(),
-    /試辦學校/,
+    /示範學校/,
   );
   await reg.manage("disable", room.id);
   await assert.rejects(broker.begin(f.context(), "login"));

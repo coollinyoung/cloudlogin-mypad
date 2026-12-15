@@ -17,7 +17,7 @@ const teacher = {
   restricted: true,
 };
 function mock(row = teacher) {
-  const info = { ip: row.ip, name: "試辦憑證", der: "never pass to dialog" };
+  const info = { ip: row.ip, name: "示範憑證", der: "never pass to dialog" };
   const url = row.restricted
     ? createClassroom(new URL(boardURL(row.ip)).origin).url
     : boardURL(row.ip);
@@ -147,13 +147,13 @@ for (const engine of [
         ip: teacher.ip,
         classroom: true,
         canExport: true,
-        board: await qr("僅為畫面預覽，請掃描實際試辦視窗的看板碼"),
+        board: await qr("僅為畫面預覽，請掃描實際示範視窗的看板碼"),
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
-        version: "1.0.44-login.1",
+        version: "1.0.0",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
-        name: "MyPad Pilot CA DEMO",
+        name: "MyPad School CA DEMO",
         fingerprint: "00:11:22:33",
         boardCount: 3,
         hasData: true,
@@ -164,7 +164,7 @@ for (const engine of [
         calls.push(cmd);
         if (cmd === "scan")
           return {
-            launcherVersion: "0.5.0-beta.1",
+            launcherVersion: "1.0.0",
             registered: true,
             school: "示範學校",
             label: "自然教室",

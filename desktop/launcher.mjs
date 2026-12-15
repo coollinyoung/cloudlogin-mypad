@@ -35,13 +35,13 @@ export async function windowsTrust(info, add = false) {
   if (
     !cert.ca ||
     cert.subject !== "CN=" + info.name ||
-    !/^MyPad Pilot CA [A-F0-9]{12}$/.test(info.name) ||
+    !/^MyPad (?:School|Pilot) CA [A-F0-9]{12}$/.test(info.name) ||
     cert.fingerprint256 !== info.fingerprint ||
     !cert.verify(cert.publicKey) ||
     Date.parse(cert.validFrom) > Date.now() ||
     Date.parse(cert.validTo) <= Date.now()
   )
-    throw Error("試辦憑證無法核對，請重新啟動看板。");
+    throw Error("MyPad 憑證無法核對，請重新啟動看板。");
   try {
     const { stdout } = await run(
       path.join(
@@ -107,7 +107,7 @@ export async function launchBoard(
       return { trusted: false, opened: false };
     ensureCurrent();
     if (!(await trust(info, true)))
-      throw Error("尚未信任這張試辦憑證，請到「HTTPS 連線」確認。");
+      throw Error("尚未信任這張MyPad 憑證，請到「HTTPS 連線」確認。");
     ensureCurrent();
   }
   if (!onlyTrust) {

@@ -20,7 +20,7 @@ const read = (path, args = {}) =>
 const post = (path, values = {}, headers = {}) =>
   read(path, { method: "POST", body: new URLSearchParams(values), headers });
 for (const [path, title] of Object.entries({
-  "/": "開始 Google 登入測試",
+  "/": "驗證 Google 帳號",
   "/privacy": "隱私權政策",
   "/terms": "使用條款",
 })) {

@@ -46,10 +46,10 @@ export function schoolLogin({
   function show(phase) {
     const button = el("schoolGoogle");
     if (phase === "unavailable")
-      el("schoolError").textContent = "請教師先在試辦主機上完成教學空間設定。";
+      el("schoolError").textContent = "請教師先在教師主機上完成教學空間設定。";
     button.hidden = !providers().google;
     button.disabled = phase !== "idle";
-    el("schoolName").textContent = providers().school || "登入試辦版";
+    el("schoolName").textContent = providers().school || "MyPad 共用登入版";
     if (owner) {
       el("schoolName").textContent = "教師認領 · " + providers().school;
       button.textContent = "使用 Google 建立教學空間";

@@ -21,7 +21,7 @@ export function patch(dir) {
       "const app = express();",
       `const app = express();
  const pilot=authOptions.pilot&&tls?createPilot({broker:authOptions.pilot,auth,store}):null;
- if(!pilot)throw Error("共用登入試辦版需要註冊主機及 HTTPS。");`,
+ if(!pilot)throw Error("共用登入版需要註冊主機及 HTTPS。");`,
     ],
     [
       'import express from "express";',
@@ -39,7 +39,7 @@ export function patch(dir) {
       "req.mypadOrigin = originFor(req);",
       `if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))fail("HOST","此裝置不在核准教學網段。");
  req.mypadOrigin = originFor(req);
- if(req.mypadOrigin!==pilot.broker.origin)fail("HOST","請使用登記的試辦看板網址。");`,
+ if(req.mypadOrigin!==pilot.broker.origin)fail("HOST","請使用登記的看板網址。");`,
     ],
     ["mypad_session", "mypad_pilot_session"],
     [
@@ -53,7 +53,7 @@ export function patch(dir) {
    const browser=loginBrowserCookie(listenPort,!!tls).read(req.headers.cookie);
    value=await pilot.rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
    if(value.token)rememberSession(res,value.token);
- }else if(name==="beginTeacherDrive"||name==="openSoftwareUpdate")fail("PILOT","試辦版未開放雲端硬碟或正式版更新。");
+ }else if(name==="beginTeacherDrive"||name==="openSoftwareUpdate")fail("PILOT","共用登入版不含 Google Drive 備份及自動更新。");
  else if (name === "getPublicInfo") {`,
     ],
     [
@@ -118,7 +118,7 @@ export function patch(dir) {
   edit("web/client.js", [
     [
       "選擇自己的登入方式，即可查看您管理或已加入的所有看板。",
-      "MyPad 共用登入試辦版 · 限成人測試",
+      "MyPad 共用登入版",
     ],
     [
       "!info.ready && !loginUI.hasOwnerSetup()",
@@ -126,7 +126,7 @@ export function patch(dir) {
     ],
     [
       "請老師回到桌面 MyPad，按「使用新北帳號建立教學空間」完成首次登入。",
-      "請教師使用試辦主機所顯示的認領連結建立教學空間。",
+      "請教師使用教師主機所顯示的認領連結建立教學空間。",
     ],
     [
       "body: JSON.stringify({ boardId: requestBoardId, name, args }),",
@@ -148,7 +148,7 @@ export function patch(dir) {
   edit("web/Index.html", [
     [
       "<h2>歡迎來到班級共學牆</h2>",
-      `<p class="hint">共用登入試辦版 · 限成人測試</p><h2 id="schoolName">登入試辦版</h2>`,
+      `<p class="hint">MyPad 共用登入版</p><h2 id="schoolName">共用登入版</h2>`,
     ],
     [
       "使用自己的新北市教育帳號，進入「我的看板」。",
@@ -161,7 +161,7 @@ export function patch(dir) {
     ],
     [
       "作品保存在老師的 Windows\n        電腦。若需沿用未綁定的舊帳號，請由原教師在本機管理程式核對並轉換。",
-      "作品保存在教師的試辦主機。Google 登入不授權雲端硬碟。已有新北帳號的使用者，請先用新北入口登入，再到「登入帳號資訊」連結 Google。",
+      "作品保存在教師主機。Google 登入不授權雲端硬碟。已有新北帳號的使用者，請先用新北入口登入，再到「登入帳號資訊」連結 Google。",
     ],
     [
       '<details id="loginFallback">',
@@ -170,7 +170,7 @@ export function patch(dir) {
     ["已完成登入，回到這裡接續", "已完成新北登入，回到這裡接續"],
     [
       "使用新北市教育帳號登入，課程與作品保存在老師電腦。",
-      "課程與作品保存在教師試辦主機。",
+      "課程與作品保存在教師主機。",
     ],
     ["仍須新北登入", "仍須登入"],
     ["使用新北教育帳號登入<br", "選擇登入方式<br"],
@@ -191,7 +191,7 @@ export function patch(dir) {
     ],
     [
       "<p>目前使用新北市教育帳號登入。既有課程與作品保存在老師電腦。</p>",
-      `<details><summary>試辦身分識別碼</summary><code id="schoolIdentifier"></code></details>
+      `<details><summary>帳號識別碼</summary><code id="schoolIdentifier"></code></details>
  <button type="button" id="schoolLink" hidden>連結 Google 帳號</button>`,
     ],
     [

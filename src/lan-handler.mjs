@@ -15,11 +15,11 @@ async function checkStatus(){
   const res=await fetch('/check',{method:'POST',headers:{'X-Lab':'check'},cache:'no-store'});
   const body=await res.json();
   if(res.ok&&body.status==='verified'){
-   sent=false; check.hidden=true; statusText.textContent='校內主機已確認 Google 登入成功。測試完成。';
+   sent=false; check.hidden=true; statusText.textContent='校內主機已確認 Google 登入成功。';
   }else if(res.status===202){
    statusText.textContent='尚未收到登入結果。請完成 Google 登入後再確認。';
   }else if(res.status===410){
-   sent=false; check.hidden=true; statusText.textContent='測試已結束或逾時，請重新開始。';
+   sent=false; check.hidden=true; statusText.textContent='登入已結束或逾時，請重新開始。';
   }else throw new Error();
  }catch{statusText.textContent='暫時無法連線，請再按一次確認。'}
  finally {busy=false;check.disabled=false}
@@ -80,7 +80,7 @@ export function localHandler(origin, service, key, request = fetch) {
       });
     if (req.method === "GET" && url.pathname === "/") {
       if (sessions.size >= 128)
-        return show("測試人數已滿", "<p>請五分鐘後再試。</p>", 429);
+        return show("目前登入人數已滿", "<p>請五分鐘後再試。</p>", 429);
       try {
         const res = await relay("/lab/create");
         if (!res.ok) throw Error();
@@ -90,10 +90,10 @@ export function localHandler(origin, service, key, request = fetch) {
         const id = randomBytes(32).toString("base64url");
         sessions.set(id, { poll, until: Date.now() + 300000 });
         return show(
-          "校內連線測試",
+          "校內帳號連線",
           `<p>Google 登入會在新分頁開啟。完成後請回到這個分頁確認結果。</p>
       <form action="${service}/begin" method="post" target="_blank" rel="noopener noreferrer">
-       <input type="hidden" name="start" value="${start}"><button>前往 Google 登入測試 ↗</button>
+       <input type="hidden" name="start" value="${start}"><button>前往 Google 登入 ↗</button>
       </form>
       <button id="check" hidden>確認登入結果</button><output aria-live="polite"></output>
       <p><a href="/">重新開始</a></p>${notice}`,
@@ -103,7 +103,7 @@ export function localHandler(origin, service, key, request = fetch) {
         );
       } catch {
         return show(
-          "暫時無法建立測試",
+          "暫時無法建立連線",
           "<p>請確認共用站已啟用 Google 登入及主機配對，再重新整理。</p>",
           503,
         );

@@ -10,7 +10,7 @@ if (
   config.name !== "mypad-login-lab" ||
   config.vars.PUBLIC_ORIGIN !== publicSite
 )
-  throw Error("僅供登入試辦站使用。");
+  throw Error("僅供共用登入服務使用。");
 const [id, action, input, extra] = process.argv.slice(2);
 const hosts = JSON.parse(config.vars.PILOT_HOSTS || "[]");
 const grants = JSON.parse(config.vars.PILOT_PUBLIC_IPS || "{}");
@@ -60,4 +60,4 @@ writeFileSync(file + ".tmp", JSON.stringify(config, null, 2) + "\n", {
   flag: "wx",
 });
 renameSync(file + ".tmp", file);
-console.log("已更新指定主機的公網設定。部署試辦站後生效。");
+console.log("已更新指定主機的公網設定。部署共用登入服務後生效。");

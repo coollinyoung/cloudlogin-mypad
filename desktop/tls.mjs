@@ -12,7 +12,7 @@ const serial = () => "01" + randomBytes(16).toString("hex");
 export async function issue(ip, managed = false) {
   if (!isIPv4(ip)) throw Error("需要有效的 IPv4 位址。");
   const [signer, server] = await Promise.all([pair(), pair()]);
-  const name = "MyPad Pilot CA " + randomBytes(6).toString("hex").toUpperCase();
+  const name = "MyPad School CA " + randomBytes(6).toString("hex").toUpperCase();
   function make(keys, subject) {
     const cert = pki.createCertificate();
     cert.publicKey = keys.publicKey;
@@ -79,7 +79,7 @@ export function inspect(data, ip) {
     !leaf.checkPrivateKey(createPrivateKey(data.key)) ||
     Date.parse(leaf.validTo) < Date.now() + 600000
   )
-    throw Error("試辦憑證已過期或不符合目前 IP。");
+    throw Error("MyPad 憑證已過期或不符合目前 IP。");
   return {
     name: data.name,
     der: ca.raw.toString("base64"),

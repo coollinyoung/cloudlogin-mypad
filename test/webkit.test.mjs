@@ -119,7 +119,7 @@ for (const model of ["iPad Mini", "iPad Pro 11 landscape"]) {
           .click({ timeout: 800 })
           .catch(() => {});
       await main
-        .getByText("校內主機已確認 Google 登入成功。測試完成。")
+        .getByText("校內主機已確認 Google 登入成功。")
         .waitFor();
       assert.equal(
         await main.evaluate(

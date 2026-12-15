@@ -8,7 +8,7 @@ if (!/^[a-z][a-z0-9-]{2,39}$/.test(id || ""))
 const conf = "wrangler.jsonc",
   w = JSON.parse(readFileSync(conf, "utf8"));
 if (w.name !== "mypad-login-lab" || w.vars.PUBLIC_ORIGIN !== publicSite)
-  throw Error("僅供登入試辦站。");
+  throw Error("僅供共用登入服務。");
 const hosts = JSON.parse(w.vars.PILOT_HOSTS || "[]");
 const existing = hosts.find((h) => h.id === id);
 if (origin === "--disable") {
@@ -46,4 +46,4 @@ writeFileSync(conf + ".tmp", JSON.stringify(w, null, 2) + "\n", {
   flag: "wx",
 });
 renameSync(conf + ".tmp", conf);
-console.log("本機登記表已更新，部署獨立測試站後才生效。");
+console.log("本機登記表已更新，部署共用登入服務後才生效。");

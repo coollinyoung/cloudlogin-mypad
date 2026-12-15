@@ -60,9 +60,9 @@ app.on("before-quit", (e) => {
 });
 const safeMessage = (e) => {
   if (e.code === "EADDRINUSE")
-    return "8943 連接埠使用中。請先關閉另一個試辦程式，正式版不用關閉。";
+    return "8943 連接埠使用中。請先確認是否已啟動其他共用登入版看板。";
   if (/^[\u3400-\u9fff]/.test(e.message || "")) return e.message;
-  return "操作未完成。請重新偵測網路，並確認 Windows 使用者能讀取試辦設定。";
+  return "操作未完成。請重新偵測網路，並確認 Windows 使用者能讀取主機設定。";
 };
 async function run() {
   await app.whenReady();
@@ -113,7 +113,7 @@ async function run() {
     if (quitting || smoke || !host.running()) return;
     const choice = dialog.showMessageBoxSync(win, {
       type: "question",
-      title: "MyPad 共用登入試辦版",
+      title: "MyPad 共用登入版",
       message: "看板正在運作，確定要結束授課嗎？",
       detail: "結束會中斷全班連線並停止看板。上課時可將啟動器最小化。",
       buttons: ["繼續授課", "停止並結束"],
@@ -155,18 +155,18 @@ async function run() {
             confirm: async ({ name, fingerprint, ip, expiry }) => {
               const { response } = await dialog.showMessageBox(win, {
                 type: "question",
-                title: "MyPad 試辦版 · 教師電腦 HTTPS",
-                message: "允許目前的 Windows 使用者信任這張試辦根憑證嗎？",
+                title: "MyPad 共用登入版 · 教師電腦 HTTPS",
+                message: "允許目前的 Windows 使用者信任這張MyPad 根憑證嗎？",
                 detail: [
                   name,
                   "教師主機　" + ip,
                   "有效至 " + new Date(expiry).toLocaleDateString("zh-TW"),
                   "SHA-256　" + fingerprint,
                   "",
-                  "信任根憑證會影響目前使用者的瀏覽器。請核對這台主機的試辦憑證，並依校方規範操作。Windows 可能再次請您確認。",
+                  "信任根憑證會影響目前使用者的瀏覽器。請核對這台主機的 MyPad 憑證，並依校方規範操作。Windows 可能再次請您確認。",
                   "取消後仍可繼續使用啟動器與學生連線功能。",
                 ].join("\n"),
-                buttons: ["取消", "信任本次試辦憑證"],
+                buttons: ["取消", "信任此憑證"],
                 defaultId: 0,
                 cancelId: 0,
               });
@@ -185,7 +185,7 @@ async function run() {
           !host.inventory().hasData ||
           (await shell.openPath(host.dataDirectory()))
         )
-          throw Error("無法開啟試辦資料夾，請先啟動一次看板。");
+          throw Error("無法開啟教室資料夾，請先啟動一次看板。");
         return {};
       }
       if (cmd === "copyUrl") return copyConnectionURL(host, clipboard);
@@ -210,7 +210,7 @@ async function run() {
       }
       if (cmd === "enrol") {
         const { filePaths } = await dialog.showOpenDialog(win, {
-          title: "匯入試辦主機登記檔",
+          title: "匯入教師主機登記檔",
           properties: ["openFile"],
           filters: [{ name: "MyPad 主機設定", extensions: ["json"] }],
         });
@@ -245,7 +245,7 @@ async function run() {
     opened === tested.url &&
     host.connectionURL() === tested.url &&
     tested.board?.startsWith("data:image/png;base64,") &&
-    tested.version === "1.0.44-login.1"
+    tested.version === app.getVersion()
   ) {
     if (
       classSmoke &&
@@ -280,6 +280,6 @@ async function run() {
 run().catch((e) => {
   if (networkCheck) report({ ok: false, error: safeMessage(e) });
   else if (smoke) report({ ok: false, error: String(e.message).slice(0, 320) });
-  else dialog.showErrorBox("MyPad 共用登入試辦版", safeMessage(e));
+  else dialog.showErrorBox("MyPad 共用登入版", safeMessage(e));
   app.exit(1);
 });

@@ -12,7 +12,7 @@ if (process.argv[2])
 const conf = "wrangler.jsonc",
   w = JSON.parse(readFileSync(conf, "utf8"));
 if (w.name !== "mypad-login-lab" || w.vars.PUBLIC_ORIGIN !== publicSite)
-  throw Error("僅供試辦站。");
+  throw Error("僅供共用登入服務。");
 const hosts = JSON.parse(w.vars.PILOT_HOSTS || "[]");
 const id = "pilot-windows-a",
   file = path.join(".local", "hosts", id + ".json");
@@ -25,7 +25,7 @@ if (!existsSync(file)) {
     JSON.stringify({
       id,
       key,
-      school: "MyPad 校內試辦",
+      school: "MyPad 校園",
       label: "Windows 教師主機 A",
       desktop: true,
     }),

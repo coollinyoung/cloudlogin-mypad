@@ -129,7 +129,7 @@ test("Multiple NICs and multiple IPs, disabled public adapter and no ambiguous b
   );
 });
 test("Idle launcher counts local boards without touching the database or creating WAL files", async () => {
-  const directory = mkdtempSync(path.join(os.tmpdir(), "試辦 launcher #1-"));
+  const directory = mkdtempSync(path.join(os.tmpdir(), "示範 launcher #1-"));
   const host = controller({
     directory,
     crypto: { isEncryptionAvailable: () => true },
@@ -287,7 +287,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
           classroom: !!row.restricted,
           canExport: true,
           expiry: Date.now() + 86400000,
-          name: "MyPad Pilot CA",
+          name: "MyPad School CA",
           code: "123456",
         };
         return session;

@@ -7,7 +7,7 @@
       content="default-src 'none'; img-src data:; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>MyPad 共用登入試辦版</title>
+    <title>MyPad 共用登入版</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="ui.js"></script>
   </head>
@@ -15,7 +15,7 @@
     <aside>
       <div class="brand">
         <span class="mark">M<i></i></span>
-        <div>MyPad<small>共用登入試辦版</small></div>
+        <div>MyPad<small>共用登入版</small></div>
       </div>
       <nav aria-label="啟動器">
         <button
@@ -136,7 +136,7 @@
                 180 天憑證</label
               >
               <p class="hint">
-                內網預設沿用 14 天試辦憑證。切換模式或更換 IP
+                內網預設沿用 14 天憑證。切換模式或更換 IP
                 會改用另一張憑證，請重新匯出及派送。兩種模式皆可匯出描述檔。
               </p>
             </details>
@@ -186,8 +186,8 @@
               /><button id="copyUrl" aria-live="polite">複製連線網址</button>
             </div>
             <div class="results">
-              <div>Google 帳號<strong id="google">待測試</strong></div>
-              <div>新北市教育帳號<strong id="ntpc">待測試</strong></div>
+              <div>Google 帳號<strong id="google">尚未登入</strong></div>
+              <div>新北市教育帳號<strong id="ntpc">尚未登入</strong></div>
             </div>
           </section>
         </div>
@@ -211,7 +211,7 @@
           </section>
         </div>
         <div class="footLine">
-          <span id="saved">試辦資料保存在本機</span
+          <span id="saved">教室資料保存在本機</span
           ><button class="link" data-go="Https">設定 HTTPS 與 iPad →</button>
         </div>
       </div>
@@ -247,7 +247,7 @@
                 已下載描述檔」安裝。
               </p>
               <p>
-                在「一般 → 關於本機 → 憑證信任設定」核對試辦憑證並啟用信任。
+                在「一般 → 關於本機 → 憑證信任設定」核對 MyPad 憑證並啟用信任。
               </p>
               <div class="actions">
                 <button id="refresh" class="secondary">更新下載碼</button
@@ -255,7 +255,7 @@
               </div>
             </div>
             <div class="qr">
-              <img id="cert" alt="下載試辦公開憑證" hidden />
+              <img id="cert" alt="下載 MyPad 公開憑證" hidden />
               <div id="certMissing" hidden>憑證下載連結未啟用</div>
               <div id="expires"></div>
             </div>
@@ -365,23 +365,21 @@
       <div id="Data" class="panel" hidden>
         <section>
           <div class="title">
-            <h2>本機試辦資料</h2>
+            <h2>教室資料</h2>
             <button id="inventory" class="secondary small">重新整理</button>
           </div>
           <p id="count"></p>
           <p>
-            試辦版與正式版分開儲存。備份前請先停止看板，將完整教室資料夾複製到校方指定的安全位置。請勿直接修改資料庫或公開分享。
+            共用登入版的資料獨立存放在這台電腦。備份前請先停止看板，將完整教室資料夾複製到校方指定的安全位置。請勿直接修改資料庫或公開分享。
           </p>
-          <button id="openData" disabled>開啟試辦資料夾 ↗</button>
+          <button id="openData" disabled>開啟教室資料夾 ↗</button>
         </section>
         <section>
           <h2>版本資訊</h2>
-          <p>MyPad 共用登入試辦版　<span id="appVersion"></span></p>
+          <p>MyPad 共用登入版　<span id="appVersion"></span></p>
+          <p>Windows x64　·　看板 <span id="boardVersion">啟動後顯示</span></p>
           <p>
-            Windows x64　·　試辦看板 <span id="boardVersion">啟動後顯示</span>
-          </p>
-          <p>
-            請使用校方提供的試辦版安裝程式更新。更新前請先停止看板並關閉啟動器。
+            請使用校方提供的共用登入版安裝程式更新。更新前請先停止看板並關閉啟動器。
           </p>
         </section>
       </div>
@@ -407,14 +405,16 @@
           <h3>4　結束授課</h3>
           <p>
             請從 MyPad
-            登出並停止看板。公網邀請連結隨即失效。試辦結束時請依學校規範移除試辦描述檔和根憑證。
+            登出並停止看板。公網邀請連結隨即失效。停用主機時請依學校規範移除
+            MyPad 描述檔和根憑證。
           </p>
         </section>
         <section>
           <h2>連不上看板時</h2>
           <p>
             先確認教師主機的網卡與 IP。若校園 Wi-Fi 隔離裝置，請資訊組確認 iPad
-            能連到所選主機的 TCP 8943。試辦僅限校方同意的成人測試。
+            能連到所選主機的 TCP 8943。Google
+            登入須符合共用服務的使用資格與學校政策。
           </p>
         </section>
       </div>

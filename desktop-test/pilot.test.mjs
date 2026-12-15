@@ -120,8 +120,8 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
   const data = {
     origin,
     url: origin + "/?view=home",
-    board: await qr("示意畫面，請掃描實際試辦程式的看板碼"),
-    certificate: await qr("示意畫面，請掃描實際試辦程式的憑證碼"),
+    board: await qr("示意畫面，請掃描實際示範程式的看板碼"),
+    certificate: await qr("示意畫面，請掃描實際示範程式的憑證碼"),
     until: Date.now() + 600000,
     code: "123456",
     ip,
@@ -139,7 +139,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
         first = false;
         return {
           registered: true,
-          school: "MyPad 校內試辦",
+          school: "MyPad 校內示範",
           rows,
           boardCount: 1,
           hasData: true,
@@ -187,7 +187,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
     window.signal({ provider: "ntpc", at: Date.now() }),
   );
   assert.match(await page.innerText("#ntpc"), /已登入/);
-  assert.match(await page.innerText("#google"), /待測試/);
+  assert.match(await page.innerText("#google"), /尚未登入/);
   mkdirSync("results", { recursive: true });
   await page.screenshot({ path: "results/desktop-screen.png", fullPage: true });
   await page.click("#navHttps");

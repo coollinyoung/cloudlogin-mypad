@@ -14,5 +14,5 @@ await build({
 // Fail closed even if the edge runtime is unavailable. No login logic in static assets.
 await writeFile(
   "out/index.html",
-  '<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><title>MyPad 登入測試</title><p>登入測試暫停，請稍後再試。</p></html>',
+  '<!DOCTYPE html><html lang="zh-Hant"><meta charset="utf-8"><title>MyPad 共用登入版</title><p>登入服務暫停，請稍後再試。</p></html>',
 );

@@ -1,8 +1,8 @@
 {
   "name": "cloudlogin-mypad",
-  "version": "0.2.0-alpha.1",
+  "version": "1.0.0",
   "private": true,
-  "description": "Isolated MyPad Google sign-in interoperability lab",
+  "description": "MyPad school sign-in for Google and New Taipei education accounts",
   "scripts": {
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",

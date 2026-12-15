@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { compactDecrypt, generateKeyPair, exportJWK } from "jose";
 import { publicIP } from "./address.mjs";
+import {schoolDisplay} from "./product.mjs";
 export const publicSite = "https://mypad-login-lab.pages.dev";
 export const digest = (s) => createHash("sha256").update(s).digest("base64url");
 export const random = () => randomBytes(32).toString("base64url");
@@ -36,12 +37,12 @@ export class Broker {
         (new URL(host.origin).origin !== host.origin ||
          !host.origin.startsWith("https://")))
     )
-      throw Error("試辦主機設定錯誤");
+      throw Error("教師主機設定錯誤");
     this.#host = host;
     this.#request = request;
     this.site = site;
     this.origin = host.origin;
-    this.school = host.school;
+    this.school = schoolDisplay(host.school);
     this.id = host.id;
   }
   async #api(method, data, timeout = 10000) {
@@ -58,7 +59,7 @@ export class Broker {
       });
       if (res.ok) return await res.json();
       if (res.status === 403)
-        deny("這台試辦主機尚未註冊或已停用，請聯絡管理者。");
+        deny("這台教師主機尚未註冊或已停用，請聯絡管理者。");
       if (res.status === 410) deny();
     } catch (e) {
       if (e.code === "PILOT") throw e;

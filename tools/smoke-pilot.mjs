@@ -1,3 +1,4 @@
+import {schoolDisplay,roomDisplay} from "../pilot/product.mjs";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { Broker, publicSite, random } from "../pilot/broker.mjs";
@@ -22,8 +23,8 @@ try {
   assert.equal(opened.status, 200);
   const page = await opened.text();
   assert.ok(
-    page.includes(host.school) &&
-      page.includes(host.label) &&
+    page.includes(schoolDisplay(host.school)) &&
+      page.includes(roomDisplay(host.label)) &&
       page.includes("data-nonce=") &&
       !page.includes(host.key),
   );

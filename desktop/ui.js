@@ -47,14 +47,14 @@ for (const link of document.querySelectorAll("[data-panel],[data-go]"))
 function inventory(data) {
   if (data.launcherVersion)
     $("version").textContent = $("appVersion").textContent =
-      "v" + data.launcherVersion;
+      "正式版 v" + data.launcherVersion;
   if (data.version) $("boardVersion").textContent = "v" + data.version;
   if ("hasData" in data) hasData = data.hasData;
   if ("boardCount" in data)
     $("count").textContent = $("saved").textContent = Number.isInteger(
       data.boardCount,
     )
-      ? "本機已保存 " + data.boardCount + " 個試辦看板"
+      ? "本機已保存 " + data.boardCount + " 個看板"
       : "暫時無法讀取看板數量";
 }
 const selectedRow = () =>
@@ -450,7 +450,7 @@ async function execute(cmd, value) {
       $("boardTitle").textContent = r.classroom
         ? "全班掃碼登入"
         : r.limited
-          ? "單台 iPad 測試"
+          ? "單台 iPad 連線"
           : "校內看板已啟動";
       $("profile").textContent = r.classroom
         ? "匯出全班憑證描述檔"
@@ -459,11 +459,11 @@ async function execute(cmd, value) {
         ? "憑證有效至 " +
           new Date(r.expiry).toLocaleDateString("zh-TW") +
           "。可一次派送到全班 iPad。描述檔只含公開憑證，上課時請掃「教學空間」的看板碼。"
-        : (r.managed ? "固定 IP · 180 天" : "一般試辦 · 14 天") +
+        : (r.managed ? "固定 IP · 180 天" : "標準憑證 · 14 天") +
           " · 有效至 " +
           new Date(r.expiry).toLocaleDateString("zh-TW") +
           "。描述檔含公開根憑證和 Safari 看板捷徑。" +
-          (r.limited ? "目前僅允許一台 iPad，批次測試前請重新選擇範圍。" : "");
+          (r.limited ? "目前僅允許一台 iPad，全班連線前請重新選擇範圍。" : "");
       $("board").src = r.board;
       $("connectionUrl").value = r.url || "";
       $("name").textContent = r.name;
@@ -471,14 +471,14 @@ async function execute(cmd, value) {
       $("fingerprint").textContent = r.fingerprint;
       $("valid").textContent =
         "有效至 " + new Date(r.expiry).toLocaleString("zh-TW");
-      $("code").textContent = "試辦班級代碼 " + r.code;
+      $("code").textContent = "班級代碼 " + r.code;
       $("network").textContent =
         "連線網卡　" +
         (r.adapter || row.name) +
         (r.classroom
           ? "　HTTPS 已驗證。連結限本次全班使用，請勿公開。重開看板後請掃新碼。"
           : "　HTTPS 已驗證，請保持視窗開啟");
-      $("google").textContent = $("ntpc").textContent = "待測試";
+      $("google").textContent = $("ntpc").textContent = "尚未登入";
       applyCertificate(r);
       if (openAfterStart) {
         state("開啟瀏覽器…");

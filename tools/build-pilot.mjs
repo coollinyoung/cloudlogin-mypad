@@ -1,4 +1,5 @@
 import path from "node:path";
+import { version, productName } from "../pilot/product.mjs";
 import { execFileSync } from "node:child_process";
 import {
   readFileSync,
@@ -19,7 +20,12 @@ const copy = (a, b) => {
 const read = (file) => readFileSync(file, "utf8");
 const json = (file, o) => writeFileSync(file, JSON.stringify(o, null, 2));
 const upstream = JSON.parse(read(path.join(board, "package.json")));
-if (upstream.version !== "1.0.44-login.1") throw Error("請先建置獨立看板。");
+if (
+  upstream.version !== version ||
+  JSON.parse(read(path.join(root, "package.json"))).version !== version ||
+  !/^\d+\.\d+\.\d+$/.test(version)
+)
+  throw Error("請先建置獨立看板。");
 if (
   !read(path.join(board, "src/server/server.mjs")).includes(
     "app.use(authOptions.classroom.middleware)",
@@ -36,10 +42,14 @@ for (const file of [
   copy(path.join(board, file), path.join(base, file));
 json(path.join(base, "package.json"), {
   type: "module",
-  version: upstream.version,
+  name: "cloudlogin-mypad",
+  productName,
+  version,
+  releaseLabel: productName + " v" + version,
 });
 for (const file of [
   "broker.mjs",
+  "product.mjs",
   "integration.mjs",
   "address.mjs",
   "classroom.mjs",
@@ -62,12 +72,12 @@ for (const file of [
 const service = path.join(dest, "desktop/service.mjs");
 writeFileSync(service, read(service).replaceAll(".local/board", "base/board"));
 const jsonFile = path.join(dest, "package.json");
-const version = "0.5.0-beta.1";
+// Preserve both identifiers for in-place upgrades from earlier installations.
 const pkg = {
-  name: "mypad-login-pilot",
-  productName: "MyPad Login Pilot",
+  name: "mypad-school-login",
+  productName: "MyPad School Login",
   version,
-  description: "MyPad 校園共用登入試辦版",
+  description: productName,
   main: "desktop/main.mjs",
   type: "module",
   author: "MyPad",
@@ -85,7 +95,7 @@ const pkg = {
       target: "nsis",
       icon: "pilot.ico",
       signExecutable: false,
-      artifactName: "MyPad-Login-Pilot-Setup-${version}-${arch}.${ext}",
+      artifactName: "MyPad-School-Login-Setup-${version}-${arch}.${ext}",
     },
     nsis: {
       guid: "d1fba2a8-6705-4516-ae90-386ab08dc919",
@@ -97,7 +107,7 @@ const pkg = {
       createStartMenuShortcut: true,
       runAfterFinish: false,
       deleteAppDataOnUninstall: false,
-      shortcutName: "MyPad 共用登入試辦版",
+      shortcutName: productName,
       installerLanguages: ["zh_TW", "en_US"],
     },
   },

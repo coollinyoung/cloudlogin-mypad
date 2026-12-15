@@ -1,6 +1,7 @@
 import { CompactEncrypt, importJWK } from "jose";
 import { approved, publicIP } from "../pilot/address.mjs";
 import { registeredDevice } from "./registry.mjs";
+import { schoolDisplay, roomDisplay } from "../pilot/product.mjs";
 export const safe = (s) =>
   String(s).replace(
     /[<>"'&]/g,
@@ -97,7 +98,7 @@ export function schoolFlow({
         headers: {
           ...headers,
           "Content-Type": "application/x-x509-ca-cert",
-          "Content-Disposition": 'inline; filename="MyPad-Pilot.cer"',
+          "Content-Disposition": 'inline; filename="MyPad-School.cer"',
           "Referrer-Policy": "no-referrer",
         },
       },
@@ -135,7 +136,7 @@ export function schoolFlow({
       if (
         bytes.slice(0, 2) !== "\x30\x82" ||
         bytes.charCodeAt(2) * 256 + bytes.charCodeAt(3) + 4 !== bytes.length ||
-        !bytes.includes("MyPad Pilot CA ")
+        !(/MyPad (?:School|Pilot) CA [0-9A-F]{12}/.test(bytes))
       )
         return json({ error: "invalid_certificate" }, 400);
       const ticket = random(),
@@ -306,9 +307,9 @@ export function schoolFlow({
       return fail(410);
     return page(
       "確認登入的學校與帳號",
-      `<p><strong>${safe(h.school)}</strong><br>${safe(h.label)} · ${purpose[row.purpose]}</p>
+      `<p><strong>${safe(schoolDisplay(h.school))}</strong><br>${safe(roomDisplay(h.label))} · ${purpose[row.purpose]}</p>
    <p>${safe(name)}<br>${safe(email)}</p>
-   <aside>只有自己剛在這台裝置發起登入，且學校和帳號都正確時，才按確認。校內試辦主機將收到帳號識別碼、姓名和電子郵件。不會授權 Google Drive。</aside>
+   <aside>只有自己剛在這台裝置發起登入，且學校和帳號都正確時，才按確認。校內教師主機將收到帳號識別碼、姓名和電子郵件。不會授權 Google Drive。</aside>
    <form method="post" action="/v2/confirm" style="margin-top:18px"><input type="hidden" name="csrf" value="${await digest("approve:" + flow)}">
    <button name="choice" value="yes">確認並回到我的看板</button><button name="choice" value="no" style="background:#536779">取消這次登入</button></form>`,
       200,
@@ -367,7 +368,7 @@ export function schoolFlow({
     const nonce = random();
     const response = page(
       "已確認，請回到原分頁",
-      `<p>${safe(h.school)} · ${safe(h.label)}</p><p>若分頁沒有自動關閉，請切回原本的校內看板，再按「接回登入」。不需複製網址或驗證碼。</p>
+      `<p>${safe(schoolDisplay(h.school))} · ${safe(roomDisplay(h.label))}</p><p>若分頁沒有自動關閉，請切回原本的校內看板，再按「接回登入」。不需複製網址或驗證碼。</p>
    <div id="delivery" hidden data-id="${row.id}" data-origin="${safe(h.origin)}" data-box="${safe(box)}"></div>
    <script nonce="${nonce}">const d=document.getElementById('delivery').dataset;
    if(window.opener){window.addEventListener('message',e=>{if(e.source===window.opener&&e.origin===d.origin&&e.data===d.id)window.close()});

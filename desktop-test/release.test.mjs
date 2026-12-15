@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { campus } from "../test/campus.mjs";
+import { Broker } from "../pilot/broker.mjs";
+import {
+  version,
+  productName,
+  schoolDisplay,
+  roomDisplay,
+} from "../pilot/product.mjs";
+import { createProfile } from "../desktop/profile.mjs";
+import { inspect, issue } from "../desktop/tls.mjs";
+const old = "\u8a66\u8fa6";
+const visible = (text) =>
+  assert.doesNotMatch(
+    text,
+    /\u8a66\u8fa6|獨立測試|限成人測試|登入測試|待測試|測試首頁|0\.5\.0-beta|1\.0\.44-login/,
+  );
+const read = (f) => readFileSync(f, "utf8");
+
+test("Release version and compiled launcher, board and sign-in copy agree", () => {
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  for (const file of [
+    "package.json",
+    "package-lock.json",
+    "desktop/runtime-lock.json",
+    ".local/board/package.json",
+  ])
+    assert.equal(JSON.parse(read(file)).version, version, file);
+  assert.ok(read("desktop/index.html").includes(productName));
+  assert.ok(read(".local/board/dist/index.html").includes(productName));
+  for (const file of [
+    "desktop/index.html",
+    "desktop/ui.js",
+    "desktop/main.mjs",
+    "desktop/launcher.mjs",
+    "desktop/profile.mjs",
+    "desktop/service.mjs",
+    "pilot/client.js",
+    ".local/board/dist/index.html",
+    "src/view.mjs",
+    "src/worker.mjs",
+    "src/schools.mjs",
+    "src/lan-handler.mjs",
+  ])
+    visible(read(file));
+});
+test("Existing installation displays current default labels without rewriting registered school or teacher names", async () => {
+  const f = campus();
+  const school = "MyPad 校內" + old,
+    label = "本機" + old + "教室";
+  const original = { ...f.hosts[0], school, label };
+  const reg = [{ ...f.registry[0], school, label }];
+  f.env.PILOT_HOSTS = JSON.stringify(reg);
+  const broker = new Broker(original, f.cloud, f.brokers[0].site);
+  assert.equal(broker.school, "MyPad 校園");
+  const ticket = await broker.begin(f.context(), "login");
+  const view = await f.preview(ticket);
+  visible(view.html);
+  assert.match(view.html, /MyPad 校園/);
+  assert.match(view.html, /本機教室/);
+  const result = await view.confirm();
+  assert.equal(result.status, 200);
+  visible(await result.text());
+  assert.equal(original.school, school);
+  assert.equal(f.env.PILOT_HOSTS, JSON.stringify(reg));
+  assert.equal(schoolDisplay("海風國小"), "海風國小");
+  assert.equal(roomDisplay("五年甲班"), "五年甲班");
+  for (const route of ["/", "/privacy", "/terms"]) {
+    const page = await f.cloud(route);
+    assert.equal(page.status, 200);
+    visible(await page.text());
+  }
+});
+test("New certificate and managed iPad profile use school branding with stable enrollment identifiers", async () => {
+  const ip = "192.168.3.8";
+  const info = inspect(await issue(ip), ip);
+  assert.match(info.name, /^MyPad School CA [0-9A-F]{12}$/);
+  const host = {
+    school: "MyPad 校內" + old,
+    label: "本機" + old + "教室",
+    id: "school-a",
+  };
+  const result = createProfile({ ip, info, host });
+  assert.match(result.plist, /MyPad-School\.cer/);
+  assert.match(result.plist, /tw\.mypad\.pilot\.school-a/);
+  assert.match(result.plist, /MyPad 校園/);
+  visible(result.plist);
+  visible(result.notes);
+});

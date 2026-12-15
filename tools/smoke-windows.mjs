@@ -1,3 +1,4 @@
+import {schoolDisplay} from "../pilot/product.mjs";
 import { readFileSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
 import assert from "node:assert/strict";
@@ -19,12 +20,12 @@ try {
   const body = await page.text();
   assert.ok(
     page.ok &&
-      body.includes(settings.school) &&
+      body.includes(schoolDisplay(settings.school)) &&
       body.includes("data-login_uri") &&
       !body.includes(settings.key),
   );
   console.log(
-    "PASS Windows pilot registration, private origin, lab and Google challenge",
+    "PASS Windows registration, private origin, login service and Google challenge",
   );
 } finally {
   await b.finish(context, ticket.id, null);

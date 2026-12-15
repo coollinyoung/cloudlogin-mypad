@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { version, productName } from "../pilot/product.mjs";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const base = "b5221d0f25d1870ea582b7836764e3da7f9fa992";
@@ -58,9 +59,10 @@ writeFileSync(
   JSON.stringify(
     {
       ...manifest,
-      name: "mypad-lan-login-pilot",
-      version: "1.0.44-login.1",
-      releaseLabel: "登入試辦版",
+      name: "cloudlogin-mypad",
+      productName,
+      version,
+      releaseLabel: productName + " v" + version,
       scripts: { build: "node tools/build.mjs" },
       build: undefined,
       main: undefined,
@@ -76,5 +78,5 @@ if (!process.argv.includes("--extract")) {
     cwd: dir,
     stdio: "inherit",
   });
-  console.log("已建立獨立試辦看板。");
+  console.log("已建立共用登入版看板。");
 }

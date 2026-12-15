@@ -1,0 +1,11 @@
+export const version = "1.0.0";
+export const productName = "MyPad 共用登入版";
+
+// Only translate the two original factory defaults at presentation time.
+// The original registration is used verbatim for credential and receipt hashes.
+export function schoolDisplay(name) {
+  return name === "MyPad 校內\u8a66\u8fa6" ? "MyPad 校園" : name;
+}
+export function roomDisplay(name) {
+  return name === "本機\u8a66\u8fa6教室" ? "本機教室" : name;
+}

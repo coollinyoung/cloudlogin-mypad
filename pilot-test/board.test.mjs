@@ -495,7 +495,7 @@ for (const model of [
             identity: subject,
             assoc_handle: "test",
             response_nonce: new Date().toISOString() + random(),
-            "sreg.fullname": "新北試辦教師",
+            "sreg.fullname": "新北示範教師",
             sig: "local-test-only",
             signed:
               "op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle,sreg.fullname",
@@ -511,10 +511,10 @@ for (const model of [
           });
         });
         await ntpc.click();
-        await greetingFor("新北試辦教師");
+        await greetingFor("新北示範教師");
         assert.match(
           await main.locator("#homeGreeting").innerText(),
-          /新北試辦教師/,
+          /新北示範教師/,
         );
         assert.deepEqual(indicators, ["google", "ntpc"]);
       }

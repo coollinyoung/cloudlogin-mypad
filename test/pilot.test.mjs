@@ -46,7 +46,7 @@ test("School approval binds this host, browser, tab and original board. No plain
     box,
     "simulated-id",
     "@example.test",
-    "試辦同學",
+    "示範同學",
   ])
     assert.ok(!db.includes(s));
   await assert.rejects(b.finish(c, r.id, box));

@@ -6,7 +6,7 @@ if (
   !/^google:[a-f0-9]{64}$/.test(sub || "")
 )
   throw Error(
-    "用法：node tools/teacher.mjs 主機代號 grant 或 revoke Google試辦身分識別碼",
+    "用法：node tools/teacher.mjs 主機代號 grant 或 revoke Google 帳號識別碼",
   );
 const db = new DatabaseSync(".local/data/" + id + "/mypad.sqlite");
 try {
@@ -24,7 +24,7 @@ try {
   ).run(JSON.stringify([...subjects]));
   db.exec("COMMIT");
   console.log(
-    "已更新此試辦主機的建課名單。既有看板所有權及協同教師權限另行管理。",
+    "已更新此教師主機的建課名單。既有看板所有權及協同教師權限另行管理。",
   );
 } finally {
   db.close();

@@ -8,7 +8,7 @@ export function campus(url = site, origin = school) {
     origin,
     key: random(),
     school: i ? "MyPad 示範校 B" : "MyPad 示範校 A",
-    label: "本機試辦教室",
+    label: "本機教室",
   }));
   const registry = hosts.map(({ key, ...host }) => ({
     ...host,
@@ -30,7 +30,7 @@ export function campus(url = site, origin = school) {
     const nonce = (await started.text()).match(/data-nonce="([^"]+)"/)[1];
     const token = await sign(nonce, {
       email: "person@example.test",
-      name: "試辦同學",
+      name: "示範同學",
       ...claims,
     });
     const cb = await f.callback(flow, token);

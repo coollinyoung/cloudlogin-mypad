@@ -36,6 +36,7 @@ function xml(v) {
     "</dict>"
   );
 }
+import { schoolDisplay, roomDisplay } from "../pilot/product.mjs";
 export function createProfile({ info, ip, host, row }) {
   const certOnly = row?.restricted === true && row.ip === ip && publicIP(ip);
   if (
@@ -55,7 +56,9 @@ export function createProfile({ info, ip, host, row }) {
   )
     throw Error("無法核對本機公開憑證。");
   const identifier = "tw.mypad.pilot." + host.id + (certOnly ? ".class" : "");
-  const classroom = host.school + " · " + host.label;
+  const school = schoolDisplay(host.school),
+    room = roomDisplay(host.label);
+  const classroom = school + " · " + room;
   const url = boardURL(ip);
   function payload(suffix, type, name) {
     const id = identifier + suffix;
@@ -68,16 +71,16 @@ export function createProfile({ info, ip, host, row }) {
     };
   }
   const profile = {
-    ...payload("", "Configuration", "MyPad 試辦 · " + classroom),
-    PayloadOrganization: host.school,
+    ...payload("", "Configuration", "MyPad · " + classroom),
+    PayloadOrganization: school,
     PayloadRemovalDisallowed: false,
     PayloadDescription: certOnly
-      ? "全班共用 HTTPS 根憑證。請掃老師當次看板碼進入，到期或停辦後請移除。"
-      : "本教室 HTTPS 根憑證與 Safari 看板捷徑。只部署到核准的試辦裝置。到期或停辦後請移除。",
+      ? "全班共用 HTTPS 根憑證。請掃老師當次看板碼進入，到期或停止使用後請移除。"
+      : "本教室 HTTPS 根憑證與 Safari 看板捷徑。只部署到核准的教學裝置。到期或停止使用後請移除。",
     PayloadContent: [
       {
         ...payload(".root", "com.apple.security.root", info.name),
-        PayloadCertificateFileName: "MyPad-Pilot.cer",
+        PayloadCertificateFileName: "MyPad-School.cer",
         PayloadContent: root.raw,
       },
       ...(certOnly
@@ -87,9 +90,9 @@ export function createProfile({ info, ip, host, row }) {
               ...payload(
                 ".board",
                 "com.apple.webClip.managed",
-                "MyPad · " + host.label,
+                "MyPad · " + room,
               ),
-              Label: "MyPad " + host.label,
+              Label: "MyPad " + room,
               URL: url,
               FullScreen: false,
               IsRemovable: true,
@@ -102,7 +105,7 @@ export function createProfile({ info, ip, host, row }) {
     xml(profile) +
     "\n</plist>\n";
   const notes = [
-    "MyPad 校內試辦 · " + classroom,
+    "MyPad 共用登入版 · " + classroom,
     "MDM 描述檔識別碼　" + identifier,
     certOnly
       ? "上課時掃描老師目前顯示的看板 QR Code，全班可使用同一個碼。"
@@ -116,7 +119,7 @@ export function createProfile({ info, ip, host, row }) {
     "匯入 MyPad-iPad.mobileconfig 至校方 MDM 或 Apple Configurator。此描述檔未簽章。",
     certOnly
       ? "本描述檔只含公開根憑證。請勿建立固定網址捷徑或保存當次連結。"
-      : "若平台只允許單項設定，可改用 MyPad-Pilot.cer 新增受信任憑證，並以看板網址新增 Safari 網頁剪輯。",
+      : "若平台只允許單項設定，可改用 MyPad-School.cer 新增受信任憑證，並以看板網址新增 Safari 網頁剪輯。",
     "請先在一台受管 iPad 實測 HTTPS、Google 及新北登入，登出換人後再派送整組。",
     "同一教室更新時請取代原描述檔，移除失效或不再使用的根憑證。停止 Windows 程式不會移除 iPad 上的信任。",
   ].join("\r\n");
@@ -129,7 +132,7 @@ export function exportProfile(directory, context) {
   const folder = mkdtempSync(path.join(base, "MyPad-" + context.host.id + "-"));
   const file = path.join(folder, "MyPad-iPad.mobileconfig");
   writeFileSync(file, plist);
-  writeFileSync(path.join(folder, "MyPad-Pilot.cer"), der);
+  writeFileSync(path.join(folder, "MyPad-School.cer"), der);
   writeFileSync(path.join(folder, "README.txt"), "\uFEFF" + notes);
   return file;
 }

@@ -14,6 +14,11 @@ import { get } from "node:https";
 import { DatabaseSync } from "node:sqlite";
 import QRCode from "qrcode";
 import { startServer } from "../.local/board/src/server/server.mjs";
+import {
+  version as releaseVersion,
+  schoolDisplay,
+  roomDisplay,
+} from "../pilot/product.mjs";
 import { Broker, proof } from "../pilot/broker.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
 import { boardURL, approved, PORT } from "../pilot/address.mjs";
@@ -46,7 +51,7 @@ export function copyConnectionURL(host, clipboard) {
 export function vault(directory, crypto) {
   mkdirSync(directory, { recursive: true });
   if (!crypto.isEncryptionAvailable())
-    throw Error("無法使用 Windows 使用者加密，未啟動試辦服務。");
+    throw Error("無法使用 Windows 使用者加密，未啟動看板服務。");
   function write(file, value) {
     const encrypted = crypto.encryptString(JSON.stringify(value));
     const dest = path.join(directory, file),
@@ -68,7 +73,7 @@ export function vault(directory, crypto) {
       !h.school ||
       !h.label
     )
-      throw Error("請使用試辦主機專用登記檔。");
+      throw Error("請使用教師主機專用登記檔。");
     const old = read("host.bin");
     if (old) throw Error("此電腦已登記，不能覆蓋現有主機。");
     write("host.bin", {
@@ -97,7 +102,7 @@ export async function checkHealth(origin, ca) {
         res.on("end", () => {
           try {
             const v = JSON.parse(data);
-            if (!v.ok || v.version !== "1.0.44-login.1") throw Error();
+            if (!v.ok || v.version !== releaseVersion) throw Error();
             resolve(v.version);
           } catch {
             reject(Error("看板健康檢查失敗。"));
@@ -184,8 +189,8 @@ export function controller({
     return {
       ...inventory(h),
       registered: !!h,
-      school: h?.school,
-      label: h?.label,
+      school: schoolDisplay(h?.school),
+      label: roomDisplay(h?.label),
       admin: registry.description(),
       managed: settings?.managed === true,
       preferred: settings?.preferred,
@@ -203,12 +208,12 @@ export function controller({
   }
   async function renew() {
     const a = active;
-    if (!a) throw Error("請先啟動試辦看板。");
+    if (!a) throw Error("請先啟動看板。");
     if (simulate) return {};
     const published = await a.broker.publishCA(a.info.der);
     if (a !== active) {
       await a.broker.revokeCA(published.ticket).catch(() => {});
-      throw Error("已停止試辦。");
+      throw Error("看板已停止。");
     }
     a.ticket = published.ticket;
     return {
@@ -219,7 +224,7 @@ export function controller({
   async function start(selection, ipad, managed = false) {
     if (active) throw Error("請先停止目前看板。");
     const h = host();
-    if (!h) throw Error("請先匯入試辦主機登記檔。");
+    if (!h) throw Error("請先匯入教師主機登記檔。");
     const { rows, extraIP } = await networks(h);
     const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
@@ -263,7 +268,7 @@ export function controller({
       if (!app.auth.ready())
         app.boards.initialize({
           sub: "pilot:" + randomBytes(32).toString("hex"),
-          name: "試辦教室",
+          name: "共學教室",
           email: "",
           emailVerified: false,
         });
