@@ -19,7 +19,7 @@ footer{padding-top:12px}a{color:#005877}code{overflow-wrap:anywhere;font-size:14
 footer{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}footer a{display:inline-block;white-space:nowrap}
 </style></head>
 <body><main>
-<header><b>MyPad</b><span>共用登入試辦版　0.4.0-beta.1　／　Windows x64</span></header>
+<header><b>MyPad</b><span>共用登入試辦版　0.4.1-beta.1　／　Windows x64</span></header>
 <h1>資訊組發碼，老師開啟看板</h1>
 <p>在指定電腦安裝 MyPad 共用登入試辦版。兩種角色共用同一份安裝程式，學校不用自行申請 Google OAuth。限校方核准的成人試辦。</p>
 <div class="grid">
@@ -29,8 +29,8 @@ footer{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}footer a{dis
 <label><input type="checkbox"><span>只將 PC 碼私下交給對應老師。若遺失，先撤銷再重發。兩種碼都限一次綁定，核發後 24 小時有效。</span></label></article>
 <article><h2><span>PC</span>授課教師電腦</h2>
 <label><input type="checkbox"><span>貼上資訊組給的 <strong>PC 啟用碼</strong>，按「啟用這台電腦」。若顯示「此電腦已登記」，跳過此步驟。</span></label>
-<label><input type="checkbox"><span>確認校內 IP。預設憑證有效 14 天，固定 IP 且經核准的教室可在「iPad 集中部署與憑證效期」選 180 天。</span></label>
-<label><input type="checkbox"><span>按「啟動並產生 QR Code」，保持視窗開啟。按「匯出 MDM 描述檔」，將整個目錄私下交給資訊組。</span></label></article>
+<label><input type="checkbox"><span>在「選擇連線網卡與 IP」點選 iPad 能連到的位址。預設憑證有效 14 天，固定 IP 且經核准的教室可選 180 天。</span></label>
+<label><input type="checkbox"><span>按「啟動並產生 QR Code」，保持視窗開啟。可按「複製連線網址」分享給試辦人員。切換網卡後若 IP 改變，請重新匯出 MDM 描述檔交資訊組。</span></label></article>
 </div>
 <section><h2><span>iPad</span>先測一台，再派送到教室群組</h2>
 <label><input type="checkbox"><span>核對電腦顯示的完整 SHA-256 指紋與部署檔。用學校 MDM 或 Apple Configurator 匯入 <code>MyPad-iPad.mobileconfig</code>，內含公開根憑證及看板捷徑。沒有集中管理時，請依 Windows 左碼說明手動安裝並核對信任。</span></label>

@@ -1,6 +1,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   ipcMain,
   safeStorage,
   dialog,
@@ -62,7 +63,7 @@ const safeMessage = (e) => {
 };
 async function run() {
   await app.whenReady();
-  const { controller } = await import("./service.mjs");
+  const { controller, copyConnectionURL } = await import("./service.mjs");
   const start = path.join(here, "index.html");
   host = controller({
     directory,
@@ -107,6 +108,7 @@ async function run() {
     try {
       if (cmd === "scan") return await host.scan();
       if (cmd === "start") return await host.start(ip, ipad, managed === true);
+      if (cmd === "copyUrl") return copyConnectionURL(host, clipboard);
       if (cmd === "activate" || cmd === "manager")
         return await host.registry.activate(ip, cmd === "manager");
       if (["invite", "list", "disable"].includes(cmd))
@@ -148,8 +150,9 @@ async function run() {
     return;
   }
   // The installed package checks only 127.0.0.1 with a disposable, separate data directory.
-  const tested = await host.start("127.0.0.1", "");
+  const tested = await host.start((await host.scan()).rows[0], "");
   if (
+    host.connectionURL() === tested.url &&
     tested.board?.startsWith("data:image/png;base64,") &&
     tested.version === "1.0.44-login.1"
   ) {
@@ -163,6 +166,7 @@ async function run() {
       board: tested.version,
       https: "verified",
       qr: true,
+      connectionURL: true,
       at: new Date().toISOString(),
     });
   } else throw Error("自我檢查失敗");

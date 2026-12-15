@@ -1,7 +1,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 import { mkdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import path from "node:path";
-import { PORT, privateIP } from "../pilot/address.mjs";
+import { boardURL, privateIP } from "../pilot/address.mjs";
 const text = (s) =>
   String(s)
     .replace(/[\u0000-\u001f]/g, " ")
@@ -55,7 +55,7 @@ export function createProfile({ info, ip, host }) {
     throw Error("無法核對本機公開憑證。");
   const identifier = "tw.mypad.pilot." + host.id;
   const classroom = host.school + " · " + host.label;
-  const url = "https://" + ip + ":" + PORT + "/?view=home";
+  const url = boardURL(ip);
   function payload(suffix, type, name) {
     const id = identifier + suffix;
     return {

@@ -28,7 +28,7 @@
       </div>
       <section id="setup">
         <div class="title">
-          <h2>選擇校內網路</h2>
+          <h2>選擇連線網卡與 IP</h2>
           <button id="scan" class="secondary">重新偵測</button>
         </div>
         <p id="school">正在檢查這台電腦的登記與網路…</p>
@@ -49,13 +49,15 @@
           </p>
           <button id="enrol" class="secondary" hidden>匯入舊版登記檔</button>
         </div>
+        <p class="hint" id="selectionHint" role="status"></p>
+        <div
+          id="ip"
+          role="radiogroup"
+          aria-label="教師電腦的連線網卡與 IPv4 位址"
+          aria-describedby="selectionHint"
+        ></div>
+        <div id="blocked" class="hint" hidden></div>
         <div class="config">
-          <label
-            >教師電腦的 IPv4 位址<select
-              id="ip"
-              aria-label="教師電腦的校內 IP"
-            ></select
-          ></label>
           <label
             >限定一台 iPad <span id="optional">選填</span
             ><input
@@ -165,7 +167,23 @@
       <div role="status" id="notice" hidden></div>
       <div role="alert" id="error" hidden></div>
       <div id="live" hidden>
-        <div id="network"></div>
+        <section class="connection">
+          <div class="title">
+            <h2>看板連線網址</h2>
+            <button id="switchAdapter" class="secondary">切換網卡</button>
+          </div>
+          <div class="row">
+            <input
+              id="connectionUrl"
+              type="text"
+              readonly
+              aria-label="目前的看板連線網址"
+              spellcheck="false"
+            />
+            <button id="copyUrl" aria-live="polite">複製連線網址</button>
+          </div>
+          <div id="network" class="hint"></div>
+        </section>
         <section id="batch" hidden>
           <div class="title">
             <h2>iPad 集中部署</h2>

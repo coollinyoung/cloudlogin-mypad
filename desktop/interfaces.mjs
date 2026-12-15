@@ -7,7 +7,7 @@ import path from "node:path";
 const run = promisify(execFile);
 const virtual =
   /vEthernet|VirtualBox|VMware|Loopback|Hyper-V|WSL|Docker|VPN|TAP-Windows|WireGuard|Tailscale|ZeroTier|Bluetooth|虛擬交換器/i;
-export function selectInterfaces(rows, physical, extraIP) {
+export function selectInterfaces(rows, physical, extraIP, blocked = []) {
   const list = [];
   for (const [name, items] of Object.entries(rows)) {
     if (virtual.test(name)) continue;
@@ -19,23 +19,57 @@ export function selectInterfaces(rows, physical, extraIP) {
         ip === "192.168.137.1" &&
         /Local Area Connection\*|區域連線\*/i.test(name);
       if (physical && !physical.has(name) && !hotspot) continue;
-      if (!privateIP(ip) && ip !== extraIP) continue;
+      if (/^(0\.|127\.|169\.254\.|22[4-9]\.|2[3-5]\d\.)/.test(ip)) continue;
       const bits = Number(row.cidr.split("/")[1]);
       if (!Number.isInteger(bits) || bits < 1 || bits > 32) continue;
+      if (!privateIP(ip) && ip !== extraIP) {
+        blocked.push({ name, ip, reason: "非內網位址，未核准使用" });
+        continue;
+      }
       list.push({ name, ip, bits, hotspot, restricted: !privateIP(ip) });
     }
   }
-  return list.sort(
+  // Binding to an address alone cannot distinguish duplicate IPv4 addresses.
+  const unique = list.filter((row) => {
+    if (list.some((other) => other !== row && other.ip === row.ip)) {
+      blocked.push({
+        name: row.name,
+        ip: row.ip,
+        reason: "多張網卡使用相同 IP，請先排除衝突",
+      });
+      return false;
+    }
+    return true;
+  });
+  return unique.sort(
     (a, b) =>
       Number(a.restricted) - Number(b.restricted) ||
       Number(a.hotspot) - Number(b.hotspot),
   );
 }
-export const connected = (ip) =>
-  Object.values(networkInterfaces())
-    .flat()
-    .some((x) => x.address === ip);
-export async function discover(extraIP) {
+export function connected(row, interfaces = networkInterfaces()) {
+  const matches = Object.entries(interfaces).filter(([, items]) =>
+    items.some((x) => x.family === "IPv4" && x.address === row.ip),
+  );
+  return (
+    matches.length === 1 &&
+    matches[0][0] === row.name &&
+    matches[0][1].some(
+      (x) => x.address === row.ip && x.cidr === row.ip + "/" + row.bits,
+    )
+  );
+}
+export function selectedInterface(rows, selected) {
+  const row = rows.find(
+    (v) =>
+      v.ip === selected?.ip &&
+      v.name === selected.name &&
+      v.bits === selected.bits,
+  );
+  if (!row) throw Error("所選網卡或 IP 已變動，請重新偵測並選擇連線網卡。");
+  return row;
+}
+export async function discover(extraIP, blocked = []) {
   const exe = path.join(
     process.env.SystemRoot,
     "System32",
@@ -54,6 +88,7 @@ export async function discover(extraIP) {
     networkInterfaces(),
     new Set(stdout.trim().split(/\r?\n/)),
     extraIP,
+    blocked,
   );
 }
 export function restrict(row, ipad = "") {

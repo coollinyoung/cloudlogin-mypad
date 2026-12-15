@@ -12,9 +12,14 @@ import { get } from "node:https";
 import QRCode from "qrcode";
 import { startServer } from "../.local/board/src/server/server.mjs";
 import { Broker, proof } from "../pilot/broker.mjs";
-import { PORT, approved } from "../pilot/address.mjs";
+import { boardURL, approved, PORT } from "../pilot/address.mjs";
 import { issue, inspect } from "./tls.mjs";
-import { discover, restrict, connected } from "./interfaces.mjs";
+import {
+  discover,
+  restrict,
+  connected,
+  selectedInterface,
+} from "./interfaces.mjs";
 import { registration } from "./registration.mjs";
 import { exportProfile } from "./profile.mjs";
 
@@ -25,6 +30,15 @@ export const qr = (url) =>
     errorCorrectionLevel: "M",
     color: { dark: "#112d42", light: "#ffffff" },
   });
+export function copyConnectionURL(host, clipboard) {
+  const url = host.connectionURL();
+  try {
+    clipboard.writeText(url);
+    return { copied: true };
+  } catch {
+    return { copied: false };
+  }
+}
 export function vault(directory, crypto) {
   mkdirSync(directory, { recursive: true });
   if (!crypto.isEncryptionAvailable())
@@ -115,16 +129,20 @@ export function controller({
     existsSync(extra) ? readFileSync(extra, "utf8").trim() : undefined;
   async function scan() {
     const h = host();
-    const managed = secret.read("mode.bin")?.managed === true;
+    const settings = secret.read("mode.bin");
+    const blocked = [];
+    const rows = simulate
+      ? [{ ip: "127.0.0.1", bits: 24, name: "本機自動檢測" }]
+      : await discover(extraIP(), blocked);
     return {
       registered: !!h,
       school: h?.school,
       label: h?.label,
       admin: registry.description(),
-      managed,
-      rows: simulate
-        ? [{ ip: "127.0.0.1", bits: 24, name: "本機自動檢測" }]
-        : await discover(extraIP()),
+      managed: settings?.managed === true,
+      preferred: settings?.preferred,
+      blocked,
+      rows,
     };
   }
   async function stop() {
@@ -150,13 +168,15 @@ export function controller({
       until: published.expires * 1000,
     };
   }
-  async function start(ip, ipad, managed = false) {
+  async function start(selection, ipad, managed = false) {
     if (active) throw Error("請先停止目前看板。");
     const h = host();
     if (!h) throw Error("請先匯入試辦主機登記檔。");
-    const row = (await scan()).rows.find((v) => v.ip === ip);
-    const origin = "https://" + ip + ":" + PORT;
-    if (!row || (!simulate && !approved({ ...h, extraIP: extraIP() }, origin)))
+    const row = selectedInterface((await scan()).rows, selection);
+    const { ip, name, bits } = row;
+    const url = boardURL(ip);
+    const origin = new URL(url).origin;
+    if (!simulate && !approved({ ...h, extraIP: extraIP() }, origin))
       throw Error("網路位址已變動，請重新偵測。");
     const allow = restrict(row, ipad),
       broker = new Broker({ ...h, origin });
@@ -175,7 +195,7 @@ export function controller({
     }
     const certFile = path.join(directory, info.name + ".cer");
     writeFileSync(certFile, new X509Certificate(material.ca).raw);
-    if (!connected(ip)) throw Error("位址已變動，請重新偵測。");
+    if (!simulate && !connected(row)) throw Error("位址已變動，請重新偵測。");
     const root = path.join(directory, "boards", h.id);
     const app = await startServer({
       directory: root,
@@ -198,9 +218,9 @@ export function controller({
           emailVerified: false,
         });
       const version = await checkHealth(origin, material.ca);
-      const url = origin + "/?view=home";
       const result = {
         origin,
+        adapter: name,
         version,
         ip,
         url,
@@ -213,19 +233,21 @@ export function controller({
         limited: !!ipad,
         canExport: !row.restricted && !simulate,
       };
-      if (!simulate) secret.write("mode.bin", { managed });
+      if (!simulate)
+        secret.write("mode.bin", { managed, preferred: { name, ip, bits } });
       const watch = setInterval(() => {
-        if (!connected(ip) || Date.now() >= info.expiry) {
+        if ((!simulate && !connected(row)) || Date.now() >= info.expiry) {
           void stop().catch(() => {});
           notify({ offline: true });
         }
       }, 5000);
-      active = { app, info, broker, watch, certFile, ip, host: h };
+      active = { app, info, broker, watch, certFile, ip, host: h, row, url };
       try {
         Object.assign(result, await renew());
       } catch {
         result.failed = true;
       }
+      if (active?.app !== app) throw Error("網卡連線已變更，請重新偵測。");
       return result;
     } catch (e) {
       await app.close();
@@ -233,11 +255,21 @@ export function controller({
     }
   }
   function profile() {
-    if (!active || !connected(active.ip) || simulate)
+    if (!active || !connected(active.row) || simulate)
       throw Error("請先啟動內網看板。");
     return exportProfile(directory, active);
   }
+  function connectionURL() {
+    if (
+      !active ||
+      Date.now() >= active.info.expiry ||
+      (!simulate && !connected(active.row))
+    )
+      throw Error("看板尚未啟動或網卡已變動，請重新偵測。");
+    return active.url;
+  }
   return {
+    connectionURL,
     start,
     scan,
     stop,

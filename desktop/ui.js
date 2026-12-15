@@ -5,6 +5,66 @@ let snapshot,
   busy = false;
 let currentPage = 0,
   more = false;
+let choice,
+  copyTimer,
+  initialized = false;
+const selectedRow = () =>
+  snapshot?.rows.find(
+    (r) =>
+      r.ip === choice?.ip && r.name === choice.name && r.bits === choice.bits,
+  );
+function showNetworks(data) {
+  const container = $("ip");
+  container.replaceChildren();
+  const previous = choice || data.preferred;
+  choice = previous || (data.rows.length === 1 ? data.rows[0] : undefined);
+  const hint = $("selectionHint");
+  const prompt =
+    "請選擇 iPad 能連到的校內網卡。啟動成功後會記住這張網卡與 IP。";
+  hint.textContent =
+    previous && !selectedRow()
+      ? "上次選用的網卡或 IP 已變更，請重新選擇。"
+      : prompt;
+  for (const row of data.rows) {
+    const label = document.createElement("label"),
+      radio = document.createElement("input"),
+      text = document.createElement("span"),
+      address = document.createElement("strong"),
+      detail = document.createElement("small");
+    label.className = "adapter";
+    radio.type = "radio";
+    radio.name = "adapter";
+    radio.value = row.ip;
+    radio.checked = selectedRow() === row;
+    radio.addEventListener("change", () => {
+      choice = row;
+      hint.textContent = prompt;
+      input();
+    });
+    address.textContent = row.ip;
+    detail.textContent = [
+      row.restricted ? "限指定裝置" : row.hotspot ? "行動熱點" : "校內網路",
+      row.bits ? "網段 /" + row.bits : "",
+      row.ip === data.preferred?.ip && row.name === data.preferred?.name
+        ? "上次使用"
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    text.append(row.name, address, detail);
+    label.append(radio, text);
+    container.append(label);
+  }
+  const blocked = $("blocked");
+  blocked.hidden = !data.blocked?.length;
+  blocked.replaceChildren(
+    ...(data.blocked || []).map((row) => {
+      const text = document.createElement("div");
+      text.textContent = [row.name, row.ip, row.reason].join(" · ");
+      return text;
+    }),
+  );
+}
 function notice(message = "") {
   $("notice").hidden = !message;
   $("notice").textContent = message;
@@ -24,7 +84,7 @@ function state(text) {
   $("state").classList.toggle("on", live);
 }
 function input() {
-  const selected = snapshot?.rows.find((r) => r.ip === $("ip").value);
+  const selected = selectedRow();
   $("optional").textContent = selected?.restricted ? "必填" : "選填";
   $("managed").disabled = busy || !!selected?.restricted;
   $("previous").disabled = busy || !currentPage;
@@ -47,17 +107,17 @@ function setup(data) {
   $("school").textContent = data.registered
     ? [data.school, data.label, "此電腦已登記"].filter(Boolean).join(" · ")
     : "請向校方資訊組取得教室啟用碼。";
-  $("managed").checked = !!data.managed;
-  $("mode").open = !!data.managed;
+  if (!initialized) {
+    $("managed").checked = !!data.managed;
+    $("mode").open = !!data.managed;
+    initialized = true;
+  }
   $("pairing").hidden = data.registered;
   $("onboard").hidden = !!data.admin;
   $("controls").hidden = !data.admin;
   $("campus").textContent = data.admin?.school || "";
   $("enrol").hidden = data.registered;
-  $("ip").replaceChildren(
-    ...data.rows.map((r) => new Option(r.name + " · " + r.ip, r.ip)),
-  );
-  if (!data.rows.length) $("ip").add(new Option("未偵測到可用位址", ""));
+  showNetworks(data);
   $("offline").hidden = !!data.rows.length;
   state(data.rows.length ? "等待啟動" : "等待校內網路");
   input();
@@ -71,6 +131,10 @@ function view(on) {
   $("stop").hidden = $("live").hidden = !on;
   if (!on) {
     until = 0;
+    clearTimeout(copyTimer);
+    $("copyUrl").textContent = "複製連線網址";
+    $("connectionUrl").value = "";
+    $("origin").textContent = $("network").textContent = "";
     for (const id of ["cert", "board"]) $(id).removeAttribute("src");
   }
 }
@@ -132,6 +196,7 @@ function rooms(r) {
       b.textContent = item.activated ? "停用主機" : "撤銷代碼";
       b.onclick = () => {
         const dialog = $("confirm");
+        $("confirmYes").textContent = b.textContent;
         $("confirmTitle").textContent = b.textContent;
         $("confirmBody").textContent =
           item.label +
@@ -224,14 +289,36 @@ async function execute(cmd, value) {
       );
       return;
     }
-    let r = await window.pilot.call(
-      cmd,
-      $("ip").value,
-      $("ipad").value.trim(),
-      $("managed").checked &&
-        !snapshot?.rows.find((r) => r.ip === $("ip").value)?.restricted,
-    );
-    if (r.error) throw Error(r.error);
+    const row = selectedRow();
+    let r =
+      cmd === "start"
+        ? await window.pilot.call(
+            "start",
+            row,
+            $("ipad").value.trim(),
+            $("managed").checked && !row?.restricted,
+          )
+        : await window.pilot.call(cmd);
+    if (r.error) {
+      if (cmd === "start" && r.error.includes("重新偵測")) {
+        setup(await invoke("scan"));
+      }
+      throw Error(r.error);
+    }
+    if (cmd === "copyUrl") {
+      clearTimeout(copyTimer);
+      if (r.copied) {
+        $("copyUrl").textContent = "已複製";
+        copyTimer = setTimeout(() => {
+          $("copyUrl").textContent = "複製連線網址";
+        }, 2000);
+      } else {
+        $("connectionUrl").disabled = false;
+        $("connectionUrl").focus();
+        $("connectionUrl").select();
+        notice("已選取看板網址，請按 Ctrl+C 複製。");
+      }
+    }
     if (cmd === "profile")
       notice(
         "已匯出未簽章描述檔、公開憑證與核對清單。請先在一台受管 iPad 驗證。 " +
@@ -239,10 +326,17 @@ async function execute(cmd, value) {
       );
     if (cmd === "stop") {
       view(false);
+      snapshot = undefined;
       r = await window.pilot.call("scan");
       if (r.error) throw Error(r.error);
     }
     if (r.rows) setup(r);
+    if (cmd === "stop" && value === "switch") {
+      notice(
+        "看板已停止。請選擇網卡再啟動。更換 IP 後請更新裝置上的憑證及看板捷徑。",
+      );
+      $("ip").querySelector("input:checked, input")?.focus();
+    }
     if (cmd === "start") {
       view(true);
       $("batch").hidden = !r.canExport;
@@ -253,6 +347,7 @@ async function execute(cmd, value) {
         "。描述檔含公開根憑證和 Safari 看板捷徑。" +
         (r.limited ? "目前僅允許一台 iPad，批次測試前請重新選擇範圍。" : "");
       $("board").src = r.board;
+      $("connectionUrl").value = r.url;
       $("name").textContent = r.name;
       $("origin").textContent = r.origin;
       $("fingerprint").textContent = r.fingerprint;
@@ -260,7 +355,11 @@ async function execute(cmd, value) {
         "有效至 " + new Date(r.expiry).toLocaleString("zh-TW");
       $("code").textContent = "試辦班級代碼 " + r.code;
       $("network").textContent =
-        "HTTPS 已在教師主機驗證 · " + r.ip + " · 保持視窗開啟，關閉即停止";
+        "連線網卡　" +
+        (r.adapter || row.name) +
+        " · " +
+        r.ip +
+        "　HTTPS 已驗證，請保持視窗開啟";
       $("google").textContent = $("ntpc").textContent = "待測試";
       applyCertificate(r);
     }
@@ -281,6 +380,12 @@ async function execute(cmd, value) {
 window.pilot.change((m) => {
   if (m.offline) {
     view(false);
+    snapshot = undefined;
+    $("start").disabled = true;
+    $("ip").replaceChildren();
+    $("blocked").hidden = true;
+    $("selectionHint").textContent = "";
+    notice();
     state("已停止");
     error("網路或憑證已變更，看板已停止，請重新偵測。");
     return;
@@ -288,7 +393,15 @@ window.pilot.change((m) => {
   if (["ntpc", "google"].includes(m.provider))
     $(m.provider).textContent = "已登入 " + stamp(m.at);
 });
-for (const cmd of ["scan", "start", "stop", "refresh", "file", "enrol"])
+for (const cmd of [
+  "scan",
+  "start",
+  "stop",
+  "refresh",
+  "file",
+  "enrol",
+  "copyUrl",
+])
   $(cmd).onclick = () => execute(cmd);
 for (const cmd of ["manager", "activate", "invite", "profile", "recover"])
   $(cmd).onclick = () => execute(cmd);
@@ -313,7 +426,18 @@ $("admin").ontoggle = () => {
     $("rooms").replaceChildren();
   } else if (snapshot?.admin) execute("list", 0);
 };
-$("ip").onchange = input;
+$("switchAdapter").onclick = () => {
+  const dialog = $("confirm");
+  $("confirmTitle").textContent = "切換連線網卡";
+  $("confirmBody").textContent =
+    "切換前會停止目前看板，中斷已連線的裝置。更換 IP 後，請使用新網址並更新 iPad 憑證和捷徑。";
+  $("confirmYes").textContent = "停止並選擇網卡";
+  dialog.returnValue = "";
+  dialog.onclose = () => {
+    if (dialog.returnValue === "yes") execute("stop", "switch");
+  };
+  dialog.showModal();
+};
 $("ipad").oninput = input;
 setInterval(() => {
   if (live) tick();

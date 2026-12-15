@@ -366,7 +366,13 @@ for (const model of [
         await main.bringToFront();
         await main.locator("#schoolReceive").click();
       }
-      await main.locator("#homeGreeting").waitFor({ state: "visible" });
+      // The home shell is visible before the authenticated identity has rendered.
+      const greetingFor = (name) =>
+        main
+          .locator("#homeGreeting")
+          .filter({ hasText: name })
+          .waitFor({ state: "visible" });
+      await greetingFor("王小明");
       assert.match(await main.locator("#homeGreeting").innerText(), /王小明/);
       await gap(
         main.locator("#homeAccountLinks"),
@@ -375,7 +381,7 @@ for (const model of [
       await gap(main.locator("#homeDisplayName"), main.locator("#homeLogout"));
       assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM pilot").get().n, 0);
       await main.reload();
-      await main.locator("#homeGreeting").waitFor({ state: "visible" });
+      await greetingFor("王小明");
       assert.deepEqual(indicators, ["google"]);
       if (model === "iPad Mini") {
         await main.locator("#homeLogout").click();
@@ -410,7 +416,7 @@ for (const model of [
           });
         });
         await ntpc.click();
-        await main.locator("#homeGreeting").waitFor({ state: "visible" });
+        await greetingFor("新北試辦教師");
         assert.match(
           await main.locator("#homeGreeting").innerText(),
           /新北試辦教師/,
