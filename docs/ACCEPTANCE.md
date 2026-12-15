@@ -1,12 +1,12 @@
-# MyPad v1.0.5｜操作說明與驗收（文件修訂 2）
+# MyPad v1.0.5｜操作說明與驗收（文件修訂 3）
 
-## 文件修訂 2 的下載與校驗
+## 文件修訂 3 的下載與校驗
 
-Windows 程式仍為 v1.0.5，已安裝的教室不需重裝。這次補齊文件修訂 1 的 SHA-256、追加驗收與更新相容性紀錄。原程式標籤、安裝程式、簡報、登入網址和教室資料保持不變。
+本次將修訂 2 的追加驗收、更新判斷和歷史校驗檔連結同步至兩份交接文件及離線包。程式仍為 v1.0.5，現有教室不需重新安裝。安裝程式、簡報、登入網址和教室資料保持不變。
 
-1. 下載[完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip)與[發布頁的 SHA256.txt](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/SHA256.txt)。文件修訂 2 的 ZIP 大小為 157,085,804 位元組。
-2. 下載後在 PowerShell 執行 `Get-FileHash -Algorithm SHA256 -LiteralPath .\MyPad-School-Login-1.0.5.zip`。將結果與校驗檔中同名 ZIP 的一行比對。此修訂的數值也保存於 [GitHub 修訂 2 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/SHA256-v1.0.5-doc2.txt)。校驗不符時先停止安裝，核對下載版本。
-3. 通過後解壓縮，包內的另一份 `SHA256.txt` 是 22 個檔案的校驗表。整包雜湊取決於包內全部內容，請以包外的獨立校驗檔核對整包。
+1. 下載[完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip)及包外的 [SHA256.txt](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/SHA256.txt)。如需核對特定版本，請使用 [GitHub 文件修訂 3 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/SHA256-v1.0.5-doc3.txt)。
+2. 在下載目錄以 PowerShell 執行 `Get-FileHash -Algorithm SHA256 -LiteralPath .\MyPad-School-Login-1.0.5.zip`。將結果與校驗檔中同名 ZIP 的一行比對。校驗不符時先停止安裝，核對下載版本。
+3. 通過後解壓縮，再用包內的 `SHA256.txt` 檢查 22 個檔案。包外的校驗檔、[發布頁](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.5)另行記錄整包雜湊。發布後的回讀結果也以發布頁為準，避免為了追加驗收紀錄而改動已驗證的 ZIP。
 
 ## v1.0.5 名稱與教材
 
@@ -44,10 +44,17 @@ Windows 安裝程式的產品名稱、桌面與開始功能表捷徑、左側品
 
 ### 文件修訂 1 追加驗收結果
 
-[修訂 1 提交](https://github.com/coollinyoung/cloudlogin-mypad/commit/2a3e3a2ad1660bba45702e2987d7a222ab8791f4) 的舊包為 157,073,011 位元組，SHA-256 為 `BC7F689C9A7D4D5C7E3411B08922CB476AFED8F2007D6D58D318AC40E7D343EB`。這是原中的校驗碼，只適用於文件修訂 1。
+[修訂 1 提交](https://github.com/coollinyoung/cloudlogin-mypad/commit/2a3e3a2ad1660bba45702e2987d7a222ab8791f4) 的舊包為 157,073,011 位元組。歷史雜湊請查閱[發布頁的舊包紀錄](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.5)，勿用於其他修訂包。
 
 - **公開下載與離線校驗**　重新下載 5/5 個 Release 附件，包內 22/22 個檔案符合校驗表。Windows 安裝程式、HTML 和 PowerPoint 的 SHA-256 與首發相同，五個原下載網址、v1.0.5 標籤和 Latest 均保留。
 - **更新相容性**　以正式 Release 資料執行更新器的版本判斷，v1.0.3、v1.0.4 均提示更新至 v1.0.5，v1.0.5 顯示已是最新版本。安裝檔網址和雜湊維持不變。舊程式實際下載與模擬安裝交接是上方首發時的測試，文件修訂未在現役教室覆蓋安裝。
+
+### 文件修訂 2 追加驗收結果
+
+[修訂 2 提交](https://github.com/coollinyoung/cloudlogin-mypad/commit/8f41547a7c9bb72f6935111183bd53bfc2060416) 的 ZIP 為 157,085,804 位元組，保留[修訂 2 獨立校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/SHA256-v1.0.5-doc2.txt)。這份紀錄對應。
+
+- **公開下載與檔案核對**　5/5 個 Release 附件重新公開下載通過，ZIP 大小與獨立校驗值相符，GitHub 和 Release 校驗檔的四筆紀錄一致。22/22 個檔案符合包內清單，加上清單共 23 項。安裝程式、HTML、PowerPoint、五個原下載網址及 v1.0.5 標籤均保留。
+- **更新相容性**　以正式 Release 資料驗證更新器。v1.0.3、v1.0.4 均回報 `available`，目標 v1.0.5。v1.0.5 回報 `current`。安裝檔網址與 SHA-256 未變，現有使用者無需重裝。舊版實際下載及模擬安裝交接屬首發測試，文件修訂沒有在現役主機執行覆蓋安裝。
 
 ### 交接與資料保留
 
