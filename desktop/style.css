@@ -122,23 +122,19 @@ aside {
   font-weight: 500;
 }
 .mark {
-  display: grid;
-  place-items: center;
   width: 45px;
   height: 45px;
-  border-radius: 13px;
-  color: #132a49;
-  background: #f5f9ff;
-  position: relative;
+  flex: none;
 }
-.mark i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #4bc5b1;
-  position: absolute;
-  right: 6px;
-  top: 5px;
+#firstTeacher {
+  background: #f0f5fc;
+  border-radius: 14px;
+  padding: 18px;
+  line-height: 1.65;
+}
+#firstTeacher h3 {
+  margin: 0 0 8px;
+  color: #194888;
 }
 aside button {
   display: flex;
@@ -701,4 +697,134 @@ dialog::backdrop {
 }
 #confirmYes {
   background: #973d24;
+}
+#ruleState {
+  background: #eff3f8;
+  color: #46607a;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 14px;
+}
+#ruleState.active,
+#liveRule {
+  background: #d9f4e9;
+  color: #13604e;
+}
+#liveRule {
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+#roleAccount,
+#studentFrom {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  border-radius: 9px;
+  background: white;
+  border: 1px solid #a9bdd7;
+  color: #193b62;
+  padding: 8px 12px;
+}
+#roleAccount {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  text-overflow: ellipsis;
+}
+#roleChoices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#roleChoices button {
+  padding: 10px 6px;
+}
+#roleChoices button[aria-pressed="false"] {
+  color: #2a4b74;
+  background: #f5f8fc;
+  border-color: #c6d6ea;
+}
+#roleChoices button[aria-pressed="false"]:hover {
+  background: #e4edf9;
+}
+#roleScope {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 15px;
+  margin: 12px 0 0;
+}
+#roleScope legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+#roleBoards {
+  max-height: 190px;
+  overflow: auto;
+}
+#roleBoards label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  cursor: pointer;
+}
+#roleBoards input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--blue);
+}
+#roleResult {
+  flex: 1 1 210px;
+  color: #106353;
+}
+#roleResult[data-error="true"] {
+  color: #963c23;
+}
+@media (max-height: 670px) {
+  aside button {
+    min-height: 43px;
+    margin-block: 3px;
+  }
+  .sideFoot {
+    padding-top: 6px;
+  }
+}
+.updateVersions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0 16px;
+}
+.updateVersions div {
+  background: #f2f6fb;
+  padding: 14px 18px;
+  border-radius: 12px;
+}
+.updateVersions dt,
+.updatePlatform {
+  font-size: 14px;
+  color: var(--muted);
+}
+.updateVersions dd {
+  font-size: 20px;
+  font-weight: 650;
+  margin: 2px 0 0;
+}
+#updateBar {
+  width: 100%;
+  accent-color: var(--blue);
+}
+#updateStatus {
+  color: #254d78;
+}
+#updateStatus[data-result="error"] {
+  color: #973d24;
+}
+#updateStatus[data-result="ready"],
+#updateStatus[data-result="current"] {
+  color: #076354;
 }

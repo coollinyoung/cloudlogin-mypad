@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { digest, deny, proof, random } from "./broker.mjs";
+import { loginManager } from "./roles.mjs";
 const hash = (s) => createHash("sha256").update(s).digest("hex");
 export function createPilot({ broker, auth, store }) {
   let owner = null;
@@ -95,5 +96,5 @@ export function createPilot({ broker, auth, store }) {
     }
     return result;
   }
-  return { ownerUrl, rpc, broker };
+  return { ownerUrl, rpc, broker, roles: loginManager(store, auth.boards) };
 }

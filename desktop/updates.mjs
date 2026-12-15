@@ -1,0 +1,199 @@
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const repo = "coollinyoung/cloudlogin-mypad";
+const api = "https://api.github.com/repos/" + repo + "/releases";
+const headers = { "User-Agent": "MyPad-School-Login-Windows" };
+const limit = 512 * 1024 * 1024;
+const badFile = "安裝檔的大小或 SHA-256 不符。已停止更新，請重新檢查。";
+const versionPattern = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
+
+export function selectRelease(release, current) {
+  const tag = release?.tag_name;
+  const version = typeof tag === "string" ? tag.replace(/^v/, "") : "";
+  if (
+    release?.draft !== false ||
+    release.prerelease !== false ||
+    !versionPattern.test(version) ||
+    !versionPattern.test(current)
+  )
+    throw Error("無法確認共用登入版的正式版號。");
+  const parts = version.split(".").map(Number);
+  const installed = current.split(".").map(Number);
+  const i = parts.findIndex((n, k) => n !== installed[k]);
+  if (i === -1 || parts[i] < installed[i]) return { version, state: "current" };
+  const name = "MyPad-School-Login-Setup-" + version + "-x64.exe";
+  const url =
+    "https://github.com/" + repo + "/releases/download/" + tag + "/" + name;
+  const file = release.assets?.find((a) => a.name === name);
+  if (
+    !file ||
+    file.state !== "uploaded" ||
+    file.browser_download_url !== url ||
+    !Number.isSafeInteger(file.size) ||
+    file.size < 1 ||
+    file.size > limit ||
+    !/^sha256:[a-f0-9]{64}$/i.test(file.digest)
+  )
+    throw Error("新版尚未提供可核對的 Windows x64 安裝檔，請稍後再試。");
+  return {
+    version,
+    state: "available",
+    name,
+    url,
+    size: file.size,
+    sha: file.digest.slice(7).toLowerCase(),
+  };
+}
+
+async function latest(request, current, signal) {
+  const opts = { headers, signal, redirect: "error" };
+  const result = await request(api + "/latest", opts);
+  if (result.status === 404) {
+    // A missing or private repository must not be reported as up to date.
+    const list = await request(api + "?per_page=1", opts);
+    if (list.ok) {
+      const data = await list.json();
+      if (Array.isArray(data) && (!data.length || data[0].prerelease === true))
+        return { state: "empty" };
+    }
+  }
+  if (result.status === 403 || result.status === 429)
+    throw Error("目前 GitHub 暫時限制查詢，請稍後再試。");
+  if (!result.ok) throw Error("無法讀取共用登入版的發布資訊，請稍後再試。");
+  return selectRelease(await result.json(), current);
+}
+
+async function verify(file, target) {
+  const sha = createHash("sha256");
+  let bytes = 0;
+  for await (const chunk of createReadStream(file)) {
+    bytes += chunk.length;
+    if (bytes > target.size) throw Error(badFile);
+    sha.update(chunk);
+  }
+  if (bytes !== target.size || sha.digest("hex") !== target.sha)
+    throw Error(badFile);
+}
+
+// Only the main process handles release metadata, file paths and installer launch.
+export function desktopUpdates({
+  current,
+  directory,
+  request = fetch,
+  progress,
+  running,
+  confirm,
+  launch,
+}) {
+  let target, file, task;
+  const cachePath = (release) =>
+    path.join(directory, release.sha, release.name);
+  async function download(signal) {
+    const res = await request(target.url, {
+      headers,
+      signal,
+      redirect: "follow",
+    });
+    if (
+      !res.ok ||
+      !res.body ||
+      !/^https:\/\/(github\.com|release-assets\.githubusercontent\.com|objects\.githubusercontent\.com)\//.test(
+        res.url,
+      )
+    )
+      throw Error("無法從 GitHub 下載安裝檔，請稍後重試。");
+    const complete = cachePath(target);
+    await mkdir(path.dirname(complete), { recursive: true });
+    const dest = complete + ".partial";
+    await rm(dest, { force: true });
+    try {
+      async function* chunks() {
+        let received = 0,
+          last = -1;
+        for await (const chunk of res.body) {
+          received += chunk.length;
+          if (received > target.size) throw Error(badFile);
+          const percent = Math.floor((100 * received) / target.size);
+          if (percent !== last) progress(percent);
+          last = percent;
+          yield chunk;
+        }
+      }
+      await writeFile(dest, chunks(), { flag: "wx", signal });
+      await verify(dest, target);
+      signal.throwIfAborted();
+      await rename(dest, complete);
+      file = complete;
+    } catch (e) {
+      await rm(dest, { force: true }).catch(() => {});
+      throw e;
+    }
+  }
+  async function run(cmd) {
+    if (task) throw Error("正在處理軟體更新，請稍候。");
+    const controller = new AbortController();
+    task = controller;
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(cmd === "updateCheck" ? 15000 : 600000),
+    ]);
+    try {
+      if (cmd === "updateCheck") {
+        target = file = undefined;
+        const next = await latest(request, current, signal);
+        signal.throwIfAborted();
+        // A previous class may have downloaded the same release. Recheck its bytes.
+        if (next.sha) {
+          const cached = cachePath(next);
+          try {
+            await verify(cached, next);
+            file = cached;
+          } catch {
+            /* No valid cached installer. Offer a fresh download. */
+          }
+          signal.throwIfAborted();
+        }
+        target = next;
+      } else if (!target?.url) {
+        throw Error("請先檢查更新。");
+      } else if (cmd === "updateDownload") {
+        if (!file) await download(signal);
+      } else if (cmd === "updateInstall") {
+        if (!file) throw Error("請先下載更新。");
+        if (running()) throw Error("請在授課結束後先停止看板，再安裝更新。");
+        if (await confirm(target.version)) {
+          try {
+            await verify(file, target);
+          } catch {
+            file = undefined;
+            throw Error(badFile);
+          }
+          if (running() || controller.signal.aborted)
+            throw Error("已取消安裝。");
+          await launch(file);
+          return { state: "installing", version: target.version };
+        }
+      } else throw Error("不支援此更新操作。");
+      return {
+        state: file ? "ready" : target.state,
+        version: target.version,
+        size: target.size,
+      };
+    } catch (e) {
+      if (controller.signal.aborted) return { state: "cancelled" };
+      if (signal.aborted) throw Error("更新連線逾時，請檢查網路後再試。");
+      if (/^[\u3400-\u9fff]/.test(e.message)) throw e;
+      throw Error(
+        cmd === "updateCheck"
+          ? "無法連線到 GitHub，請檢查網路後再試。"
+          : "更新未完成，請確認網路與磁碟空間後再試。",
+      );
+    } finally {
+      task = undefined;
+    }
+  }
+  return { run, cancel: () => task?.abort() };
+}

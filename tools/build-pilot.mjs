@@ -8,7 +8,6 @@ import {
   cpSync,
   existsSync,
 } from "node:fs";
-import { PNG } from "pngjs";
 const root = path.resolve(import.meta.dirname, ".."),
   board = path.join(root, ".local", "board"),
   dest = path.join(root, ".local", "windows");
@@ -51,16 +50,20 @@ for (const file of [
   "broker.mjs",
   "product.mjs",
   "integration.mjs",
+  "roles.mjs",
   "address.mjs",
   "classroom.mjs",
 ])
   copy(path.join(root, "pilot", file), path.join(dest, "pilot", file));
 for (const file of [
   "main.mjs",
+  "updates.mjs",
   "launcher.mjs",
   "preload.cjs",
   "index.html",
+  "host.png",
   "ui.js",
+  "roles.js",
   "style.css",
   "interfaces.mjs",
   "service.mjs",
@@ -98,6 +101,8 @@ const pkg = {
       artifactName: "MyPad-School-Login-Setup-${version}-${arch}.${ext}",
     },
     nsis: {
+      installerIcon: "pilot.ico",
+      uninstallerIcon: "pilot.ico",
       guid: "d1fba2a8-6705-4516-ae90-386ab08dc919",
       oneClick: false,
       perMachine: false,
@@ -113,40 +118,8 @@ const pkg = {
   },
 };
 json(jsonFile, pkg);
-const png = new PNG({ width: 256, height: 256 });
-for (let y = 0; y < 256; y++)
-  for (let x = 0; x < 256; x++) {
-    const k = 4 * (x + 256 * y),
-      edge =
-        Math.hypot(
-          Math.max(0, Math.abs(x - 128) - 78),
-          Math.max(0, Math.abs(y - 128) - 78),
-        ) < 46;
-    const m =
-      y > 64 &&
-      y < 196 &&
-      x > 52 &&
-      x < 204 &&
-      (Math.abs(x - 128) > 46 ||
-        Math.abs(y + Math.abs(x - 128) * 1.19 - 143) < 24);
-    const dot = Math.hypot(x - 201, y - 45) < 24;
-    png.data.set(
-      [
-        ...(dot ? [255, 199, 68] : m ? [255, 255, 255] : [9, 101, 96]),
-        edge ? 255 : 0,
-      ],
-      k,
-    );
-  }
-const raw = PNG.sync.write(png),
-  ico = Buffer.alloc(22);
-ico.writeUInt16LE(1, 2);
-ico.writeUInt16LE(1, 4);
-ico.writeUInt16LE(1, 10);
-ico.writeUInt16LE(32, 12);
-ico.writeUInt32LE(raw.length, 14);
-ico.writeUInt32LE(22, 18);
-writeFileSync(path.join(dest, "pilot.ico"), Buffer.concat([ico, raw]));
+// Use the exact seven-size Windows icon pinned to the host release.
+copy(path.join(board, "resources/icon.ico"), path.join(dest, "pilot.ico"));
 const lock = path.join(root, "desktop/runtime-lock.json");
 if (existsSync(lock)) copy(lock, path.join(dest, "package-lock.json"));
 const run = (args) =>

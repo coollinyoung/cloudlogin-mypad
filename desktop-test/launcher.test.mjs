@@ -150,7 +150,8 @@ for (const engine of [
         board: await qr("僅為畫面預覽，請掃描實際示範視窗的看板碼"),
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
-        version: "1.0.0",
+        firstTeacher: true,
+        version: "1.0.3",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -159,12 +160,47 @@ for (const engine of [
         hasData: true,
       };
       const calls = [];
+      const account = {
+        name: "林老師",
+        sub: "google:sample12345678",
+        email: "teacher@example.test",
+        provider: "Google",
+        role: "student",
+        active: 1,
+        owned: [],
+        assigned: [],
+      };
+      const roleData = {
+        accounts: [account],
+        boards: [
+          { id: "", title: "五年級自然課" },
+          { id: "a".repeat(64), title: "校園植物觀察" },
+        ],
+        from: null,
+      };
+      let updateResult = { state: "empty" };
       let trusted = false;
       await page.exposeFunction("bridge", async (cmd, row, ipad, managed) => {
         calls.push(cmd);
+        if (cmd === "roleList") return roleData;
+        if (cmd === "roleSchedule") {
+          roleData.from =
+            row.mode === "off"
+              ? null
+              : row.mode === "now"
+                ? Date.now()
+                : row.at;
+          return roleData;
+        }
+        if (cmd === "roleAssign") {
+          assert.equal(row.sub, account.sub);
+          account.role = row.role;
+          account.assigned = row.boardIds;
+          return roleData;
+        }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.0",
+            launcherVersion: "1.0.3",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -182,6 +218,11 @@ for (const engine of [
         if (["openBoard", "checkTrust", "trust"].includes(cmd))
           return { trusted, opened: cmd === "openBoard" && trusted };
         if (cmd === "inventory") return { boardCount: 4, hasData: true };
+        if (cmd === "updateCheck") return updateResult;
+        if (cmd === "updateDownload")
+          return { state: "ready", version: "1.1.0" };
+        if (cmd === "updateInstall")
+          return { state: "ready", version: "1.1.0" };
         if (["openData", "stop"].includes(cmd)) return {};
         throw Error("Unexpected " + cmd);
       });
@@ -226,6 +267,15 @@ for (const engine of [
         }
       };
       await page.waitForSelector("#ip input");
+      assert.ok(
+        await page.evaluate(() => {
+          const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
+          return (
+            new Set(ids).size === ids.length &&
+            document.querySelector("img.mark").naturalWidth === 256
+          );
+        }),
+      );
       assert.ok(await page.isDisabled("#launch"));
       await page.check('#ip input[value="' + teacher.ip + '"]');
       assert.ok(await page.isHidden("#ipad"));
@@ -237,10 +287,89 @@ for (const engine of [
       await page.waitForSelector("#openBoard:enabled");
       assert.deepEqual(calls, ["scan", "start", "openBoard"]);
       assert.match(await page.innerText("#notice"), /取消/);
+      assert.ok(await page.isVisible("#firstTeacher"));
+      assert.ok(await page.isHidden("#present"));
+      assert.ok(await page.isHidden("#copyUrl"));
+      await layout();
+      if (engine === "webkit")
+        await page
+          .locator(".activeCard")
+          .screenshot({ path: "results/first-teacher.png" });
+      data.firstTeacher = false;
+      await page.evaluate(() =>
+        window.receive({ provider: "google", at: Date.now() }),
+      );
+      assert.ok(await page.isHidden("#firstTeacher"));
+      assert.ok(await page.isVisible("#present"));
+      if (engine === "webkit")
+        await page
+          .locator(".activeCard")
+          .screenshot({ path: "results/workshop-qr.png" });
       assert.equal(await page.inputValue("#connectionUrl"), entry);
+      await page.click("#navRoles");
+      await page.waitForSelector("#roleAccount:enabled");
+      await page.click("#ruleLater");
+      await layout();
+      await page.click("#ruleSave");
+      await page.waitForSelector("#ruleOff:enabled");
+      assert.ok(roleData.from > Date.now());
+      await page.click("#ruleNow");
+      await page.locator("#ruleState").filter({ hasText: "生效中" }).waitFor();
+      if (engine === "webkit")
+        await page
+          .locator("#roleLive section")
+          .first()
+          .screenshot({ path: "results/workshop-time.png" });
+      await page.click("#ruleOff");
+      await page.locator("#ruleState").filter({ hasText: "未啟用" }).waitFor();
+      assert.equal(roleData.from, null);
+      await page.click('[data-role="assistant"]');
+      assert.ok(await page.isDisabled("#roleSave"));
+      await page.locator("#roleBoards input").first().check();
+      await layout();
+      if (engine === "webkit")
+        await page.screenshot({
+          path: "results/login-roles.png",
+          fullPage: true,
+        });
+      if (engine === "webkit")
+        await page
+          .locator("#roleLive section")
+          .last()
+          .screenshot({ path: "results/workshop-assistant.png" });
+      await page.click("#roleSave");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("#confirm", { state: "hidden" });
+      assert.ok(!calls.includes("roleAssign"));
+      await page.click("#roleSave");
+      await page.click("#confirmYes");
+      await page
+        .locator("#roleResult")
+        .filter({ hasText: "協同教師" })
+        .waitFor();
+      assert.deepEqual(account.assigned, [""]);
+      await page.click('[data-role="teacher"]');
+      await page.click("#roleSave");
+      await page.click("#confirmYes");
+      await page
+        .locator("#roleResult")
+        .filter({ hasText: "授課教師" })
+        .waitFor();
+      await page.click('[data-role="student"]');
+      await page.click("#roleSave");
+      await page.click("#confirmYes");
+      await page.locator("#roleResult").filter({ hasText: "學生" }).waitFor();
+      assert.deepEqual(account.assigned, []);
+      assert.equal(calls.filter((c) => c === "roleAssign").length, 3);
+      await layout();
       await page.click("#navHttps");
       await page.waitForSelector("#trust:enabled");
       await layout();
+      if (engine === "webkit")
+        await page
+          .locator("#tlsLive section")
+          .first()
+          .screenshot({ path: "results/workshop-https.png" });
       await page.click("#trust");
       await page.waitForSelector("#trust:enabled");
       assert.match(await page.innerText("#trustState"), /已信任/);
@@ -256,6 +385,28 @@ for (const engine of [
       await page.waitForSelector("#openData:enabled");
       assert.match(await page.innerText("#count"), /4 個/);
       await page.click("#openData");
+      await page.click("#dataCheck");
+      await page.waitForSelector("#updateCheck:enabled");
+      assert.match(await page.innerText("#updateStatus"), /尚無公開/);
+      assert.equal(await page.innerText("#installedVersion"), "v1.0.3");
+      assert.ok(await page.isHidden("#updateDownload"));
+      await layout();
+      if (engine === "webkit")
+        await page.screenshot({ path: "results/updates.png" });
+      updateResult = { error: "無法連線" };
+      await page.click("#updateCheck");
+      await page.waitForSelector("#updateCheck:enabled");
+      assert.match(await page.innerText("#updateStatus"), /無法連線/);
+      updateResult = { state: "available", version: "1.1.0", size: 160000000 };
+      await page.click("#navHome");
+      await page.evaluate(() => window.receive({ openUpdates: true }));
+      await page.waitForSelector("#updateDownload:visible");
+      await layout();
+      await page.click("#updateDownload");
+      await page.waitForSelector("#updateInstall:visible");
+      assert.ok(await page.isDisabled("#updateInstall"));
+      assert.ok(!calls.includes("stop"));
+      await layout();
       await page.click("#navHelp");
       await layout();
       await page.click("#navHome");
@@ -270,6 +421,21 @@ for (const engine of [
       assert.ok(await page.isDisabled("#launch"));
       assert.equal(await page.inputValue("#connectionUrl"), "");
       assert.ok(await page.isEnabled("#scan"));
+      await page.click("#navUpdates");
+      await page.waitForSelector("#updateInstall:enabled");
+      await page.click("#updateInstall");
+      await page.waitForSelector("#updateInstall:enabled");
+      assert.equal(calls.filter((c) => c === "updateInstall").length, 1);
+      await page.click("#navHome");
+      await page.click("#scan");
+      await page.check('#ip input[value="' + teacher.ip + '"]');
+      await page.click("#start");
+      await page.waitForSelector("#stop:enabled");
+      await page.click("#navUpdates");
+      assert.ok(await page.isDisabled("#updateInstall"));
+      await page.click("#stop");
+      await page.waitForSelector("#updateInstall:enabled");
+      assert.equal(calls.filter((c) => c === "stop").length, 1);
       assert.deepEqual(errors, []);
     },
   );

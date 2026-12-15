@@ -10,10 +10,12 @@ let choice,
   hasData = false,
   initialized = false;
 const pages = {
-  Home: ["READY FOR YOUR CLASS", "準備開始教學"],
+  Home: ["TEACHER WORKSHOP", "準備開始研習"],
+  Roles: ["CLASSROOM ACCESS", "登入身分"],
   Https: ["SECURE CONNECTION", "HTTPS 連線"],
   School: ["SCHOOL ADMINISTRATION", "資訊組管理"],
   Data: ["LOCAL STORAGE", "資料與版本"],
+  Updates: ["SOFTWARE UPDATE", "軟體更新"],
   Help: ["QUICK START", "使用說明"],
 };
 function navigate(id) {
@@ -42,9 +44,12 @@ for (const link of document.querySelectorAll("[data-panel],[data-go]"))
     notice();
     navigate(id);
     if (id === "Data") execute("inventory");
+    if (id === "Roles" && live) execute("roleList");
     if (id === "Https" && live) execute("checkTrust");
   };
 function inventory(data) {
+  if (data.launcherVersion)
+    $("installedVersion").textContent = "v" + data.launcherVersion;
   if (data.launcherVersion)
     $("version").textContent = $("appVersion").textContent =
       "正式版 v" + data.launcherVersion;
@@ -146,6 +151,8 @@ function state(text) {
   $("state").classList.toggle("on", live);
 }
 function input() {
+  roles.controls();
+  updateButtons();
   const selected = selectedRow();
   const local = !!selected && !selected.restricted;
   $("classMode").hidden = !selected?.restricted;
@@ -187,13 +194,22 @@ function setup(data) {
   state(data.rows.length ? "等待啟動" : "等待校內網路");
   input();
 }
+function firstTeacher(pending) {
+  $("firstTeacher").hidden = !pending;
+  $("shareQr").hidden = $("shareLink").hidden = !!pending;
+  $("roleFirst").hidden = !pending;
+  if (pending) $("roleLive").hidden = true;
+}
 function view(on) {
+  firstTeacher(false);
   $("adminBox").hidden = on;
   $("pauseAdmin").hidden = $("tlsLive").hidden = !on;
   $("needLive").hidden = on;
   clearInvitation();
   $("itCode").value = $("classCode").value = "";
   live = on;
+  roles.view(on);
+  updateButtons();
   navigate("Home");
   $("setup").hidden = $("guide").hidden = on;
   $("stop").hidden = $("live").hidden = !on;
@@ -321,6 +337,11 @@ async function execute(cmd, value) {
       inventory(await invoke("inventory"));
       return;
     }
+    if (["roleList", "roleAssign", "roleSchedule"].includes(cmd)) {
+      const result = await invoke(cmd, value);
+      if (live) roles.render(result, cmd, value);
+      return;
+    }
     const openOrTrust = async (action) => {
       $("trustState").textContent = "正在核對 Windows 信任狀態…";
       try {
@@ -429,7 +450,9 @@ async function execute(cmd, value) {
           r.file,
       );
     if (cmd === "stop") {
+      const fromUpdates = !$("Updates").hidden;
       view(false);
+      if (fromUpdates) navigate("Updates");
       snapshot = undefined;
       r = await window.pilot.call("scan");
       if (r.error) throw Error(r.error);
@@ -443,6 +466,8 @@ async function execute(cmd, value) {
     }
     if (cmd === "start") {
       view(true);
+      firstTeacher(r.firstTeacher);
+      roles.setTime(r.studentFrom);
       inventory(r);
       $("present").hidden = !!r.limited;
       $("projectCode").textContent = r.code;
@@ -499,7 +524,101 @@ async function execute(cmd, value) {
     );
   }
 }
+let updating = "",
+  updateState = "idle";
+function updateButtons() {
+  const pending = !!updating,
+    ready = updateState === "ready";
+  $("dataCheck").disabled = busy || pending;
+  $("updateCheck").disabled = busy || pending;
+  $("updateCheck").classList.toggle(
+    "secondary",
+    ready || updateState === "available",
+  );
+  $("updateDownload").hidden = updateState !== "available" || pending;
+  $("updateInstall").hidden = !ready || pending;
+  $("updateInstall").disabled = busy || live;
+  $("updateCancel").hidden = !["updateCheck", "updateDownload"].includes(
+    updating,
+  );
+  $("updateBar").hidden = updating !== "updateDownload";
+  $("updateHint").textContent = live
+    ? "看板運作中。課後請按右上角「停止看板」，備份教室資料後再安裝。"
+    : "請先備份教室資料。按「安裝更新」並確認後，啟動器才會關閉並開啟安裝程式。";
+}
+function updateMessage(message, result = "") {
+  $("updateStatus").textContent = message;
+  $("updateStatus").dataset.result = result;
+}
+async function update(cmd) {
+  if (busy || updating || (live && cmd === "updateInstall")) return;
+  updating = cmd;
+  if (cmd === "updateCheck") {
+    updateState = "idle";
+    $("latestVersion").textContent = "檢查中…";
+    updateMessage("正在向 GitHub 查詢共用登入版…");
+  } else if (cmd === "updateDownload") {
+    $("updateBar").value = 0;
+    updateMessage("正在下載更新…");
+  } else updateMessage("等待確認安裝…");
+  updateButtons();
+  try {
+    const r = await window.pilot.call(cmd);
+    if (r.error) throw Error(r.error);
+    if (r.state === "cancelled") {
+      if (cmd === "updateCheck") $("latestVersion").textContent = "尚未檢查";
+      updateMessage(
+        cmd === "updateCheck" ? "已取消檢查。" : "已取消下載，可重新下載。",
+      );
+      return;
+    }
+    updateState = r.state;
+    $("latestVersion").textContent = r.version ? "v" + r.version : "尚未發布";
+    updateMessage(
+      {
+        current: "目前已是最新版本，無需更新。",
+        empty:
+          "GitHub 尚無公開的共用登入版安裝檔。可繼續使用目前版本，或向資訊組取得安裝檔。",
+        available:
+          "有新版可下載，約 " +
+          Math.ceil(r.size / 1048576) +
+          " MB。下載完成後會自動核對檔案。",
+        ready: "已下載並核對 SHA-256，請在課後安裝。",
+        installing: "正在開啟 Windows 安裝程式…",
+      }[r.state],
+      r.state,
+    );
+  } catch (e) {
+    if (cmd === "updateCheck") $("latestVersion").textContent = "無法確認";
+    if (cmd === "updateInstall") updateState = "idle";
+    updateMessage(e.message || "操作未完成，請重新檢查更新。", "error");
+  } finally {
+    updating = "";
+    updateButtons();
+  }
+}
+function showUpdates() {
+  if (busy || $("confirm").open || $("projection").open) return;
+  notice();
+  error("");
+  navigate("Updates");
+  update("updateCheck");
+}
+$("dataCheck").onclick = showUpdates;
+for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
+  $(cmd).onclick = () => update(cmd);
+$("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
+  if (m.openUpdates) return showUpdates();
+  if (typeof m.updateProgress === "number" && updating === "updateDownload") {
+    $("updateBar").value = m.updateProgress;
+    updateMessage(
+      m.updateProgress === 100
+        ? "正在核對安裝檔…"
+        : "已下載 " + m.updateProgress + "%",
+    );
+    return;
+  }
   if (m.offline) {
     view(false);
     snapshot = undefined;
@@ -516,8 +635,16 @@ window.pilot.change((m) => {
     );
     return;
   }
-  if (["ntpc", "google"].includes(m.provider))
+  if (["ntpc", "google"].includes(m.provider)) {
+    if (live && !$("firstTeacher").hidden) {
+      firstTeacher(false);
+      notice(
+        "授課教師已就緒。學員掃碼前，可到「登入身分」設定新登入一律為學生。",
+      );
+    }
+    roles.signedIn();
     $(m.provider).textContent = "已登入 " + stamp(m.at);
+  }
 });
 for (const cmd of [
   "scan",
@@ -558,7 +685,7 @@ $("admin").ontoggle = () => {
   } else if (snapshot?.admin) execute("list", 0);
 };
 $("present").onclick = () => {
-  if (!live || busy) return;
+  if (!live || busy || !$("firstTeacher").hidden) return;
   $("projectQR").src = $("board").src;
   $("projection").showModal();
 };
@@ -575,7 +702,11 @@ $("switchAdapter").onclick = () => {
   dialog.showModal();
 };
 $("ipad").oninput = input;
+const roles = createRolePanel($, execute, error);
 setInterval(() => {
-  if (live) tick();
+  if (live) {
+    tick();
+    roles.tick();
+  }
 }, 1000);
 execute("scan");

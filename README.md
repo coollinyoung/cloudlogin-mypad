@@ -1,16 +1,32 @@
-# MyPad 校園共用登入版
+# MyPad 共用登入版 v1.0.3｜跨校教師研習
 
-在 Windows 教師主機上，讓校內瀏覽器使用 **Google 帳號** 或 **新北市教育帳號** 進入「我的看板」。以 [MyPad 通用本機版 v1.0.44](https://github.com/coollinyoung/mypad-standalone/tree/ae4e3f9fb008848136db457431b194a7e239992b) 為基礎，在獨立資料夾建置，使用獨立資料庫。
+講師用一台 Windows 電腦開課，學員用 iPad 的 Safari 或電腦瀏覽器加入。「校園裡，哪裡最涼快？」示範如何讓學員在同一面看板分享觀察、提問與回應。看板與作品保存在教師主機，登入需連網。
 
-**Windows x64 共用登入版 1.0.0**　[學校啟用與 iPad 集中部署](docs/SCHOOL-ROLLOUT.md) · [選擇連線網卡、複製網址與 iPad 手動操作](docs/WINDOWS-PILOT.md)。學校共用現有 Google 登入服務。資訊組以 IT 碼啟用管理功能，再核發每台教師電腦專用的 PC 碼。已登記的舊主機可以直接更新。
+**第一次辦研習，請先下載 [學校部署包 ZIP](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.3/MyPad-School-Login-1.0.3.zip)**，完整解壓縮後開啟 `START-HERE.html`。內含 Windows x64 安裝程式、11 頁講師簡報、部署與研習手冊。安裝檔未簽章，請依校方規範核對 [SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.3/SHA256.txt)。
 
-安裝檔為 `MyPad-School-Login-Setup-1.0.0-x64.exe`，學校部署包為 `MyPad-School-Login-1.0.0.zip`。舊版使用者先停止看板並關閉啟動器，再以相同 Windows 使用者覆蓋安裝。請保留原有憑證、登記、資料及啟用設定。
+[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.3/MyPad-School-Login-Setup-1.0.3-x64.exe) · [教師研習簡報 PPTX](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.3/MyPad-Workshop-1.0.3.pptx) · [30 分鐘研習教案](docs/WORKSHOP.md) · [正式發布頁](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.3)
 
-**教師啟動器**　從「教學空間」選取網卡，按「啟動並開啟我的看板」。第一次使用時，核對MyPad 憑證並確認是否信任。已在授課時按「開啟我的看板」可重新開啟瀏覽器，班級連線保持不變。左側「HTTPS 連線」提供 Windows 信任設定、iPad 下載碼與集中派送。「資料與版本」可查看本機看板數量與開啟教室資料夾。
+## 開課前請確認
+
+- **學校啟用**　使用共用服務無須各校申請 Google OAuth。維運人員私下提供 IT 啟用碼，資訊組再為每台主機核發 PC 碼。**Google 目前僅限受邀成人**。新北市教育帳號使用既有入口。外縣市講師請事先確認可用帳號、網路和裝置信任。
+- **首次登入**　桌面圖示與主機版同為深藍底、白色 M、金色圓點。新教室請講師先在 Windows 主機完成 Google 或新北登入。第一個成功登入的帳號自動成為授課教師並擁有預設看板，之後才開放學員看板碼與複製網址。取消或失敗可重試。
+- **舊主機升級**　先停止看板、備份完整教室並關閉啟動器，以相同 Windows 使用者覆蓋安裝。保留原有主機登記、資料、有效憑證、教師與班級代碼。既有教室不會重新指派首位教師。需要指定講師時，請使用「登入身分」。
+
+[學校啟用與 iPad 集中部署](docs/SCHOOL-ROLLOUT.md) · [Windows 與 iPad 操作](docs/WINDOWS-PILOT.md) · [操作說明與驗收](docs/ACCEPTANCE.md)
+
+![講師與學員共用的研習示範看板](docs/workshop-board.png)
+
+## 教室操作
+
+**教師啟動器**　從「教學空間」選取網卡，按「啟動並開啟我的看板」。第一次使用時，核對 MyPad 憑證並確認是否信任。已在授課時按「開啟我的看板」可重新開啟瀏覽器，班級連線保持不變。左側「HTTPS 連線」提供 Windows 信任設定、iPad 下載碼與集中派送。「資料與版本」可查看本機看板數量與開啟教室資料夾。
+
+**登入身分**　先讓老師登入，再從 Windows 啟動器選擇授課教師、協同教師或學生。按「從現在起」或指定臺北時間，之後新登入者一律為學生，先前登入者不受影響。[身分權限與解除方式](docs/WINDOWS-PILOT.md#登入身分與上課時間)
+
+**軟體更新**　v1.0.0 與更早版本首次需覆蓋安裝。v1.0.1 起，從 Windows 啟動器選「軟體更新 → 檢查更新」。有新版時可先下載，停止看板並確認後才開啟安裝程式。[查看更新步驟](docs/WINDOWS-PILOT.md#軟體更新)
 
 **全班 iPad 連線**　選擇已核准的教師主機「真實 IP」，按「啟動並產生 QR Code」及「放大看板碼」。全班掃同一個碼，各自登入。老師免填學生 IP，即使平板共用學校的出口 IP 也可以使用。按「複製連線網址」可分享同一個班級入口。停止看板後入口失效。詳見[教師主機核准方式](docs/SCHOOL-ROLLOUT.md#指定主機使用公網-ip)。
 
-v1.0.0 通過 48 項自動測試，其中包含 40 個模擬瀏覽器從同一來源 IP 登入及加入同班。實際校園 iPad 群組仍待驗收。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
+v1.0.3 通過 62 項自動測試，其中包含 40 個模擬瀏覽器從同一來源 IP 登入及加入同班。實際校園 iPad 群組仍待驗收。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
 
 **Google 入口目前僅限受邀成人。** [共用登入站](https://mypad-login-lab.pages.dev/) 用來確認 Google 登入是否正常。要看見兩個入口、回到班級和測試連結帳號，請從已登記的教師主機開啟。公開站不提供班級看板。安裝檔不含主機密鑰。本版本獨立安裝及更新，沿用舊有教室資料。
 
@@ -34,7 +50,7 @@ v1.0.0 通過 48 項自動測試，其中包含 40 個模擬瀏覽器從同一�
 
 ## 開發與測試
 
-使用 Node.js 24、npm、Git、tar。以下指令可在 Windows PowerShell 執行。測試使用本機產生的身分與臨時資料，不需要學校憑證或登入 Google。第一次下載依賴及看板來源需要連網。
+以 [MyPad 通用本機版 v1.0.44](https://github.com/coollinyoung/mypad-standalone/tree/ae4e3f9fb008848136db457431b194a7e239992b) 為基礎，獨立建置及保存資料。使用 Node.js 24、npm、Git、tar。以下指令可在 Windows PowerShell 執行。測試使用本機產生的身分與臨時資料，不需要學校憑證或登入 Google。第一次下載依賴及看板來源需要連網。
 
 ```powershell
 npm.cmd ci

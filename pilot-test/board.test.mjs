@@ -12,12 +12,61 @@ import { campus } from "../test/campus.mjs";
 import { sign } from "../test/harness.mjs";
 import { random, digest } from "../pilot/broker.mjs";
 import { startServer } from "../.local/board/src/server/server.mjs";
+import { completeLogin, loginManager, sessionRole } from "../pilot/roles.mjs";
+import { Store } from "../.local/board/src/server/database.mjs";
+import { BoardService } from "../.local/board/src/server/boards.mjs";
+test("Role assignments and student cutoff survive restart, unassigned sessions expire without extra directory records", (t) => {
+  const temp = mkdtempSync(path.join(tmpdir(), "mypad-login-roles-"));
+  let store = new Store(temp);
+  t.after(() => {
+    store.close();
+    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const id = {
+    sub: "google:assigned",
+    name: "Teacher",
+    authProvider: "google",
+  };
+  const visitor = { ...id, sub: "google:visitor" };
+  const manager = loginManager(store, new BoardService(store));
+  store.put("session", "first", completeLogin(store, id), 60000);
+  store.put("session", "second", completeLogin(store, visitor), 60000);
+  assert.equal(manager.status().accounts.length, 2);
+  manager.assign({ sub: id.sub, role: "teacher", boardIds: [] });
+  const { from } = manager.schedule("now");
+  store.remove("session", "first");
+  store.remove("session", "second");
+  store.close();
+  store = new Store(temp);
+  const service = new BoardService(store),
+    after = loginManager(store, service);
+  assert.equal(after.status().from, from);
+  assert.deepEqual(
+    after.status().accounts.map((a) => [a.sub, a.role]),
+    [[id.sub, "teacher"]],
+  );
+  assert.equal(
+    service.canCreate(sessionRole(store, completeLogin(store, id))),
+    false,
+  );
+  after.schedule("off");
+  assert.equal(
+    service.canCreate(sessionRole(store, completeLogin(store, id))),
+    true,
+  );
+});
 const pem = await generate([{ name: "commonName", value: "localhost" }], {
   keySize: 2048,
   algorithm: "sha256",
 });
 const tls = { cert: pem.cert, key: pem.private };
-async function setup(t, offline = false, testProvider = false, shared = false) {
+async function setup(
+  t,
+  offline = false,
+  testProvider = false,
+  shared = false,
+  workshop = false,
+) {
   const indicators = [];
   const temp = mkdtempSync(path.join(tmpdir(), "mypad-pilot-"));
   const proxy = createServer(tls, async (req, res) => {
@@ -46,7 +95,9 @@ async function setup(t, offline = false, testProvider = false, shared = false) {
   const f = campus(site, origin);
   const classroom = shared ? createClassroom(origin) : null;
   if (offline) f.env.DB = null;
+  let updatesOpened = 0;
   const app = await startServer({
+    openUpdates: () => updatesOpened++,
     directory: temp,
     dist: ".local/board/dist",
     port,
@@ -54,6 +105,7 @@ async function setup(t, offline = false, testProvider = false, shared = false) {
     tls,
     authOptions: {
       pilot: f.brokers[0],
+      workshop,
       classroom,
       onSignedIn: (provider) => indicators.push(provider),
       ...(offline || testProvider
@@ -102,6 +154,7 @@ async function setup(t, offline = false, testProvider = false, shared = false) {
   }
   return {
     site,
+    updatesOpened: () => updatesOpened,
     classroom,
     app,
     f,
@@ -115,6 +168,313 @@ async function setup(t, offline = false, testProvider = false, shared = false) {
     indicators,
   };
 }
+test("First login gate survives restart, opens to other devices only after teacher verification", (t) => {
+  const temp = mkdtempSync(path.join(tmpdir(), "mypad-login-roles-"));
+  let store = new Store(temp);
+  t.after(() => {
+    store.close();
+    rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const start = () => {
+    const manager = loginManager(store, new BoardService(store));
+    manager.initialize();
+    return manager;
+  };
+  const pc = { localAddress: "192.168.1.12", remoteAddress: "192.168.1.12" };
+  const ipad = { ...pc, remoteAddress: "192.168.1.13" };
+  const first = start();
+  assert.ok(first.canConnect(pc));
+  assert.equal(first.canConnect(ipad), false);
+  store.close();
+  store = new Store(temp);
+  const again = start();
+  assert.equal(again.canConnect(ipad), false);
+  const u = { sub: "google:trainer", authProvider: "google", name: "講師" };
+  store.transaction(() =>
+    store.put("session", "simulated", completeLogin(store, u), 60000),
+  );
+  assert.ok(again.canConnect(ipad));
+  store.close();
+  store = new Store(temp);
+  assert.equal(start().pending(), false);
+  assert.equal(store.setting("owner").sub, u.sub);
+});
+test("Fresh Windows workshop gives only the first completed Google login the default classroom", async (t) => {
+  const { pilot, store, auth, boards, enter, origin } = await setup(
+    t,
+    false,
+    false,
+    false,
+    true,
+  );
+  assert.ok(pilot.roles.pending());
+  assert.throws(() => pilot.roles.schedule("now"), /請先/);
+  const row = store.board("");
+  const first = await enter("lecturer");
+  const second = await enter("participant");
+  assert.equal(pilot.roles.pending(), false);
+  assert.equal(store.setting("owner").sub, first.identity.sub);
+  assert.equal(store.board("").data.ownerSub, first.identity.sub);
+  assert.deepEqual(store.board("").meta, row.meta);
+  assert.ok(
+    boards.call("", "getBoard", [], auth.session(first.token).identity, origin)
+      .isBoardOwner,
+  );
+  assert.equal(boards.canCreate(auth.session(second.token).identity), false);
+  assert.equal(
+    pilot.roles.status().accounts.find((a) => a.sub === first.identity.sub)
+      .role,
+    "teacher",
+  );
+  pilot.roles.assign({
+    sub: first.identity.sub,
+    role: "student",
+    boardIds: [],
+  });
+  auth.logout(first.token);
+  pilot.roles.initialize();
+  assert.equal(
+    boards.canCreate(auth.session((await enter("lecturer")).token).identity),
+    false,
+  );
+  assert.equal(
+    boards.canCreate(
+      auth.session((await enter("participant3")).token).identity,
+    ),
+    false,
+  );
+});
+test("First NTPC login requires completed handoff and atomically rolls back if saving the session fails", async (t) => {
+  const { auth, store, pilot, enter, boards, origin, rpc } = await setup(
+    t,
+    false,
+    false,
+    false,
+    true,
+  );
+  const tab = random(),
+    ticket = await rpc("beginSchoolLogin", [tab, null, "login", null]);
+  await rpc("cancelSchoolLogin", [tab, null, ticket.id]);
+  assert.ok(pilot.roles.pending());
+  const id = auth.links.resolve("ntpc", "workshop-teacher", {
+    name: "研習講師",
+  });
+  function finish(proof = tab) {
+    const p = {
+      boardId: "",
+      origin,
+      kind: "login",
+      view: "home",
+      verifierHash: digest(tab),
+    };
+    const code = auth.handoff(p, id).url.split("#login=")[1];
+    return auth.finish("", code, proof);
+  }
+  assert.throws(() => finish(random()));
+  const old = store.setting("owner").sub;
+  store.db.exec(
+    "CREATE TEMP TRIGGER blocked BEFORE INSERT ON records WHEN NEW.kind='session' BEGIN SELECT RAISE(ABORT,'full'); END",
+  );
+  assert.throws(() => finish(), /full/);
+  assert.ok(pilot.roles.pending());
+  assert.equal(store.board("").data.ownerSub, old);
+  assert.equal(store.setting("schoolRole:" + id.sub), null);
+  store.db.exec("DROP TRIGGER blocked");
+  const u = finish();
+  assert.equal(u.landingView, "home");
+  assert.equal(store.setting("owner").sub, id.sub);
+  assert.equal(
+    boards.accountProfile(auth.session(u.token).identity).loginRole,
+    "授課教師",
+  );
+  assert.equal(
+    boards.canCreate(auth.session((await enter("other")).token).identity),
+    false,
+  );
+  pilot.roles.schedule("now");
+  assert.equal(boards.canCreate(auth.session(finish().token).identity), false);
+  assert.equal(boards.canCreate(auth.session(u.token).identity), true);
+});
+test("Legacy synthetic owner is never a new first-login invitation", async (t) => {
+  const { boards, store, pilot, auth, enter } = await setup(t);
+  boards.initialize({ sub: "pilot:" + "a".repeat(64), name: "共學教室" });
+  const original = store.board("");
+  pilot.roles.initialize();
+  assert.equal(pilot.roles.pending(), false);
+  const visitor = await enter("upgrade-visitor");
+  assert.equal(boards.canCreate(auth.session(visitor.token).identity), false);
+  assert.deepEqual(store.board(""), original);
+});
+test("Host assigns teacher, scoped assistant and student by verified subject, including existing sessions", async (t) => {
+  const { auth, boards, pilot, store, enter, origin } = await setup(t);
+  const owner = await enter(
+    "owner",
+    "owner",
+    null,
+    pilot.ownerUrl().split("=")[2],
+  );
+  const a = await enter("learner-1");
+  const b = await enter("learner-2");
+  const sub = a.identity.sub;
+  const call = (user, cmd, args = [], id = "") =>
+    boards.call(id, cmd, args, auth.session(user.token).identity, origin);
+  const profile = (user) => call(user, "listMyBoards");
+  const denied = (e) => e.code === "FORBIDDEN";
+  const scope = "b".repeat(64);
+  call(owner, "createBlankBoard", [{ operationId: scope, title: "隔離看板" }]);
+  assert.equal(profile(a).identity.loginRole, "學生");
+  assert.throws(() =>
+    pilot.roles.assign({ sub: "unknown", role: "teacher", boardIds: [] }),
+  );
+  assert.throws(() =>
+    pilot.roles.assign({ sub, role: "assistant", boardIds: [] }),
+  );
+  assert.throws(() =>
+    pilot.roles.assign({ sub, role: "assistant", boardIds: ["bad"] }),
+  );
+  assert.throws(() =>
+    call(a, "roleAssign", [{ sub, role: "teacher", boardIds: [] }]),
+  );
+  call(a, "joinByCode", [store.board("").meta.joinCode]);
+  pilot.roles.assign({ sub, role: "assistant", boardIds: [""] });
+  assert.equal(profile(a).identity.loginRole, "協同教師");
+  assert.equal(profile(a).canCreate, false);
+  assert.deepEqual(
+    profile(a).boards.map((x) => x.id),
+    [""],
+  );
+  assert.equal(call(a, "getBoard").schoolAssistant, true);
+  assert.ok(
+    call(a, "addSection", [{ operationId: random(), name: "教學活動" }]).saved,
+  );
+  assert.throws(
+    () =>
+      call(a, "addSection", [{ operationId: random(), name: "越界" }], scope),
+    denied,
+  );
+  for (const cmd of [
+    "copyBoard",
+    "createBlankBoard",
+    "beginCourseImport",
+    "deleteBoard",
+    "setCoTeacher",
+  ])
+    assert.throws(() => call(a, cmd, [{}]), denied);
+  assert.equal(profile(b).canCreate, false);
+  pilot.roles.assign({ sub, role: "teacher", boardIds: [""] });
+  const own = "c".repeat(64);
+  assert.ok(
+    call(a, "createBlankBoard", [{ operationId: own, title: "教師課程" }])
+      .saved,
+  );
+  assert.equal(profile(a).identity.loginRole, "授課教師");
+  assert.equal(call(a, "getBoard", [], own).isBoardOwner, true);
+  assert.equal(store.board("").data.ownerSub, owner.identity.sub);
+  pilot.roles.assign({ sub, role: "student", boardIds: [] });
+  assert.equal(profile(a).canCreate, false);
+  assert.equal(call(a, "getBoard").role, "student");
+  assert.throws(() => call(a, "exportTeacherCourse", [], own), denied);
+  assert.throws(
+    () => call(a, "addSection", [{ name: "拒絕", operationId: random() }]),
+    denied,
+  );
+  assert.equal(store.board(own).data.ownerSub, sub);
+  const relog = await enter("learner-1");
+  assert.equal(profile(relog).identity.loginRole, "學生");
+  pilot.roles.assign({ sub, role: "teacher", boardIds: [] });
+  assert.equal(call(relog, "getBoard", [], own).isBoardOwner, true);
+});
+
+test("Cutoff applies at login completion to Google owners and verified NTPC teachers, even on resume", async (t) => {
+  const { auth, boards, pilot, store, enter, origin } = await setup(t);
+  const owner = await enter(
+    "adult",
+    "owner",
+    null,
+    pilot.ownerUrl().split("=")[2],
+  );
+  const ntpc = auth.links.resolve("ntpc", "demo-teacher", {
+    name: "新北教師",
+    email: "adult@example.test",
+  });
+  const login = () => {
+    const tab = random();
+    const pending = {
+      boardId: "",
+      origin,
+      kind: "login",
+      view: "home",
+      verifierHash: digest(tab),
+    };
+    return () =>
+      auth.finish("", auth.handoff(pending, ntpc).url.split("#login=")[1], tab);
+  };
+  const { hash } = await import("../.local/board/src/server/database.mjs");
+  store.setSetting("ntpcVerified:" + hash(ntpc.sub), {
+    sub: ntpc.sub,
+    affiliations: [{ role: "教師" }],
+  });
+  const can = (u) => boards.canCreate(auth.session(u.token).identity);
+  const old = login()();
+  assert.equal(can(old), true);
+  const at = Date.now() + 60000;
+  pilot.roles.schedule("schedule", at);
+  assert.equal(completeLogin(store, ntpc, at - 1).studentOnly, false);
+  assert.equal(completeLogin(store, ntpc, at).studentOnly, true);
+  assert.throws(() => pilot.roles.schedule("schedule", Date.now() - 1));
+  assert.throws(() => pilot.roles.schedule("schedule", NaN));
+  assert.equal(pilot.roles.status().from, at);
+  const pending = login();
+  pilot.roles.schedule("now");
+  const late = pending();
+  const second = await enter("adult");
+  assert.equal(can(owner), true);
+  assert.equal(can(old), true);
+  assert.equal(can(late), false);
+  assert.equal(can(second), false);
+  assert.equal(second.identity.sub, owner.identity.sub);
+  assert.equal(
+    pilot.roles.status().accounts.find((a) => a.sub === ntpc.sub).limited,
+    1,
+  );
+  assert.throws(
+    () =>
+      boards.call(
+        "",
+        "addSection",
+        [{ operationId: random(), name: "無權" }],
+        auth.session(second.token).identity,
+        origin,
+      ),
+    /只有老師/,
+  );
+  const client = await request.newContext({
+    baseURL: origin,
+    ignoreHTTPSErrors: true,
+  });
+  t.after(() => client.dispose());
+  const rpc = async (name, args) =>
+    (
+      await client.post("/api/rpc", {
+        headers: { "X-MyPad-Request": "1", Origin: origin },
+        data: { name, args },
+      })
+    ).json();
+  assert.equal(
+    (await rpc("roleSchedule", [second.token, { mode: "off" }])).ok,
+    false,
+  );
+  assert.equal(
+    (await rpc("resumeLogin", [second.token])).value.identity.loginRole,
+    "學生（本次登入限定）",
+  );
+  assert.equal((await rpc("getSoftwareUpdateInfo", [second.token])).ok, false);
+  pilot.roles.schedule("off");
+  assert.equal(can(late), false);
+  assert.equal(can(second), false);
+  assert.equal(can(await enter("adult")), true);
+  assert.equal(can(login()()), true);
+});
 test(
   "40 independent browsers sharing one source IP and one class QR can sign in and join the same class",
   { timeout: 45000 },
@@ -126,6 +486,7 @@ test(
       true,
     );
     app.boards.initialize({ sub: "ntpc:mock-teacher", name: "教師" });
+    app.pilot.roles.schedule("now");
     const invited = new URL(classroom.url);
     const key = invited.hash.slice(1);
     const clients = await Promise.all(
@@ -187,6 +548,7 @@ test(
           box,
         ]);
         assert.equal(user.landingView, "home");
+        assert.equal(user.identity.loginRole, "學生（本次登入限定）");
         assert(!app.boards.canCreate(user.identity));
         await rpc("joinByCode", [user.token, code]);
         return user.identity.sub;
@@ -236,6 +598,43 @@ test("Direct NTPC adapter remains independent when Google relay is unavailable (
     "ntpc",
   );
   await assert.rejects(auth.ntpcCallback(fields, origin));
+});
+test("Only a local owner can ask the desktop to show Updates, never to install", async (t) => {
+  const { origin, pilot, enter, updatesOpened } = await setup(t);
+  const owner = await enter(
+    "adult",
+    "owner",
+    null,
+    pilot.ownerUrl().split("=")[2],
+  );
+  const learner = await enter("student");
+  const client = await request.newContext({
+    baseURL: origin,
+    ignoreHTTPSErrors: true,
+  });
+  t.after(() => client.dispose());
+  const invoke = async (name, user, from = origin) =>
+    (
+      await client.post("/api/rpc", {
+        headers: { "X-MyPad-Request": "1", Origin: from },
+        data: { name, args: [user.token] },
+      })
+    ).json();
+  const status = await invoke("getSoftwareUpdateInfo", owner);
+  assert.equal(status.value.canOpen, true);
+  assert.equal(
+    status.value.releaseUrl,
+    "https://github.com/coollinyoung/cloudlogin-mypad/releases",
+  );
+  assert.equal((await invoke("openSoftwareUpdate", learner)).ok, false);
+  assert.equal(
+    (await invoke("openSoftwareUpdate", owner, "https://example.test")).ok,
+    false,
+  );
+  assert.equal((await invoke("updateInstall", owner)).ok, false);
+  assert.equal(updatesOpened(), 0);
+  assert.equal((await invoke("openSoftwareUpdate", owner)).value.opened, true);
+  assert.equal(updatesOpened(), 1);
 });
 test("Only local setup can claim owner. Same email grants no rights. Joining by code survives a fresh login.", async (t) => {
   const { auth, store, pilot, boards, origin, enter, rpc } = await setup(t);
@@ -333,8 +732,16 @@ for (const model of [
     "Isolated MyPad board · Google popup and direct NTPC coexist · " + model,
     { timeout: 45000 },
     async (t) => {
-      const { app, site, origin, store, f, indicators, classroom } =
-        await setup(t, false, true, model !== "iPad Pro 11 landscape");
+      const {
+        app,
+        site,
+        origin,
+        store,
+        f,
+        indicators,
+        classroom,
+        updatesOpened,
+      } = await setup(t, false, true, model !== "iPad Pro 11 landscape");
       app.boards.initialize({
         sub: "ntpc:mock-teacher",
         name: "測試教師",
@@ -468,6 +875,8 @@ for (const model of [
           .filter({ hasText: name })
           .waitFor({ state: "visible" });
       await greetingFor("王小明");
+      assert.equal(await main.locator("#homeLoginRole").innerText(), "學生");
+      assert.equal(await main.isVisible("#homeSoftwareUpdate"), false);
       assert.match(await main.locator("#homeGreeting").innerText(), /王小明/);
       await gap(
         main.locator("#homeAccountLinks"),
@@ -530,6 +939,110 @@ for (const model of [
           ).length,
         1,
       );
+      if (model !== "iPad Mini") {
+        const record = store.board("");
+        const member = record.data.members.find((m) =>
+          m.sub.startsWith("google:"),
+        );
+        record.data.coTeachers = [{ sub: member.sub, name: "測試教師" }];
+        store.saveBoard(record);
+        store.setSetting("owner", { sub: member.sub });
+        await main.reload();
+        await main.locator("#menuButton").click();
+        await main.locator("#softwareUpdateButton").click();
+        await main.locator("#softwareUpdateOpen:enabled").waitFor();
+        await main.locator("#softwareUpdateOpen").click();
+        await main
+          .locator("#softwareUpdateStatus")
+          .filter({ hasText: "已開啟桌面" })
+          .waitFor();
+        assert.equal(updatesOpened(), 1);
+        await main.locator("#softwareUpdateClose").click();
+        await main.goto(origin + "/?view=home");
+        await main.locator("#homeSoftwareUpdate").waitFor({ state: "visible" });
+        assert.equal(
+          await main.locator("#homeLoginRole").innerText(),
+          "授課教師",
+        );
+        await gap(
+          main.locator("#homeSoftwareUpdate"),
+          main.locator("#homeAccountLinks"),
+        );
+        await main.locator("#homeSoftwareUpdate").click();
+        await main.locator("#softwareUpdateOpen:enabled").waitFor();
+      }
     },
   );
 }
+
+test("Workshop practice: first teacher and participant publish in the same room using separate sessions", async (t) => {
+  const { store, auth, enter, boards, origin, pilot } = await setup(
+    t,
+    false,
+    false,
+    false,
+    true,
+  );
+  const teacher = await enter("trainer-demo");
+  const call = (user, name, args) =>
+    boards.call("", name, args, auth.session(user.token).identity, origin);
+  pilot.roles.schedule("now");
+  const student = await enter("group-one");
+  call(teacher, "setDisplayName", ["研習講師"]);
+  call(student, "setDisplayName", ["第一組"]);
+  const row = store.board("");
+  row.data.title = "校園裡，哪裡最涼快？";
+  row.data.description = "找一處陰涼的角落，說說你觀察到的線索。";
+  row.data.moderationRequired = false;
+  store.saveBoard(row);
+  call(student, "joinByCode", [row.meta.joinCode]);
+  const post = (user, sectionId, title, body) =>
+    call(user, "submitPost", [
+      { operationId: random(), sectionId, title, body },
+    ]);
+  post(
+    teacher,
+    "notice",
+    "找一個你想停下來的地方",
+    "下課時，你會選操場還是樹下？記下地面摸起來的感覺，再說明原因。",
+  );
+  post(
+    student,
+    "share",
+    "大榕樹下的石椅",
+    "樹葉擋住陽光。石椅摸起來涼涼的，旁邊的跑道卻有點燙。",
+  );
+  post(
+    student,
+    "question",
+    "換個時間也一樣嗎？",
+    "早上和中午的樹影位置不同，會讓石椅變熱嗎？",
+  );
+  assert.equal(call(teacher, "getBoard", []).posts.length, 3);
+  assert.equal(call(student, "getBoard", []).role, "student");
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({
+    ignoreHTTPSErrors: true,
+    viewport: { width: 1100, height: 690 },
+  });
+  await ctx.addCookies([
+    {
+      name: "mypad_pilot_session",
+      value: student.token,
+      url: origin,
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+    },
+  ]);
+  await ctx.route("**/*", (r) =>
+    new URL(r.request().url()).origin === origin ? r.continue() : r.abort(),
+  );
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(6500);
+  await page.goto(origin + "/?view=board");
+  await page.getByText("大榕樹下的石椅", { exact: true }).first().waitFor();
+  if (process.env.WORKSHOP_SCREENSHOTS)
+    await page.screenshot({ path: "results/workshop-board.png" });
+});

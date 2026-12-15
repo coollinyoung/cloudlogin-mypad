@@ -34,6 +34,7 @@ git(
   "-o",
   archive,
   base,
+  "resources/icon.ico",
   "src/server",
   "src/web",
   "src/hosted-entry",

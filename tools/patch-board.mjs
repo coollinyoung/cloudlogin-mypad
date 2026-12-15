@@ -21,7 +21,14 @@ export function patch(dir) {
       "const app = express();",
       `const app = express();
  const pilot=authOptions.pilot&&tls?createPilot({broker:authOptions.pilot,auth,store}):null;
- if(!pilot)throw Error("共用登入版需要註冊主機及 HTTPS。");`,
+ if(!pilot)throw Error("共用登入版需要註冊主機及 HTTPS。");
+ if(authOptions.workshop) pilot.roles.initialize();
+ // While the first account is outstanding, only accept the teacher PC itself.
+ app.use((req,res,next)=>{
+   if(!pilot.roles.canConnect(req.socket))
+     return res.status(403).type("text/plain").send("請等授課教師在主機登入完成後再掃碼。");
+   next();
+ });`,
     ],
     [
       'import express from "express";',
@@ -53,7 +60,8 @@ export function patch(dir) {
    const browser=loginBrowserCookie(listenPort,!!tls).read(req.headers.cookie);
    value=await pilot.rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
    if(value.token)rememberSession(res,value.token);
- }else if(name==="beginTeacherDrive"||name==="openSoftwareUpdate")fail("PILOT","共用登入版不含 Google Drive 備份及自動更新。");
+ }else if(name==="beginTeacherDrive")fail("PILOT","共用登入版不含 Google Drive 備份。");
+ else if(name==="openSoftwareUpdate"&&req.get("Origin")!==req.mypadOrigin)fail("ORIGIN","請從原看板開啟軟體更新。");
  else if (name === "getPublicInfo") {`,
     ],
     [
@@ -62,15 +70,48 @@ export function patch(dir) {
     ],
     [
       '["finishLogin", "finishNtpcBrowserLogin",',
-      '["finishSchoolLogin","finishLogin", "finishNtpcBrowserLogin",',
+      '["getLoginAccounts","finishSchoolLogin","finishLogin", "finishNtpcBrowserLogin",',
     ],
     ["    prepareUpdate:", "    pilot,\n    prepareUpdate:"],
     ["store.prune();", "store.prune(); pilot.broker.prune();"],
-    ["res.json({ ok: true, value });",`if(value?.token&&value.identity&&["finishSchoolLogin","finishNtpcBrowserLogin","finishLogin"].includes(name)) authOptions.onSignedIn?.(value.identity.authProvider);
-      res.json({ ok: true, value });`],
-    ['const maintenance = maintenanceGate(app,',`if(authOptions.classroom) app.use(authOptions.classroom.middleware);
+    [
+      "res.json({ ok: true, value });",
+      `if(value?.token&&value.identity&&["finishSchoolLogin","finishNtpcBrowserLogin","finishLogin"].includes(name)) authOptions.onSignedIn?.(value.identity.authProvider);
+      res.json({ ok: true, value });`,
+    ],
+    [
+      "const maintenance = maintenanceGate(app,",
+      `if(authOptions.classroom) app.use(authOptions.classroom.middleware);
     app.use((req,res,next)=>{if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))return res.status(403).end();next()});
-    const maintenance = maintenanceGate(app,`],
+    const maintenance = maintenanceGate(app,`,
+    ],
+  ]);
+  edit("server/auth.mjs", [
+    [
+      'import { createHash } from "node:crypto";',
+      'import { createHash } from "node:crypto";\nimport { completeLogin, sessionRole } from "../../../../pilot/roles.mjs";',
+    ],
+    [
+      'this.store.put(\n      "session",',
+      'this.store.transaction(() => this.store.put(\n      "session",',
+    ],
+    ["12 * 60 * 60 * 1000,\n    );", "12 * 60 * 60 * 1000,\n    ));"],
+    ["{ identity: r.identity },", "completeLogin(this.store, r.identity),"],
+    [
+      "identity: { ...session.identity,",
+      "identity: { ...sessionRole(this.store, session),",
+    ],
+    [
+      "this.boards.canCreate(r.identity)",
+      'boardId && this.boards.canCreate(this.session(token).identity)',
+    ],
+  ]);
+  edit("server/software-updates.mjs", [
+    ["'/releases/latest'", "'/releases'"],
+    [
+      "this.metadata.releaseLabel || 'v' + this.metadata.version",
+      "'v' + this.metadata.version",
+    ],
   ]);
   edit("server/identity-links.mjs", [
     ['emailVerified: provider === "google"', "emailVerified: false"],
@@ -84,13 +125,116 @@ export function patch(dir) {
     ],
     [
       'this.store.setting("owner")?.sub === base ||',
-      'this.store.setting("pilotTeachers",[]).includes(base) || this.store.setting("owner")?.sub === base ||',
+      'this.store.setting("schoolRole:" + base)?.role || this.store.setting("pilotTeachers",[]).includes(base) || this.store.setting("owner")?.sub === base ||',
     ],
   ]);
   edit("server/boards.mjs", [
+    ["initialize(identity) {", "initialize(identity, firstTeacher = false) {"],
+    [
+      'this.store.setSetting("owner", identity);',
+      'this.store.setSetting("owner", identity);\n      if(firstTeacher) this.store.setSetting("workshopFirstTeacher",identity.sub);',
+    ],
+    [
+      "const fail = C.fail;",
+      'import { roleLabel } from "../../../../pilot/roles.mjs";\nconst fail = C.fail;',
+    ],
     [
       "  canCreate(identity) {",
-      '  canCreate(identity) {\n    if(this.store.setting("pilotTeachers",[]).includes(identity.sub))return true;',
+      `  canCreate(identity, entries) {
+    const role = identity[Symbol.for("mypad.loginRole")] || this.store.setting("schoolRole:" + identity.sub)?.role;
+    if (role) return role === "teacher";
+    if(this.store.setting("pilotTeachers",[]).includes(identity.sub))return true;`,
+    ],
+    [
+      "this.store.boards().some(r => C.isTeacher(r.data, identity))",
+      " (entries || this.store.boards()).some(r => C.isOwner(r.data, identity))",
+    ],
+    [
+      "return C.accountProfile(this.displayIdentity(identity));",
+      "return { ...C.accountProfile(this.displayIdentity(identity)), loginRole: roleLabel(this, identity) };",
+    ],
+    [
+      "identity: C.accountProfile(identity),",
+      "identity: this.accountProfile(identity),",
+    ],
+    [
+      "result.joinCode = row.meta.joinCode;",
+      "result.schoolAssistant = !this.canCreate(identity);\n      result.joinCode = row.meta.joinCode;",
+    ],
+    [
+      'if (name === "setDisplayName") {',
+      `if (["copyBoard","beginCourseImport","uploadCourseFile","finishCourseImport","deleteBoard","restoreBoard","setCoTeacher"].includes(name)) this.requireCreator(identity);
+    if (name === "setDisplayName") {`,
+    ],
+    [
+      'if (input?.action === "add") {',
+      `if (input?.action === "add") {
+        if(this.store.setting("schoolRole:" + input.sub)?.role === "student")
+          fail("FORBIDDEN","請先在教師主機的「登入身分」調整此帳號。");`,
+    ],
+  ]);
+  edit("web/core.js", [
+    [
+      "return !!identity?.sub && identity.sub === b.ownerSub;",
+      'return !["student","assistant"].includes(identity?.[Symbol.for("mypad.loginRole")]) && !!identity?.sub && identity.sub === b.ownerSub;',
+    ],
+    [
+      "export function isTeacher(b, identity) {",
+      'export function isTeacher(b, identity) {\n  if(identity?.[Symbol.for("mypad.loginRole")] === "student")return false;',
+    ],
+  ]);
+  edit("server/teacher-drive.mjs", [
+    [
+      'if (this.store.setting("owner")?.sub !== identity.sub)',
+      'if (!this.boards.canCreate(identity) || this.store.setting("owner")?.sub !== identity.sub)',
+    ],
+  ]);
+  for (const file of [
+    "board-create-client.js",
+    "board-copy-client.js",
+    "course-client.js",
+  ]) {
+    edit("web/" + file, [
+      [
+        "context().board?.role === 'teacher'",
+        "(context().board?.role === 'teacher' && !context().board?.schoolAssistant)",
+      ],
+    ]);
+  }
+  edit("web/board-delete-client.js", [
+    [
+      "function decorate(row, board) {",
+      "function decorate(row, board) {\n    if (!canManage()) return;",
+    ],
+  ]);
+  edit("web/co-teachers-client.js", [
+    [
+      'context().board?.role === "teacher" &&',
+      'context().board?.role === "teacher" && !context().board?.schoolAssistant &&',
+    ],
+  ]);
+  edit("web/software-update-client.js", [
+    [
+      "!allowed || context().board?.role !== 'teacher'",
+      "!allowed || context().board?.schoolAssistant || context().board?.role !== 'teacher'",
+    ],
+  ]);
+  edit("web/teacher-home-client.js", [
+    [
+      "$('homeGreeting').textContent = '您好，'",
+      "$('homeLoginRole').textContent = identity?.loginRole || '';\n      $('homeGreeting').textContent = '您好，'",
+    ],
+    [
+      "$('homeGreeting').textContent = '';",
+      "$('homeLoginRole').textContent = ''; $('homeGreeting').textContent = '';",
+    ],
+    [
+      "button.hidden = !canCreate && ['owned', 'shared', 'trash'].includes(key);",
+      "button.hidden = !canCreate && (['owned','trash'].includes(key) || (key === 'shared' && !live.some(b=>b.canManage)));",
+    ],
+    [
+      "if (!canCreate && ['owned', 'shared', 'trash'].includes(filter))",
+      "if (!canCreate && ['owned', 'trash'].includes(filter))",
     ],
   ]);
   edit("web/login-client.js", [
@@ -142,10 +286,19 @@ export function patch(dir) {
     ],
     [
       "'MyPad 登入方式：新北教育帳號'",
-      'result.identity.authProvider==="google"?"Google 帳號":"新北市教育帳號", result.linked.length>1?"已連結兩種登入方式":""',
+      'result.identity.authProvider==="google"?"Google 帳號":"新北市教育帳號", result.identity.loginRole, result.linked.length>1?"已連結兩種登入方式":""',
     ],
   ]);
   edit("web/Index.html", [
+    [
+      '<p id="homeEmail" class="home-email"></p>',
+      '<p id="homeEmail" class="home-email"></p><p id="homeLoginRole" aria-label="登入身分"></p>',
+    ],
+    [
+      "更新會保留課程、附件、登入設定與 HTTPS 憑證；安裝前自動備份，不在上課中強制重啟。",
+      "共用登入版會保留教室資料與憑證。請在課後先停止看板，備份重要資料再安裝。",
+    ],
+    [">下載安裝程式</a>", ">查看共用登入版發布紀錄</a>"],
     [
       "<h2>歡迎來到班級共學牆</h2>",
       `<p class="hint">MyPad 共用登入版</p><h2 id="schoolName">共用登入版</h2>`,
@@ -203,11 +356,13 @@ export function patch(dir) {
     [
       ".login-options {",
       `#schoolIdentifier,#schoolName { overflow-wrap:anywhere }
+ #homeLoginRole:not(:empty){margin:0 0 10px;padding:3px 10px;display:inline-block;color:#10574f;background:#dbf2ec;border-radius:10px;font-weight:600;font-size:14px}
+ #homeLoginRole:empty{display:none}
  #schoolWait {width:min(420px,90vw);max-height:85vh;overflow:auto}
  #schoolLink {margin:16px 0;min-height:46px}
  #loginPanel .login-options,#schoolWait .login-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
  .login-options button {min-height:48px;white-space:normal;overflow-wrap:anywhere}
- #homeTeacherDrive,#homeSoftwareUpdate,#teacherDriveButton,#softwareUpdateButton {display:none!important}
+ #homeTeacherDrive,#teacherDriveButton {display:none!important}
  #schoolError {color:#9e2626}
  .login-options {`,
     ],

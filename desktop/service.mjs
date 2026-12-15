@@ -118,6 +118,7 @@ export function controller({
   directory,
   crypto,
   notify,
+  openUpdates,
   base,
   simulate = false,
 }) {
@@ -254,29 +255,26 @@ export function controller({
     const root = dataDirectory(h);
     const app = await startServer({
       directory: root,
+      openUpdates,
       dist: path.join(base, ".local/board/dist"),
       port: PORT,
       host: ip,
       tls: { cert: material.cert, key: material.key, minVersion: "TLSv1.2" },
       authOptions: {
         pilot: broker,
+        workshop: true,
         ...access,
         onSignedIn: (provider) => notify({ provider, at: Date.now() }),
       },
     });
     try {
-      if (!app.auth.ready())
-        app.boards.initialize({
-          sub: "pilot:" + randomBytes(32).toString("hex"),
-          name: "共學教室",
-          email: "",
-          emailVerified: false,
-        });
       const version = await checkHealth(origin, material.ca);
       const result = {
         origin,
         adapter: name,
         version,
+        firstTeacher: app.pilot.roles.pending(),
+        studentFrom: app.store.setting("schoolStudentFrom"),
         ip,
         url,
         board: await qr(url),
@@ -340,6 +338,14 @@ export function controller({
   }
   return {
     connectionURL,
+    roles(command, data) {
+      if (!active) throw Error("請先啟動看板，再管理登入身分。");
+      const roles = active.app.pilot.roles;
+      if (command === "roleList") return roles.status();
+      if (command === "roleAssign") return roles.assign(data);
+      if (command === "roleSchedule") return roles.schedule(data.mode, data.at);
+      throw Error("無法使用此功能。");
+    },
     running: () => !!active,
     activeCertificate() {
       connectionURL();

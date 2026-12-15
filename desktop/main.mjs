@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { launchBoard, windowsTrust } from "./launcher.mjs";
+import { desktopUpdates } from "./updates.mjs";
 const classSmoke = process.argv.includes("--pilot-class-smoke");
 const smoke = classSmoke || process.argv.includes("--pilot-smoke");
 const networkCheck = !smoke && process.argv.includes("--pilot-network-check");
@@ -73,6 +74,13 @@ async function run() {
     crypto: safeStorage,
     base: path.dirname(here),
     simulate: classSmoke ? "classroom" : smoke,
+    openUpdates: () => {
+      if (!win || win.isDestroyed() || quitting) return;
+      if (win.isMinimized()) win.restore();
+      win.show();
+      win.focus();
+      win.webContents.send("change", { openUpdates: true });
+    },
     notify: (data) => {
       if (win && !win.isDestroyed()) win.webContents.send("change", data);
     },
@@ -109,6 +117,34 @@ async function run() {
     },
   });
   win.removeMenu();
+  const updates = desktopUpdates({
+    current: app.getVersion(),
+    directory: path.join(directory, "updates"),
+    running: () => host.running() || quitting || win.isDestroyed(),
+    progress: (percent) => {
+      if (!win.isDestroyed())
+        win.webContents.send("change", { updateProgress: percent });
+    },
+    confirm: async (version) => {
+      const result = await dialog.showMessageBox(win, {
+        type: "question",
+        title: "MyPad 共用登入版 · 軟體更新",
+        message: "安裝共用登入版 v" + version + "？",
+        detail:
+          "將關閉啟動器並開啟 Windows 安裝程式。使用相同的 Windows 帳戶覆蓋安裝，可保留主機登記、憑證與教室資料。請先備份重要資料。",
+        buttons: ["稍後再說", "關閉並安裝"],
+        defaultId: 0,
+        cancelId: 0,
+      });
+      return result.response === 1;
+    },
+    launch: async (file) => {
+      if (await shell.openPath(file))
+        throw Error("無法啟動安裝程式，請確認 Windows 的安裝權限後再試。");
+      app.quit();
+    },
+  });
+  app.once("before-quit", () => updates.cancel());
   win.on("close", (event) => {
     if (quitting || smoke || !host.running()) return;
     const choice = dialog.showMessageBoxSync(win, {
@@ -141,9 +177,24 @@ async function run() {
       e.senderFrame.url !== pathToFileURL(start).href
     )
       return { error: "無法確認操作來源。" };
+    // Checking and downloading must never block classroom controls.
+    if (cmd === "updateCancel") {
+      if (!busy) updates.cancel();
+      return {};
+    }
     if (busy) return { error: "正在處理，請稍候。" };
+    if (cmd === "updateCheck" || cmd === "updateDownload") {
+      try {
+        return await updates.run(cmd);
+      } catch (e) {
+        return { error: safeMessage(e) };
+      }
+    }
     busy = true;
     try {
+      if (cmd === "updateInstall") return await updates.run(cmd);
+      if (["roleList", "roleAssign", "roleSchedule"].includes(cmd))
+        return host.roles(cmd, ip);
       if (cmd === "scan")
         return { ...(await host.scan()), launcherVersion: app.getVersion() };
       if (cmd === "start") return await host.start(ip, ipad, managed === true);
@@ -231,6 +282,12 @@ async function run() {
   }
   // The installed package checks only 127.0.0.1 with a disposable, separate data directory.
   const tested = await host.start((await host.scan()).rows[0], "");
+  if (
+    host.roles("roleList").accounts.length !== 0 ||
+    !tested.firstTeacher ||
+    !host.roles("roleList").firstTeacher
+  )
+    throw Error("登入身分自測失敗。");
   const checked = await windowsTrust(host.activeCertificate());
   let opened;
   await launchBoard(host, {
@@ -263,6 +320,7 @@ async function run() {
     report({
       ok: true,
       idleInventory: true,
+      loginRoles: true,
       ui,
       version: app.getVersion(),
       board: tested.version,
