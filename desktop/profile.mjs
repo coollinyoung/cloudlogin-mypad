@@ -1,7 +1,7 @@
 import { createHash, X509Certificate } from "node:crypto";
 import { mkdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import path from "node:path";
-import { boardURL, privateIP } from "../pilot/address.mjs";
+import { boardURL, privateIP, publicIP } from "../pilot/address.mjs";
 const text = (s) =>
   String(s)
     .replace(/[\u0000-\u001f]/g, " ")
@@ -36,14 +36,15 @@ function xml(v) {
     "</dict>"
   );
 }
-export function createProfile({ info, ip, host }) {
+export function createProfile({ info, ip, host, row }) {
+  const certOnly = row?.restricted === true && row.ip === ip && publicIP(ip);
   if (
-    !privateIP(ip) ||
+    (!privateIP(ip) && !certOnly) ||
     !host?.school ||
     !host.label ||
     !/^[a-z][a-z0-9-]{2,39}$/.test(host.id)
   )
-    throw Error("描述檔僅適用已登記的內網主機。");
+    throw Error("請核對已登記的教師主機與連線位址。");
   const root = new X509Certificate(Buffer.from(info.der, "base64"));
   if (
     !root.ca ||
@@ -53,7 +54,7 @@ export function createProfile({ info, ip, host }) {
     Date.parse(root.validTo) <= Date.now()
   )
     throw Error("無法核對本機公開憑證。");
-  const identifier = "tw.mypad.pilot." + host.id;
+  const identifier = "tw.mypad.pilot." + host.id + (certOnly ? ".class" : "");
   const classroom = host.school + " · " + host.label;
   const url = boardURL(ip);
   function payload(suffix, type, name) {
@@ -70,25 +71,30 @@ export function createProfile({ info, ip, host }) {
     ...payload("", "Configuration", "MyPad 試辦 · " + classroom),
     PayloadOrganization: host.school,
     PayloadRemovalDisallowed: false,
-    PayloadDescription:
-      "本教室 HTTPS 根憑證與 Safari 看板捷徑。只部署到核准的試辦裝置。到期或停辦後請移除。",
+    PayloadDescription: certOnly
+      ? "全班共用 HTTPS 根憑證。請掃老師當次看板碼進入，到期或停辦後請移除。"
+      : "本教室 HTTPS 根憑證與 Safari 看板捷徑。只部署到核准的試辦裝置。到期或停辦後請移除。",
     PayloadContent: [
       {
         ...payload(".root", "com.apple.security.root", info.name),
         PayloadCertificateFileName: "MyPad-Pilot.cer",
         PayloadContent: root.raw,
       },
-      {
-        ...payload(
-          ".board",
-          "com.apple.webClip.managed",
-          "MyPad · " + host.label,
-        ),
-        Label: "MyPad " + host.label,
-        URL: url,
-        FullScreen: false,
-        IsRemovable: true,
-      },
+      ...(certOnly
+        ? []
+        : [
+            {
+              ...payload(
+                ".board",
+                "com.apple.webClip.managed",
+                "MyPad · " + host.label,
+              ),
+              Label: "MyPad " + host.label,
+              URL: url,
+              FullScreen: false,
+              IsRemovable: true,
+            },
+          ]),
     ],
   };
   const plist =
@@ -98,7 +104,9 @@ export function createProfile({ info, ip, host }) {
   const notes = [
     "MyPad 校內試辦 · " + classroom,
     "MDM 描述檔識別碼　" + identifier,
-    "看板　" + url,
+    certOnly
+      ? "上課時掃描老師目前顯示的看板 QR Code，全班可使用同一個碼。"
+      : "看板　" + url,
     "根憑證　" + info.name,
     "根憑證指紋 SHA-256　" + info.fingerprint,
     "憑證到期　" + root.validTo + "（請預留更換時間）",
@@ -106,7 +114,9 @@ export function createProfile({ info, ip, host }) {
     "",
     "僅限核准的教室裝置。先比對教師主機指紋，確認 IP 與到期日。請限校內安全傳遞。",
     "匯入 MyPad-iPad.mobileconfig 至校方 MDM 或 Apple Configurator。此描述檔未簽章。",
-    "若平台只允許單項設定，可改用 MyPad-Pilot.cer 新增受信任憑證，並以看板網址新增 Safari 網頁剪輯。",
+    certOnly
+      ? "本描述檔只含公開根憑證。請勿建立固定網址捷徑或保存當次連結。"
+      : "若平台只允許單項設定，可改用 MyPad-Pilot.cer 新增受信任憑證，並以看板網址新增 Safari 網頁剪輯。",
     "請先在一台受管 iPad 實測 HTTPS、Google 及新北登入，登出換人後再派送整組。",
     "同一教室更新時請取代原描述檔，移除失效或不再使用的根憑證。停止 Windows 程式不會移除 iPad 上的信任。",
   ].join("\r\n");

@@ -58,7 +58,11 @@
         ></div>
         <div id="blocked" class="hint" hidden></div>
         <div class="config">
-          <label
+          <div id="classMode">
+            <strong>全班共用一個看板 QR Code</strong>
+            <p class="hint">選擇教師主機的 IP 即可，學生各自掃碼登入。</p>
+          </div>
+          <label id="singleDevice" hidden
             >限定一台 iPad <span id="optional">選填</span
             ><input
               id="ipad"
@@ -170,7 +174,10 @@
         <section class="connection">
           <div class="title">
             <h2>看板連線網址</h2>
-            <button id="switchAdapter" class="secondary">切換網卡</button>
+            <div class="row">
+              <button id="present" aria-haspopup="dialog">放大看板碼</button>
+              <button id="switchAdapter" class="secondary">切換網卡</button>
+            </div>
           </div>
           <div class="row">
             <input
@@ -220,7 +227,7 @@
             </details>
           </section>
           <section>
-            <h2><span>2</span>開啟試辦看板</h2>
+            <h2><span>2</span><b id="boardTitle">開啟試辦看板</b></h2>
             <div class="image"><img id="board" alt="開啟試辦看板" /></div>
             <div class="summary">
               <strong id="origin"></strong>
@@ -265,6 +272,14 @@
         </div>
       </div>
     </main>
+    <dialog id="projection" aria-labelledby="projectTitle">
+      <div class="title">
+        <h2 id="projectTitle">MyPad　掃碼進入看板</h2>
+        <form method="dialog"><button class="secondary" autofocus>關閉</button></form>
+      </div>
+      <img id="projectQR" alt="全班共用看板 QR Code" />
+      <div class="classCode">班級代碼 <strong id="projectCode"></strong></div>
+    </dialog>
     <dialog id="confirm">
       <h2 id="confirmTitle">確認停用</h2>
       <p id="confirmBody"></p>

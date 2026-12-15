@@ -114,14 +114,9 @@ export async function discover(broker) {
   );
 }
 export function restrict(row, ipad = "") {
-  const { ip, restricted, bits } = row;
-  if (
-    ipad &&
-    (!isIPv4(ipad) || ip === ipad || (!privateIP(ipad) && !publicIP(ipad)))
-  )
-    throw Error("請輸入 iPad 的 Wi-Fi IPv4 位址。");
-  if (restricted && !ipad) throw Error("此介面僅允許指定的一台 iPad。");
-  if (!restricted && ipad && !privateIP(ipad))
+  const { ip, bits } = row;
+  if (row.restricted || publicIP(ip)) throw Error("公網主機請使用班級入口。");
+  if (ipad && (!isIPv4(ipad) || ip === ipad || !privateIP(ipad)))
     throw Error("請使用 iPad 的校內 IPv4 位址。");
   const allow = new BlockList();
   allow.addAddress(ip);

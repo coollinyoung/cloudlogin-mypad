@@ -51,7 +51,7 @@ function showNetworks(data) {
     address.textContent = row.ip;
     detail.textContent = [
       row.restricted
-        ? "已核准公網 IP · 限指定來源"
+        ? "已核准公網 IP · 全班掃碼"
         : row.hotspot
           ? "行動熱點"
           : "校內網路",
@@ -98,21 +98,19 @@ function state(text) {
 }
 function input() {
   const selected = selectedRow();
-  $("optional").textContent = selected?.restricted ? "必填" : "選填";
-  $("ipad").required = !!selected?.restricted;
+  const local = !!selected && !selected.restricted;
+  $("classMode").hidden = local;
+  $("singleDevice").hidden = !local;
+  $("ipad").disabled = busy || !local;
   $("mode").hidden = !!selected?.restricted;
   $("managed").disabled = busy || !!selected?.restricted;
   $("previous").disabled = busy || !currentPage;
   $("next").disabled = busy || !more;
-  $("start").disabled =
-    busy ||
-    !snapshot?.registered ||
-    !selected ||
-    !!(selected.restricted && !$("ipad").value.trim());
+  $("start").disabled = busy || !snapshot?.registered || !selected;
   $("scope").textContent = !selected
     ? ""
     : selected.restricted
-      ? "公網試辦只接受本機和指定來源 IP。請輸入 iPad 的 IPv4，避免使用多人共用的出口 IP。憑證有效 14 天。"
+      ? "公網模式免填學生 IP。全班使用同一個連結，停止看板後連結失效。14 天憑證可由資訊組集中派送。"
       : $("ipad").value.trim()
         ? "僅限教師主機與指定的 iPad。"
         : "留空時限本機及相同子網，最多開放同一個 /24 網段。";
@@ -145,6 +143,9 @@ function view(on) {
   $("setup").hidden = $("guide").hidden = on;
   $("stop").hidden = $("live").hidden = !on;
   if (!on) {
+    $("projection").close();
+    $("projectQR").removeAttribute("src");
+    $("projectCode").textContent = "";
     until = 0;
     clearTimeout(copyTimer);
     $("copyUrl").textContent = "複製連線網址";
@@ -311,7 +312,7 @@ async function execute(cmd, value) {
         ? await window.pilot.call(
             "start",
             row,
-            $("ipad").value.trim(),
+            row?.restricted ? "" : $("ipad").value.trim(),
             $("managed").checked && !row?.restricted,
           )
         : await window.pilot.call(cmd);
@@ -355,13 +356,24 @@ async function execute(cmd, value) {
     }
     if (cmd === "start") {
       view(true);
+      $("present").hidden = !!r.limited;
+      $("projectCode").textContent = r.code;
       $("batch").hidden = !r.canExport;
-      $("mdmHelp").textContent =
-        (r.managed ? "固定 IP · 180 天" : "一般試辦 · 14 天") +
-        " · 有效至 " +
-        new Date(r.expiry).toLocaleDateString("zh-TW") +
-        "。描述檔含公開根憑證和 Safari 看板捷徑。" +
-        (r.limited ? "目前僅允許一台 iPad，批次測試前請重新選擇範圍。" : "");
+      $("boardTitle").textContent = r.classroom
+        ? "全班掃碼登入"
+        : "開啟試辦看板";
+      $("profile").textContent = r.classroom
+        ? "匯出全班憑證描述檔"
+        : "匯出 MDM 描述檔";
+      $("mdmHelp").textContent = r.classroom
+        ? "憑證有效至 " +
+          new Date(r.expiry).toLocaleDateString("zh-TW") +
+          "。可一次派送到全班 iPad。描述檔只含公開憑證，上課時請掃右側看板碼。"
+        : (r.managed ? "固定 IP · 180 天" : "一般試辦 · 14 天") +
+          " · 有效至 " +
+          new Date(r.expiry).toLocaleDateString("zh-TW") +
+          "。描述檔含公開根憑證和 Safari 看板捷徑。" +
+          (r.limited ? "目前僅允許一台 iPad，批次測試前請重新選擇範圍。" : "");
       $("board").src = r.board;
       $("connectionUrl").value = r.url;
       $("name").textContent = r.name;
@@ -375,8 +387,9 @@ async function execute(cmd, value) {
         (r.adapter || row.name) +
         " · " +
         r.ip +
-        (row.restricted ? "　公網試辦 · 限指定來源 IP" : "") +
-        "　HTTPS 已驗證，請保持視窗開啟";
+        (r.classroom
+          ? "　HTTPS 已驗證。連結限本次全班使用，請勿公開。重開看板後請掃新碼。"
+          : "　HTTPS 已驗證，請保持視窗開啟");
       $("google").textContent = $("ntpc").textContent = "待測試";
       applyCertificate(r);
     }
@@ -446,6 +459,11 @@ $("admin").ontoggle = () => {
     $("newCode").value = $("itCode").value = "";
     $("rooms").replaceChildren();
   } else if (snapshot?.admin) execute("list", 0);
+};
+$("present").onclick = () => {
+  if (!live || busy) return;
+  $("projectQR").src = $("board").src;
+  $("projection").showModal();
 };
 $("switchAdapter").onclick = () => {
   const dialog = $("confirm");

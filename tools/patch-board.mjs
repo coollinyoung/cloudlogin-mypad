@@ -25,7 +25,15 @@ export function patch(dir) {
     ],
     [
       'import express from "express";',
-      'import express from "express";\nimport {createPilot} from "../../../../pilot/integration.mjs";',
+      'import express from "express";\nimport {createPilot} from "../../../../pilot/integration.mjs";\nimport {publicIP} from "../../../../pilot/address.mjs";',
+    ],
+    [
+      "const store = new Store(directory),",
+      'if (publicIP(host) && !authOptions.classroom) throw Error("公網主機需要班級入口。");\n  const store = new Store(directory),',
+    ],
+    [
+      "req.socket.remoteAddress +",
+      "(req.pilotSeat || req.socket.remoteAddress) +",
     ],
     [
       "req.mypadOrigin = originFor(req);",
@@ -60,7 +68,8 @@ export function patch(dir) {
     ["store.prune();", "store.prune(); pilot.broker.prune();"],
     ["res.json({ ok: true, value });",`if(value?.token&&value.identity&&["finishSchoolLogin","finishNtpcBrowserLogin","finishLogin"].includes(name)) authOptions.onSignedIn?.(value.identity.authProvider);
       res.json({ ok: true, value });`],
-    ['const maintenance = maintenanceGate(app,',`app.use((req,res,next)=>{if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))return res.status(403).end();next()});
+    ['const maintenance = maintenanceGate(app,',`if(authOptions.classroom) app.use(authOptions.classroom.middleware);
+    app.use((req,res,next)=>{if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))return res.status(403).end();next()});
     const maintenance = maintenanceGate(app,`],
   ]);
   edit("server/identity-links.mjs", [

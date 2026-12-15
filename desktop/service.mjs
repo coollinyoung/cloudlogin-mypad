@@ -12,6 +12,7 @@ import { get } from "node:https";
 import QRCode from "qrcode";
 import { startServer } from "../.local/board/src/server/server.mjs";
 import { Broker, proof } from "../pilot/broker.mjs";
+import { createClassroom } from "../pilot/classroom.mjs";
 import { boardURL, approved, PORT } from "../pilot/address.mjs";
 import { issue, inspect } from "./tls.mjs";
 import {
@@ -26,7 +27,7 @@ import { exportProfile } from "./profile.mjs";
 export const qr = (url) =>
   QRCode.toDataURL(url, {
     margin: 4,
-    width: 460,
+    width: url.includes("/class#") ? 980 : 460,
     errorCorrectionLevel: "M",
     color: { dark: "#112d42", light: "#ffffff" },
   });
@@ -127,7 +128,14 @@ export function controller({
   const networks = (h) =>
     simulate
       ? {
-          rows: [{ ip: "127.0.0.1", bits: 24, name: "本機自動檢測" }],
+          rows: [
+            {
+              ip: "127.0.0.1",
+              bits: 24,
+              name: "本機自動檢測",
+              restricted: simulate === "classroom",
+            },
+          ],
           blocked: [],
         }
       : discover(h && new Broker(h));
@@ -176,14 +184,15 @@ export function controller({
     const { rows, extraIP } = await networks(h);
     const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
-    const url = boardURL(ip);
-    const origin = new URL(url).origin;
+    const origin = new URL(boardURL(ip)).origin;
     if (!simulate && !approved({ ...h, extraIP }, origin))
       throw Error("網路位址已變動，請重新偵測。");
-    const allow = restrict(row, ipad),
-      broker = new Broker({ ...h, origin });
+    const classroom = row.restricted ? createClassroom(origin) : null;
+    const url = classroom?.url ?? boardURL(ip);
+    const access = classroom ? { classroom } : { allow: restrict(row, ipad) };
+    const broker = new Broker({ ...h, origin });
     if (managed && (row.restricted || simulate))
-      throw Error("集中部署只適用校內網路。");
+      throw Error("180 天憑證只適用固定內網 IP。");
     const file = (managed ? "mdm-tls-" : "tls-") + ip + ".bin";
     let material = secret.read(file),
       info;
@@ -207,7 +216,7 @@ export function controller({
       tls: { cert: material.cert, key: material.key, minVersion: "TLSv1.2" },
       authOptions: {
         pilot: broker,
-        allow,
+        ...access,
         onSignedIn: (provider) => notify({ provider, at: Date.now() }),
       },
     });
@@ -232,8 +241,9 @@ export function controller({
         expiry: info.expiry,
         code: app.store.board("").meta.joinCode,
         managed,
-        limited: !!ipad,
-        canExport: !row.restricted && !simulate,
+        limited: !classroom && !!ipad,
+        classroom: !!classroom,
+        canExport: !simulate,
       };
       if (!simulate && !row.restricted)
         secret.write("mode.bin", { managed, preferred: { name, ip, bits } });
@@ -241,7 +251,12 @@ export function controller({
       const watch = setInterval(async () => {
         let offline =
           (!simulate && !connected(row)) || Date.now() >= info.expiry;
-        if (!offline && row.restricted && Date.now() >= recheckAt) {
+        if (
+          !simulate &&
+          !offline &&
+          row.restricted &&
+          Date.now() >= recheckAt
+        ) {
           recheckAt = Date.now() + 120000;
           offline = (await broker.network().catch(() => null)) !== ip;
         }
@@ -265,7 +280,7 @@ export function controller({
   }
   function profile() {
     if (!active || !connected(active.row) || simulate)
-      throw Error("請先啟動內網看板。");
+      throw Error("請先啟動看板。");
     return exportProfile(directory, active);
   }
   function connectionURL() {

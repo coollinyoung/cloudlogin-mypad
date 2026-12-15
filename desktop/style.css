@@ -460,6 +460,32 @@ dialog {
 dialog::backdrop {
   background: #102f4680;
 }
+#projection {
+  max-width: 96vw;
+  max-height: 97vh;
+  width: min(94vw, calc(100vh - 140px));
+  padding: 12px 22px 18px;
+  text-align: center;
+}
+#projection::backdrop {
+  background: #102f46;
+}
+#projectQR {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+.classCode {
+  font-size: 21px;
+  font-weight: 600;
+}
+#projectCode {
+  color: #06695e;
+  font: bold clamp(30px, 4.8vh, 55px)/1.2 "Segoe UI", sans-serif;
+  letter-spacing: 0.12em;
+  padding-left: 0.4em;
+  vertical-align: middle;
+}
 #confirmYes {
   background: #973d24;
 }

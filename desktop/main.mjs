@@ -12,7 +12,8 @@ import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-const smoke = process.argv.includes("--pilot-smoke");
+const classSmoke = process.argv.includes("--pilot-class-smoke");
+const smoke = classSmoke || process.argv.includes("--pilot-smoke");
 const networkCheck = !smoke && process.argv.includes("--pilot-network-check");
 const directory = smoke
   ? mkdtempSync(path.join(os.tmpdir(), "MyPadLoginCheck-"))
@@ -70,7 +71,7 @@ async function run() {
     directory,
     crypto: safeStorage,
     base: path.dirname(here),
-    simulate: smoke,
+    simulate: classSmoke ? "classroom" : smoke,
     notify: (data) => {
       if (win && !win.isDestroyed()) win.webContents.send("change", data);
     },
@@ -172,6 +173,11 @@ async function run() {
     tested.board?.startsWith("data:image/png;base64,") &&
     tested.version === "1.0.44-login.1"
   ) {
+    if (
+      classSmoke &&
+      (!tested.classroom || !tested.url.includes("/class#") || tested.limited)
+    )
+      throw Error("班級入口自測失敗。");
     const ui = await win.webContents.executeJavaScript(
       'document.querySelector("h1").textContent',
     );
@@ -183,6 +189,7 @@ async function run() {
       https: "verified",
       qr: true,
       connectionURL: true,
+      classroom: tested.classroom,
       at: new Date().toISOString(),
     });
   } else throw Error("自我檢查失敗");

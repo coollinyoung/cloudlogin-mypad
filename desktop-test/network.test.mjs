@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { webkit } from "playwright";
+import { webkit, request } from "playwright";
 import { mkdtempSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -16,6 +16,7 @@ import {
 } from "../desktop/interfaces.mjs";
 import { controller, copyConnectionURL, qr } from "../desktop/service.mjs";
 import { approved, boardURL, publicIP } from "../pilot/address.mjs";
+import { createClassroom } from "../pilot/classroom.mjs";
 
 const ip1 = "192.168.50.31",
   ip2 = "10.12.15.60";
@@ -47,20 +48,9 @@ test("Only the granted NIC is selectable, and an unavailable broker leaves LAN u
   assert.equal(result.blocked.length, 1);
   const row = result.rows[1];
   assert.ok(row.restricted);
-  for (const invalid of [
-    "",
-    ip,
-    "0.0.0.0",
-    "127.0.0.1",
-    "169.254.0.2",
-    "224.0.0.2",
-    "255.255.255.255",
-    "10.2.2.1/24",
-  ])
-    assert.throws(() => restrict(row, invalid));
-  const allow = restrict(row, ipad);
-  assert(allow(ip) && allow(ipad) && allow("::ffff:" + ipad));
-  assert(!allow("10.251.10.21") && !allow("203.0.113.82"));
+  // A public adapter can only use the classroom gate, never the LAN filter.
+  assert.throws(() => restrict(row, ipad), /班級入口/);
+  assert.throws(() => restrict(row), /班級入口/);
   const offline = await lookup(async () => {
     throw Error("offline");
   });
@@ -170,6 +160,51 @@ test("Isolated HTTPS service, QR and copy agree. Stop invalidates copy and failu
   await host.stop();
   assert.throws(() => copyConnectionURL(host, clipboard));
 });
+test("One class link for QR and clipboard, stale QR and browser pass expire on teacher restart", async (t) => {
+  const host = controller({
+    directory: mkdtempSync(path.join(os.tmpdir(), "mypad-class-")),
+    crypto: {
+      isEncryptionAvailable: () => true,
+      encryptString: (s) => Buffer.from(s),
+      decryptString: (b) => b.toString(),
+    },
+    base: process.cwd(),
+    simulate: "classroom",
+    notify: () => {},
+  });
+  t.after(() => host.stop());
+  const row = (await host.scan()).rows[0];
+  const first = await host.start(row, "");
+  assert.equal(first.classroom, true);
+  assert.equal(first.limited, false);
+  assert.equal(decode(first.board), first.url);
+  assert.equal(host.connectionURL(), first.url);
+  const client = await request.newContext({
+    baseURL: first.origin,
+    ignoreHTTPSErrors: true,
+  });
+  t.after(() => client.dispose());
+  const enter = (url) =>
+    client.post("/class", {
+      headers: {
+        Origin: first.origin,
+        "X-MyPad-Class": new URL(url).hash.slice(1),
+      },
+    });
+  assert.equal((await enter(first.url)).status(), 204);
+  assert.equal((await client.get("/")).status(), 200);
+  await host.stop();
+  assert.throws(() => host.connectionURL());
+  const second = await host.start(row, "10.0.1.5");
+  assert.equal(second.limited, false);
+  assert.equal(second.code, first.code);
+  assert.equal(second.fingerprint, first.fingerprint);
+  assert.notEqual(second.url, first.url);
+  assert.equal((await client.get("/")).status(), 403);
+  assert.equal((await enter(first.url)).status(), 403);
+  assert.equal((await enter(second.url)).status(), 204);
+  assert.equal((await client.get("/")).status(), 200);
+});
 test("Teacher picks and switches networks, handles missing adapter, copies exact URL, no button overlaps", async (t) => {
   const browser = await webkit.launch();
   t.after(() => browser.close());
@@ -201,18 +236,21 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
       if (cmd === "start") {
         const row = selectedInterface(rows, selected);
         if (row.restricted) {
-          assert.equal(ipad, "10.10.1.5");
+          assert.equal(ipad, "");
           assert.equal(managed, false);
         }
         preferred = row;
-        const url = boardURL(row.ip);
+        const url = row.restricted
+          ? createClassroom(new URL(boardURL(row.ip)).origin).url
+          : boardURL(row.ip);
         session = {
           ip: row.ip,
           adapter: row.name,
           origin: new URL(url).origin,
           url,
           board: await qr(url),
-          canExport: !row.restricted,
+          classroom: !!row.restricted,
+          canExport: true,
           expiry: Date.now() + 86400000,
           name: "MyPad Pilot CA",
           code: "123456",
@@ -328,12 +366,20 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.reload();
   await page.waitForSelector("#start:enabled");
   assert.ok(await page.isChecked(option(ip1)));
+  await page.fill("#ipad", "10.10.1.5");
   const real = {
     name: "真實IP",
     ip: "203.0.113.81",
     bits: 24,
     restricted: true,
   };
+  rows = [wired, real];
+  await page.click("#scan");
+  await page.waitForSelector(option(real.ip));
+  await page.check(option(real.ip));
+  assert.ok(await page.isHidden("#ipad"));
+  assert.ok(await page.isEnabled("#start"));
+  assert.match(await page.innerText("#classMode"), /全班/);
   rows = [real];
   preferred = real;
   await page.reload();
@@ -342,22 +388,54 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   assert.ok(await page.isDisabled("#start"));
   await page.check(option(real.ip));
   assert.ok(await page.isHidden("#mode"));
-  assert.ok(await page.isDisabled("#start"));
+  assert.ok(await page.isHidden("#ipad"));
+  assert.ok(await page.isEnabled("#start"));
   assert.match(await page.innerText("#scope"), /公網/);
-  await page.fill("#ipad", "10.10.1.5");
   await check();
   await page.click("#start");
   await page.waitForSelector("#copyUrl:enabled");
-  assert.ok(await page.isHidden("#batch"));
+  assert.ok(await page.isVisible("#batch"));
+  assert.match(await page.innerText("#mdmHelp"), /只含公開憑證/);
+  await check();
   await page.click("#copyUrl");
   await page.waitForSelector('#copyUrl:has-text("已複製")');
-  assert.equal(clipboard, boardURL(real.ip));
+  assert.match(clipboard, /^https:\/\/203\.0\.113\.81:8943\/class#[\w-]{43}$/);
   assert.equal(clipboard, decode(await page.getAttribute("#board", "src")));
+  await page.click("#present");
+  assert.equal(clipboard, decode(await page.getAttribute("#projectQR", "src")));
+  assert.equal(await page.innerText("#projectCode"), "123456");
+  for (const [width, height] of [
+    [760, 560],
+    [1100, 825],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(
+      await page.evaluate(() => {
+        const dialog = document.querySelector("#projection");
+        const qr = document.querySelector("#projectQR").getBoundingClientRect();
+        return (
+          dialog.open &&
+          dialog.scrollHeight <= dialog.clientHeight &&
+          dialog.scrollWidth <= dialog.clientWidth &&
+          qr.width > 300 &&
+          qr.top >=
+            dialog.querySelector("button").getBoundingClientRect().bottom &&
+          qr.bottom <=
+            dialog.querySelector(".classCode").getBoundingClientRect().top
+        );
+      }),
+      "projection " + width,
+    );
+  }
+  await page.keyboard.press("Escape");
+  assert.ok(await page.isHidden("#projection"));
   rows = [wired, real];
   await page.click("#stop");
   await page.waitForSelector("#scan:enabled");
   assert.ok(!(await page.isChecked(option(real.ip))));
   await page.check(option(ip1));
   assert.ok(await page.isVisible("#mode"));
+  assert.ok(await page.isVisible("#ipad"));
   assert.ok(await page.isEnabled("#start"));
 });

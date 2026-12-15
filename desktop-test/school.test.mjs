@@ -234,6 +234,42 @@ test("Two schools on same IP share OAuth and cannot redeem each other’s login,
   await assert.rejects(y.begin(ctx, "login"));
   await assert.rejects(b.manage("list"));
 });
+test("Public classroom MDM installs only the certificate and never stores the shared invitation", async () => {
+  const ip = "203.0.113.81",
+    info = inspect(await issue(ip), ip);
+  const context = {
+    ip,
+    info,
+    host: {
+      id: makeID("pc"),
+      school: "示範學校",
+      label: "電腦教室",
+      key: "secret-key",
+    },
+    row: { ip, restricted: true },
+    url: "https://" + ip + ":8943/class#private-invitation",
+  };
+  const profile = createProfile(context);
+  const items = plist.parse(profile.plist).PayloadContent;
+  assert.deepEqual(
+    items.map((v) => v.PayloadType),
+    ["com.apple.security.root"],
+  );
+  assert.equal(
+    new X509Certificate(items[0].PayloadContent).fingerprint256,
+    info.fingerprint,
+  );
+  assert.doesNotMatch(
+    profile.plist + profile.notes,
+    /secret-key|private-invitation|\/class#|webClip|PRIVATE KEY/,
+  );
+  assert.throws(() =>
+    createProfile({
+      ...context,
+      row: { ip: "203.0.113.82", restricted: true },
+    }),
+  );
+});
 test("180-day per-room profile has one public trust anchor, Safari shortcut, stable IDs and no private data", async () => {
   const it = await issue(ip, true),
     info = inspect(it, ip),

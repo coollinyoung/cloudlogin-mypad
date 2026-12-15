@@ -6,7 +6,8 @@ import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { generate } from "selfsigned";
-import { webkit, devices, chromium } from "playwright";
+import { webkit, devices, chromium, request } from "playwright";
+import { createClassroom } from "../pilot/classroom.mjs";
 import { campus } from "../test/campus.mjs";
 import { sign } from "../test/harness.mjs";
 import { random, digest } from "../pilot/broker.mjs";
@@ -16,7 +17,7 @@ const pem = await generate([{ name: "commonName", value: "localhost" }], {
   algorithm: "sha256",
 });
 const tls = { cert: pem.cert, key: pem.private };
-async function setup(t, offline = false, testProvider = false) {
+async function setup(t, offline = false, testProvider = false, shared = false) {
   const indicators = [];
   const temp = mkdtempSync(path.join(tmpdir(), "mypad-pilot-"));
   const proxy = createServer(tls, async (req, res) => {
@@ -43,6 +44,7 @@ async function setup(t, offline = false, testProvider = false) {
   await new Promise((resolve) => reserve.close(resolve));
   const origin = "https://127.0.0.1:" + port;
   const f = campus(site, origin);
+  const classroom = shared ? createClassroom(origin) : null;
   if (offline) f.env.DB = null;
   const app = await startServer({
     directory: temp,
@@ -52,6 +54,7 @@ async function setup(t, offline = false, testProvider = false) {
     tls,
     authOptions: {
       pilot: f.brokers[0],
+      classroom,
       onSignedIn: (provider) => indicators.push(provider),
       ...(offline || testProvider
         ? {
@@ -99,6 +102,7 @@ async function setup(t, offline = false, testProvider = false) {
   }
   return {
     site,
+    classroom,
     app,
     f,
     auth,
@@ -111,6 +115,93 @@ async function setup(t, offline = false, testProvider = false) {
     indicators,
   };
 }
+test(
+  "40 independent browsers sharing one source IP and one class QR can sign in and join the same class",
+  { timeout: 45000 },
+  async (t) => {
+    const { app, origin, classroom, f, store, indicators } = await setup(
+      t,
+      false,
+      false,
+      true,
+    );
+    app.boards.initialize({ sub: "ntpc:mock-teacher", name: "教師" });
+    const invited = new URL(classroom.url);
+    const key = invited.hash.slice(1);
+    const clients = await Promise.all(
+      Array.from({ length: 40 }, () =>
+        request.newContext({ baseURL: origin, ignoreHTTPSErrors: true }),
+      ),
+    );
+    t.after(() => Promise.all(clients.map((c) => c.dispose())));
+    const first = clients[0];
+    const entry = await first.get("/class");
+    assert.equal(entry.status(), 200);
+    assert(!(await entry.text()).includes(key));
+    const enter = (client, key, source = origin) =>
+      client.post("/class", {
+        headers: { Origin: source, "X-MyPad-Class": key },
+      });
+    assert.equal((await enter(first, random())).status(), 403);
+    assert.equal((await enter(first, key, "https://other.test")).status(), 403);
+    assert.equal((await first.get("/?view=home")).status(), 403);
+    assert.equal((await first.get("/static/index.html")).status(), 403);
+    assert.equal(
+      (
+        await first.post("/api/rpc", { data: { name: "getPublicInfo" } })
+      ).status(),
+      403,
+    );
+    const code = store.board("").meta.joinCode;
+    const passes = new Set();
+    const results = await Promise.all(
+      clients.map(async (client, i) => {
+        const reply = await enter(client, key);
+        assert.equal(reply.status(), 204);
+        const pass = reply.headers()["set-cookie"];
+        assert.match(pass, /HttpOnly; SameSite=Lax/);
+        assert(!pass.includes(key));
+        passes.add(pass);
+        async function rpc(name, args = []) {
+          const res = await client.post("/api/rpc", {
+            headers: { "X-MyPad-Request": "1", Origin: origin },
+            data: { name, boardId: "", args },
+          });
+          assert.equal(res.status(), 200, name);
+          const data = await res.json();
+          assert.ok(data.ok, name + " " + (data.error?.code || ""));
+          return data.value;
+        }
+        assert.ok((await rpc("getPublicInfo")).ready);
+        const tab = random();
+        const ticket = await rpc("beginSchoolLogin", [tab, null, "login"]);
+        const box = await f.approve(ticket, {
+          sub: "learner-" + i,
+          name: "測試" + i,
+          email: "student" + i + "@example.test",
+        });
+        const user = await rpc("finishSchoolLogin", [
+          tab,
+          null,
+          ticket.id,
+          box,
+        ]);
+        assert.equal(user.landingView, "home");
+        assert(!app.boards.canCreate(user.identity));
+        await rpc("joinByCode", [user.token, code]);
+        return user.identity.sub;
+      }),
+    );
+    assert.equal(passes.size, 40);
+    assert.equal(new Set(results).size, 40);
+    assert.equal(indicators.length, 40);
+    assert.equal(
+      store.board("").data.members.filter((m) => results.includes(m.sub))
+        .length,
+      40,
+    );
+  },
+);
 test("Direct NTPC adapter remains independent when Google relay is unavailable (simulated provider)", async (t) => {
   const { app, auth, origin, enter } = await setup(t, true);
   app.boards.initialize({ sub: "ntpc:mock-teacher", name: "教師" });
@@ -242,11 +333,8 @@ for (const model of [
     "Isolated MyPad board · Google popup and direct NTPC coexist · " + model,
     { timeout: 45000 },
     async (t) => {
-      const { app, site, origin, store, f, indicators } = await setup(
-        t,
-        false,
-        true,
-      );
+      const { app, site, origin, store, f, indicators, classroom } =
+        await setup(t, false, true, model !== "iPad Pro 11 landscape");
       app.boards.initialize({
         sub: "ntpc:mock-teacher",
         name: "測試教師",
@@ -276,10 +364,17 @@ for (const model of [
       main.on("pageerror", (e) =>
         console.log("Page error", e.message.slice(0, 140)),
       );
-      await main.goto(origin + "/?view=home");
+      await main.goto(classroom?.url ?? origin + "/?view=home");
       const google = main.locator("#schoolGoogle"),
         ntpc = main.locator("#ntpcLoginButton");
       await google.waitFor({ state: "visible" });
+      if (classroom) {
+        assert.equal(new URL(main.url()).hash, "");
+        assert.equal(new URL(main.url()).pathname, "/");
+        assert(
+          !(await main.evaluate(() => document.cookie)).includes("mypad_class"),
+        );
+      }
       assert.ok((await google.isEnabled()) && (await ntpc.isEnabled()));
       async function gap(x, y) {
         const a = await x.boundingBox(),
