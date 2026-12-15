@@ -7,7 +7,56 @@ let currentPage = 0,
   more = false;
 let choice,
   copyTimer,
+  hasData = false,
   initialized = false;
+const pages = {
+  Home: ["READY FOR YOUR CLASS", "準備開始教學"],
+  Https: ["SECURE CONNECTION", "HTTPS 連線"],
+  School: ["SCHOOL ADMINISTRATION", "資訊組管理"],
+  Data: ["LOCAL STORAGE", "資料與版本"],
+  Help: ["QUICK START", "使用說明"],
+};
+function navigate(id) {
+  if (!pages[id]) return;
+  if (id !== "School") {
+    $("admin").open = false;
+    clearInvitation();
+    $("newCode").value = $("itCode").value = "";
+  }
+  if (id !== "Home") $("classCode").value = "";
+  for (const panel of document.querySelectorAll(".panel"))
+    panel.hidden = panel.id !== id;
+  for (const link of document.querySelectorAll("[data-panel]")) {
+    if (link.dataset.panel === id) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  }
+  $("eyebrow").textContent = pages[id][0];
+  $("headline").textContent =
+    id === "Home" && live ? "我的教學空間" : pages[id][1];
+  window.scrollTo(0, 0);
+}
+for (const link of document.querySelectorAll("[data-panel],[data-go]"))
+  link.onclick = () => {
+    const id = link.dataset.panel || link.dataset.go;
+    error("");
+    notice();
+    navigate(id);
+    if (id === "Data") execute("inventory");
+    if (id === "Https" && live) execute("checkTrust");
+  };
+function inventory(data) {
+  if (data.launcherVersion)
+    $("version").textContent = $("appVersion").textContent =
+      "v" + data.launcherVersion;
+  if (data.version) $("boardVersion").textContent = "v" + data.version;
+  if ("hasData" in data) hasData = data.hasData;
+  if ("boardCount" in data)
+    $("count").textContent = $("saved").textContent = Number.isInteger(
+      data.boardCount,
+    )
+      ? "本機已保存 " + data.boardCount + " 個試辦看板"
+      : "暫時無法讀取看板數量";
+}
 const selectedRow = () =>
   snapshot?.rows.find(
     (r) =>
@@ -25,7 +74,7 @@ function showNetworks(data) {
   if (selectedRow()?.restricted) choice = undefined;
   const hint = $("selectionHint");
   const prompt =
-    "請選擇 iPad 能連到的網卡。程式會記住內網選擇，公網 IP 每次須手動選取。";
+    "請選擇 iPad 能連到的網卡。內網會記住上次選擇，公網 IP 每次需手動選取。";
   hint.textContent =
     previous &&
     !selectedRow() &&
@@ -99,24 +148,27 @@ function state(text) {
 function input() {
   const selected = selectedRow();
   const local = !!selected && !selected.restricted;
-  $("classMode").hidden = local;
+  $("classMode").hidden = !selected?.restricted;
   $("singleDevice").hidden = !local;
   $("ipad").disabled = busy || !local;
-  $("mode").hidden = !!selected?.restricted;
+  $("mode").hidden = !local;
   $("managed").disabled = busy || !!selected?.restricted;
   $("previous").disabled = busy || !currentPage;
   $("next").disabled = busy || !more;
-  $("start").disabled = busy || !snapshot?.registered || !selected;
+  $("launch").disabled = $("start").disabled =
+    live || busy || !snapshot?.registered || !selected;
+  $("openData").disabled = busy || !hasData;
   $("scope").textContent = !selected
     ? ""
     : selected.restricted
-      ? "公網模式免填學生 IP。全班使用同一個連結，停止看板後連結失效。14 天憑證可由資訊組集中派送。"
+      ? "公網模式免填學生 IP。停止看板後連結失效。14 天憑證可由資訊組集中派送。"
       : $("ipad").value.trim()
         ? "僅限教師主機與指定的 iPad。"
-        : "留空時限本機及相同子網，最多開放同一個 /24 網段。";
+        : "全班共用同一個看板碼，限本機及相同子網，最多開放 /24。";
 }
 function setup(data) {
   snapshot = data;
+  inventory(data);
   $("school").textContent = data.registered
     ? [data.school, data.label, "此電腦已登記"].filter(Boolean).join(" · ")
     : "請向校方資訊組取得教室啟用碼。";
@@ -137,9 +189,12 @@ function setup(data) {
 }
 function view(on) {
   $("adminBox").hidden = on;
+  $("pauseAdmin").hidden = $("tlsLive").hidden = !on;
+  $("needLive").hidden = on;
   clearInvitation();
   $("itCode").value = $("classCode").value = "";
   live = on;
+  navigate("Home");
   $("setup").hidden = $("guide").hidden = on;
   $("stop").hidden = $("live").hidden = !on;
   if (!on) {
@@ -151,6 +206,7 @@ function view(on) {
     $("copyUrl").textContent = "複製連線網址";
     $("connectionUrl").value = "";
     $("origin").textContent = $("network").textContent = "";
+    $("trustState").textContent = "";
     for (const id of ["cert", "board"]) $(id).removeAttribute("src");
   }
 }
@@ -238,6 +294,8 @@ function rooms(r) {
 async function execute(cmd, value) {
   if (busy) return;
   busy = true;
+  const openAfterStart = cmd === "launch";
+  if (openAfterStart) cmd = "start";
   error("");
   notice();
   state(
@@ -246,6 +304,9 @@ async function execute(cmd, value) {
       start: "準備 HTTPS…",
       stop: "停止中…",
       refresh: "更新下載碼…",
+      openBoard: "開啟瀏覽器…",
+      checkTrust: "核對憑證…",
+      trust: "確認信任…",
     }[cmd] || "處理中…",
   );
   for (const b of document.querySelectorAll("button,input,select"))
@@ -256,6 +317,32 @@ async function execute(cmd, value) {
       if (reply.error) throw Error(reply.error);
       return reply;
     };
+    if (cmd === "inventory") {
+      inventory(await invoke("inventory"));
+      return;
+    }
+    const openOrTrust = async (action) => {
+      $("trustState").textContent = "正在核對 Windows 信任狀態…";
+      try {
+        const result = await invoke(action);
+        if (!live) return;
+        $("trustState").textContent = result.trusted
+          ? "目前的 Windows 使用者已信任本次憑證。"
+          : "目前的 Windows 使用者尚未信任本次憑證。";
+        if (action === "checkTrust") return;
+        if (!result.trusted)
+          notice("已取消信任。看板仍在運作，稍後可到「HTTPS 連線」設定。");
+        else if (action === "trust")
+          notice("已確認 Windows 信任，可回到「教學空間」開啟看板。");
+      } catch (e) {
+        $("trustState").textContent = "尚未完成核對。";
+        throw e;
+      }
+    };
+    if (["openBoard", "trust", "checkTrust"].includes(cmd)) {
+      await openOrTrust(cmd);
+      return;
+    }
     if (["manager", "activate", "recover"].includes(cmd)) {
       const field = $(
         cmd === "recover"
@@ -356,26 +443,29 @@ async function execute(cmd, value) {
     }
     if (cmd === "start") {
       view(true);
+      inventory(r);
       $("present").hidden = !!r.limited;
       $("projectCode").textContent = r.code;
       $("batch").hidden = !r.canExport;
       $("boardTitle").textContent = r.classroom
         ? "全班掃碼登入"
-        : "開啟試辦看板";
+        : r.limited
+          ? "單台 iPad 測試"
+          : "校內看板已啟動";
       $("profile").textContent = r.classroom
         ? "匯出全班憑證描述檔"
         : "匯出 MDM 描述檔";
       $("mdmHelp").textContent = r.classroom
         ? "憑證有效至 " +
           new Date(r.expiry).toLocaleDateString("zh-TW") +
-          "。可一次派送到全班 iPad。描述檔只含公開憑證，上課時請掃右側看板碼。"
+          "。可一次派送到全班 iPad。描述檔只含公開憑證，上課時請掃「教學空間」的看板碼。"
         : (r.managed ? "固定 IP · 180 天" : "一般試辦 · 14 天") +
           " · 有效至 " +
           new Date(r.expiry).toLocaleDateString("zh-TW") +
           "。描述檔含公開根憑證和 Safari 看板捷徑。" +
           (r.limited ? "目前僅允許一台 iPad，批次測試前請重新選擇範圍。" : "");
       $("board").src = r.board;
-      $("connectionUrl").value = r.url;
+      $("connectionUrl").value = r.url || "";
       $("name").textContent = r.name;
       $("origin").textContent = r.origin;
       $("fingerprint").textContent = r.fingerprint;
@@ -385,13 +475,15 @@ async function execute(cmd, value) {
       $("network").textContent =
         "連線網卡　" +
         (r.adapter || row.name) +
-        " · " +
-        r.ip +
         (r.classroom
           ? "　HTTPS 已驗證。連結限本次全班使用，請勿公開。重開看板後請掃新碼。"
           : "　HTTPS 已驗證，請保持視窗開啟");
       $("google").textContent = $("ntpc").textContent = "待測試";
       applyCertificate(r);
+      if (openAfterStart) {
+        state("開啟瀏覽器…");
+        await openOrTrust("openBoard");
+      }
     }
     if (cmd === "refresh") applyCertificate(r);
   } catch (e) {
@@ -411,7 +503,7 @@ window.pilot.change((m) => {
   if (m.offline) {
     view(false);
     snapshot = undefined;
-    $("start").disabled = true;
+    $("launch").disabled = $("start").disabled = true;
     $("ip").replaceChildren();
     $("blocked").hidden = true;
     $("selectionHint").textContent = "";
@@ -429,6 +521,11 @@ window.pilot.change((m) => {
 });
 for (const cmd of [
   "scan",
+  "launch",
+  "openBoard",
+  "trust",
+  "inventory",
+  "openData",
   "start",
   "stop",
   "refresh",

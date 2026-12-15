@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { webkit, request } from "playwright";
-import { mkdtempSync, mkdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readdirSync,
+  writeFileSync,
+  readFileSync,
+} from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import os from "node:os";
 import { pathToFileURL } from "node:url";
@@ -121,6 +128,31 @@ test("Multiple NICs and multiple IPs, disabled public adapter and no ambiguous b
     false,
   );
 });
+test("Idle launcher counts local boards without touching the database or creating WAL files", async () => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "試辦 launcher #1-"));
+  const host = controller({
+    directory,
+    crypto: { isEncryptionAvailable: () => true },
+    simulate: true,
+  });
+  assert.deepEqual(host.inventory(), { boardCount: 0, hasData: false });
+  const folder = host.dataDirectory();
+  mkdirSync(folder, { recursive: true });
+  const file = path.join(folder, "mypad.sqlite");
+  const db = new DatabaseSync(file);
+  db.exec(
+    "PRAGMA journal_mode=WAL;CREATE TABLE boards (id TEXT); INSERT INTO boards VALUES ('one'),('two')",
+  );
+  db.close();
+  const before = readFileSync(file);
+  assert.equal((await host.scan()).boardCount, 2);
+  assert.deepEqual(host.inventory(), { boardCount: 2, hasData: true });
+  assert.deepEqual(readdirSync(folder), ["mypad.sqlite"]);
+  assert.deepEqual(readFileSync(file), before);
+  writeFileSync(file + "-wal", "pending changes");
+  assert.deepEqual(host.inventory(), { boardCount: null, hasData: true });
+  assert.equal(readFileSync(file + "-wal", "utf8"), "pending changes");
+});
 test("Isolated HTTPS service, QR and copy agree. Stop invalidates copy and failures can be handled manually", async (t) => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "mypad-test-network-"));
   const host = controller({
@@ -196,6 +228,8 @@ test("One class link for QR and clipboard, stale QR and browser pass expire on t
   await host.stop();
   assert.throws(() => host.connectionURL());
   const second = await host.start(row, "10.0.1.5");
+  assert.deepEqual(host.inventory(), { boardCount: 1, hasData: true });
+  assert.equal(host.activeCertificate().fingerprint, second.fingerprint);
   assert.equal(second.limited, false);
   assert.equal(second.code, first.code);
   assert.equal(second.fingerprint, first.fingerprint);
@@ -221,6 +255,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.exposeFunction(
     "desktopCall",
     async (cmd, selected, ipad, managed) => {
+      if (cmd === "checkTrust") return { trusted: false };
       if (cmd === "scan")
         return {
           registered: true,
@@ -366,6 +401,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.reload();
   await page.waitForSelector("#start:enabled");
   assert.ok(await page.isChecked(option(ip1)));
+  await page.click("#mode summary");
   await page.fill("#ipad", "10.10.1.5");
   const real = {
     name: "真實IP",
@@ -394,9 +430,11 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await check();
   await page.click("#start");
   await page.waitForSelector("#copyUrl:enabled");
+  await page.click("#navHttps");
   assert.ok(await page.isVisible("#batch"));
   assert.match(await page.innerText("#mdmHelp"), /只含公開憑證/);
   await check();
+  await page.click("#navHome");
   await page.click("#copyUrl");
   await page.waitForSelector('#copyUrl:has-text("已複製")');
   assert.match(clipboard, /^https:\/\/203\.0\.113\.81:8943\/class#[\w-]{43}$/);
@@ -436,6 +474,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   assert.ok(!(await page.isChecked(option(real.ip))));
   await page.check(option(ip1));
   assert.ok(await page.isVisible("#mode"));
+  await page.click("#mode summary");
   assert.ok(await page.isVisible("#ipad"));
   assert.ok(await page.isEnabled("#start"));
 });

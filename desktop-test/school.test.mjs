@@ -388,6 +388,7 @@ test("Windows UI issues a code, pairs a teacher, checks layout, exports and canc
       );
     }
   };
+  await page.click("#navSchool");
   await page.click("#admin summary");
   await check();
   await page.fill("#itCode", it.code);
@@ -401,12 +402,14 @@ test("Windows UI issues a code, pairs a teacher, checks layout, exports and canc
   await page.click("#recovery summary");
   const code = await page.inputValue("#issued");
   await page.click("#forget");
+  await page.click("#navHome");
   await page.fill("#classCode", code);
   await page.click("#activate");
   await page.waitForSelector("#start:enabled");
   await page.click("#mode summary");
   await page.check("#managed");
   await page.click("#start");
+  await page.click("#navHttps");
   await page.waitForSelector("#profile");
   await check();
   assert.match(await page.innerText("#mdmHelp"), /180/);
@@ -414,6 +417,8 @@ test("Windows UI issues a code, pairs a teacher, checks layout, exports and canc
   await page.waitForSelector("#notice");
   assert.match(await page.innerText("#notice"), /mobileconfig/);
   await page.click("#stop");
+  await page.click("#navSchool");
+  await page.click("#admin summary");
   await page.click("#list");
   await page.click(".room button");
   await page.click("dialog button[value=cancel]");

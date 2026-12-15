@@ -8,10 +8,11 @@ import {
   shell,
   session,
 } from "electron";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { launchBoard, windowsTrust } from "./launcher.mjs";
 const classSmoke = process.argv.includes("--pilot-class-smoke");
 const smoke = classSmoke || process.argv.includes("--pilot-smoke");
 const networkCheck = !smoke && process.argv.includes("--pilot-network-check");
@@ -92,8 +93,8 @@ async function run() {
     return;
   }
   win = new BrowserWindow({
-    width: 1100,
-    height: 825,
+    width: 1160,
+    height: 840,
     minWidth: 760,
     minHeight: 610,
     show: false,
@@ -108,6 +109,26 @@ async function run() {
     },
   });
   win.removeMenu();
+  win.on("close", (event) => {
+    if (quitting || smoke || !host.running()) return;
+    const choice = dialog.showMessageBoxSync(win, {
+      type: "question",
+      title: "MyPad 共用登入試辦版",
+      message: "看板正在運作，確定要結束授課嗎？",
+      detail: "結束會中斷全班連線並停止看板。上課時可將啟動器最小化。",
+      buttons: ["繼續授課", "停止並結束"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (choice !== 1) event.preventDefault();
+  });
+  win.webContents.on("before-input-event", (event, input) => {
+    if (
+      input.key === "F5" ||
+      (input.control && input.key.toLowerCase() === "r")
+    )
+      event.preventDefault();
+  });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   session.defaultSession.setPermissionRequestHandler((_w, _permission, reply) =>
@@ -123,8 +144,50 @@ async function run() {
     if (busy) return { error: "正在處理，請稍候。" };
     busy = true;
     try {
-      if (cmd === "scan") return await host.scan();
+      if (cmd === "scan")
+        return { ...(await host.scan()), launcherVersion: app.getVersion() };
       if (cmd === "start") return await host.start(ip, ipad, managed === true);
+      if (cmd === "openBoard" || cmd === "trust") {
+        return await launchBoard(
+          host,
+          {
+            open: (url) => shell.openExternal(url),
+            confirm: async ({ name, fingerprint, ip, expiry }) => {
+              const { response } = await dialog.showMessageBox(win, {
+                type: "question",
+                title: "MyPad 試辦版 · 教師電腦 HTTPS",
+                message: "允許目前的 Windows 使用者信任這張試辦根憑證嗎？",
+                detail: [
+                  name,
+                  "教師主機　" + ip,
+                  "有效至 " + new Date(expiry).toLocaleDateString("zh-TW"),
+                  "SHA-256　" + fingerprint,
+                  "",
+                  "信任根憑證會影響目前使用者的瀏覽器。請核對這台主機的試辦憑證，並依校方規範操作。Windows 可能再次請您確認。",
+                  "取消後仍可繼續使用啟動器與學生連線功能。",
+                ].join("\n"),
+                buttons: ["取消", "信任本次試辦憑證"],
+                defaultId: 0,
+                cancelId: 0,
+              });
+              return response === 1;
+            },
+          },
+          cmd === "trust",
+        );
+      }
+      if (cmd === "checkTrust")
+        return { trusted: await windowsTrust(host.activeCertificate()) };
+      if (cmd === "inventory")
+        return { ...host.inventory(), launcherVersion: app.getVersion() };
+      if (cmd === "openData") {
+        if (
+          !host.inventory().hasData ||
+          (await shell.openPath(host.dataDirectory()))
+        )
+          throw Error("無法開啟試辦資料夾，請先啟動一次看板。");
+        return {};
+      }
       if (cmd === "copyUrl") return copyConnectionURL(host, clipboard);
       if (cmd === "activate" || cmd === "manager")
         return await host.registry.activate(ip, cmd === "manager");
@@ -168,7 +231,18 @@ async function run() {
   }
   // The installed package checks only 127.0.0.1 with a disposable, separate data directory.
   const tested = await host.start((await host.scan()).rows[0], "");
+  const checked = await windowsTrust(host.activeCertificate());
+  let opened;
+  await launchBoard(host, {
+    trust: async () => true,
+    open: async (url) => {
+      opened = url;
+    },
+  });
   if (
+    !checked &&
+    tested.boardCount === 1 &&
+    opened === tested.url &&
     host.connectionURL() === tested.url &&
     tested.board?.startsWith("data:image/png;base64,") &&
     tested.version === "1.0.44-login.1"
@@ -181,14 +255,22 @@ async function run() {
     const ui = await win.webContents.executeJavaScript(
       'document.querySelector("h1").textContent',
     );
+    await host.stop();
+    const list = () => readdirSync(host.dataDirectory()).sort().join("|");
+    const before = list();
+    if (host.inventory().boardCount !== 1 || list() !== before)
+      throw Error("待機看板數量或檔案核對失敗。");
     report({
       ok: true,
+      idleInventory: true,
       ui,
       version: app.getVersion(),
       board: tested.version,
       https: "verified",
       qr: true,
       connectionURL: true,
+      launcher: true,
+      freshCertificateUntrusted: !checked,
       classroom: tested.classroom,
       at: new Date().toISOString(),
     });

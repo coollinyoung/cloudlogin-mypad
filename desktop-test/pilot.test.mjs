@@ -119,6 +119,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
   const page = await browser.newPage();
   const data = {
     origin,
+    url: origin + "/?view=home",
     board: await qr("示意畫面，請掃描實際試辦程式的看板碼"),
     certificate: await qr("示意畫面，請掃描實際試辦程式的憑證碼"),
     until: Date.now() + 600000,
@@ -136,7 +137,13 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
         if (cmd === "start") return data;
         const rows = first ? [] : [{ name: "校內網路", ip: data.ip }];
         first = false;
-        return { registered: true, school: "MyPad 校內試辦", rows };
+        return {
+          registered: true,
+          school: "MyPad 校內試辦",
+          rows,
+          boardCount: 1,
+          hasData: true,
+        };
       },
     };
   }, data);
@@ -174,7 +181,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
   }
   await check();
   await page.click("#start");
-  await page.locator("#cert").waitFor();
+  await page.locator("#board").waitFor();
   await check();
   await page.evaluate(() =>
     window.signal({ provider: "ntpc", at: Date.now() }),
@@ -183,6 +190,9 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
   assert.match(await page.innerText("#google"), /待測試/);
   mkdirSync("results", { recursive: true });
   await page.screenshot({ path: "results/desktop-screen.png", fullPage: true });
+  await page.click("#navHttps");
+  await page.locator("#cert").waitFor();
+  await check();
   await page.click("#stop");
   await page.locator("#setup").waitFor();
 });

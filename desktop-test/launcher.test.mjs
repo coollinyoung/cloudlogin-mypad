@@ -1,0 +1,276 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { webkit, chromium } from "playwright";
+import { launchBoard, windowsTrust } from "../desktop/launcher.mjs";
+import { issue, inspect } from "../desktop/tls.mjs";
+import { qr } from "../desktop/service.mjs";
+import { boardURL } from "../pilot/address.mjs";
+import { createClassroom } from "../pilot/classroom.mjs";
+
+const local = { ip: "192.168.10.25", name: "校內有線網路", bits: 24 };
+const teacher = {
+  ip: "203.0.113.81",
+  name: "真實 IP",
+  bits: 24,
+  restricted: true,
+};
+function mock(row = teacher) {
+  const info = { ip: row.ip, name: "試辦憑證", der: "never pass to dialog" };
+  const url = row.restricted
+    ? createClassroom(new URL(boardURL(row.ip)).origin).url
+    : boardURL(row.ip);
+  return { activeCertificate: () => info, connectionURL: () => url };
+}
+test("Launcher opens the current private or classroom URL, no renderer-supplied destination", async () => {
+  for (const row of [local, teacher]) {
+    const host = mock(row);
+    const opened = [];
+    const deps = {
+      trust: async (_, add) => {
+        assert.ok(!add);
+        return true;
+      },
+      open: async (url) => opened.push(url),
+    };
+    assert.deepEqual(await launchBoard(host, deps), {
+      trusted: true,
+      opened: true,
+    });
+    assert.deepEqual(opened, [host.connectionURL()]);
+    for (const bad of [
+      "file:///C:/test",
+      "https://example.com",
+      host.connectionURL() + "?extra=1",
+    ]) {
+      await assert.rejects(
+        launchBoard({ ...host, connectionURL: () => bad }, deps),
+        /網址/,
+      );
+    }
+    assert.equal(opened.length, 1);
+  }
+});
+test("No trust changes on cancel, no opening when CA is not confirmed or network changes", async () => {
+  const host = mock();
+  let accepted = false,
+    added = 0;
+  const deps = {
+    trust: async (_, add) => {
+      if (add) added++;
+      return false;
+    },
+    confirm: async (info) => {
+      assert.ok(!("der" in info));
+      return accepted;
+    },
+    open: async () => assert.fail("should not open the browser"),
+  };
+  assert.deepEqual(await launchBoard(host, deps), {
+    trusted: false,
+    opened: false,
+  });
+  assert.equal(added, 0);
+  accepted = true;
+  await assert.rejects(launchBoard(host, deps), /尚未信任/);
+  assert.equal(added, 1);
+  deps.confirm = async () => {
+    host.connectionURL = mock().connectionURL;
+    return true;
+  };
+  await assert.rejects(launchBoard(host, deps), /連線已變更/);
+  assert.equal(added, 1);
+});
+test("Trust-only action stays in desktop and browser opening failure can be retried", async () => {
+  const host = mock();
+  const calls = [];
+  const deps = {
+    trust: async (_, add = false) => {
+      calls.push(add);
+      return add;
+    },
+    confirm: async () => true,
+    open: async () => {
+      throw Error("mock browser failed");
+    },
+  };
+  assert.deepEqual(await launchBoard(host, deps, true), {
+    trusted: true,
+    opened: false,
+  });
+  assert.deepEqual(calls, [false, true]);
+  await assert.rejects(launchBoard(host, deps), /預設瀏覽器/);
+  assert.equal(
+    (await launchBoard(host, { trust: async () => true, open: async () => {} }))
+      .opened,
+    true,
+  );
+});
+test(
+  "Windows checks a disposable trial CA read-only and rejects a mismatched fingerprint",
+  { skip: process.platform !== "win32" },
+  async () => {
+    const cert = inspect(await issue("127.0.0.1"), "127.0.0.1");
+    assert.equal(await windowsTrust(cert), false);
+    await assert.rejects(
+      windowsTrust({ ...cert, fingerprint: "not confirmed" }),
+      /核對/,
+    );
+  },
+);
+
+for (const engine of [
+  "webkit",
+  ...(process.env.PILOT_CHROME ? ["chrome"] : []),
+]) {
+  test(
+    engine +
+      " launcher, one click, cancelled trust, retry, classroom continuity and layout",
+    async (t) => {
+      const browser =
+        engine === "chrome"
+          ? await chromium.launch({ channel: "chrome" })
+          : await webkit.launch();
+      t.after(() => browser.close());
+      const page = await browser.newPage({
+        viewport: { width: 1160, height: 810 },
+      });
+      page.setDefaultTimeout(5000);
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      const entry = mock(teacher).connectionURL();
+      const data = {
+        origin: new URL(entry).origin,
+        url: entry,
+        adapter: teacher.name,
+        ip: teacher.ip,
+        classroom: true,
+        canExport: true,
+        board: await qr("僅為畫面預覽，請掃描實際試辦視窗的看板碼"),
+        certificate: await qr("說明用，請掃描本機畫面"),
+        code: "123456",
+        version: "1.0.44-login.1",
+        expiry: Date.now() + 86400000,
+        until: Date.now() + 600000,
+        name: "MyPad Pilot CA DEMO",
+        fingerprint: "00:11:22:33",
+        boardCount: 3,
+        hasData: true,
+      };
+      const calls = [];
+      let trusted = false;
+      await page.exposeFunction("bridge", async (cmd, row, ipad, managed) => {
+        calls.push(cmd);
+        if (cmd === "scan")
+          return {
+            launcherVersion: "0.5.0-beta.1",
+            registered: true,
+            school: "示範學校",
+            label: "自然教室",
+            rows: [local, teacher],
+            boardCount: 3,
+            hasData: true,
+          };
+        if (cmd === "start") {
+          assert.deepEqual(row, teacher);
+          assert.equal(ipad, "");
+          assert.equal(managed, false);
+          return data;
+        }
+        if (cmd === "trust") trusted = true;
+        if (["openBoard", "checkTrust", "trust"].includes(cmd))
+          return { trusted, opened: cmd === "openBoard" && trusted };
+        if (cmd === "inventory") return { boardCount: 4, hasData: true };
+        if (["openData", "stop"].includes(cmd)) return {};
+        throw Error("Unexpected " + cmd);
+      });
+      await page.addInitScript(() => {
+        window.pilot = {
+          call: (...args) => window.bridge(...args),
+          change: (cb) => (window.receive = cb),
+        };
+      });
+      await page.goto(pathToFileURL("desktop/index.html").href);
+      const layout = async () => {
+        for (const [width, height] of [
+          [760, 610],
+          [940, 685],
+          [1160, 810],
+        ]) {
+          await page.setViewportSize({ width, height });
+          assert.ok(
+            await page.evaluate(() => {
+              const items = [
+                ...document.querySelectorAll("button, input, summary, img"),
+              ]
+                .filter((e) => e.offsetWidth)
+                .map((e) => e.getBoundingClientRect());
+              return (
+                document.documentElement.scrollWidth <= innerWidth &&
+                items.every((a, i) =>
+                  items
+                    .slice(i + 1)
+                    .every(
+                      (b) =>
+                        a.left >= b.right ||
+                        a.top >= b.bottom ||
+                        a.right <= b.left ||
+                        a.bottom <= b.top,
+                    ),
+                )
+              );
+            }),
+            "overlap at " + width,
+          );
+        }
+      };
+      await page.waitForSelector("#ip input");
+      assert.ok(await page.isDisabled("#launch"));
+      await page.check('#ip input[value="' + teacher.ip + '"]');
+      assert.ok(await page.isHidden("#ipad"));
+      await layout();
+      mkdirSync("results", { recursive: true });
+      if (engine === "webkit")
+        await page.screenshot({ path: "results/launcher.png" });
+      await page.click("#launch");
+      await page.waitForSelector("#openBoard:enabled");
+      assert.deepEqual(calls, ["scan", "start", "openBoard"]);
+      assert.match(await page.innerText("#notice"), /取消/);
+      assert.equal(await page.inputValue("#connectionUrl"), entry);
+      await page.click("#navHttps");
+      await page.waitForSelector("#trust:enabled");
+      await layout();
+      await page.click("#trust");
+      await page.waitForSelector("#trust:enabled");
+      assert.match(await page.innerText("#trustState"), /已信任/);
+      await page.click("#navHome");
+      await page.click("#openBoard");
+      await page.waitForSelector("#openBoard:enabled");
+      await layout();
+      if (engine === "webkit")
+        await page.screenshot({ path: "results/launcher-live.png" });
+      await page.click("#navSchool");
+      assert.ok(await page.isVisible("#pauseAdmin"));
+      await page.click("#navData");
+      await page.waitForSelector("#openData:enabled");
+      assert.match(await page.innerText("#count"), /4 個/);
+      await page.click("#openData");
+      await page.click("#navHelp");
+      await layout();
+      await page.click("#navHome");
+      assert.equal(await page.inputValue("#connectionUrl"), entry);
+      assert.equal(calls.filter((x) => x === "start").length, 1);
+      assert.equal(calls.filter((x) => x === "openBoard").length, 2);
+      await page.click("#present");
+      await page.evaluate(() =>
+        window.receive({ offline: true, restricted: true }),
+      );
+      assert.ok(await page.isHidden("#projection"));
+      assert.ok(await page.isDisabled("#launch"));
+      assert.equal(await page.inputValue("#connectionUrl"), "");
+      assert.ok(await page.isEnabled("#scan"));
+      assert.deepEqual(errors, []);
+    },
+  );
+}

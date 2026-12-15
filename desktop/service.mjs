@@ -1,14 +1,17 @@
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   readFileSync,
   writeFileSync,
   renameSync,
   unlinkSync,
   existsSync,
+  statSync,
   mkdirSync,
 } from "node:fs";
 import { randomBytes, X509Certificate } from "node:crypto";
 import { get } from "node:https";
+import { DatabaseSync } from "node:sqlite";
 import QRCode from "qrcode";
 import { startServer } from "../.local/board/src/server/server.mjs";
 import { Broker, proof } from "../pilot/broker.mjs";
@@ -139,11 +142,47 @@ export function controller({
           blocked: [],
         }
       : discover(h && new Broker(h));
+  function dataDirectory(h = host()) {
+    if (!h || !/^[a-z][a-z0-9-]{2,39}$/.test(h.id))
+      throw Error("尚未啟用這台電腦。");
+    return path.join(directory, "boards", h.id);
+  }
+  function inventory(h = host()) {
+    if (!h) return { boardCount: 0, hasData: false };
+    const file = path.join(dataDirectory(h), "mypad.sqlite");
+    if (!existsSync(file)) return { boardCount: 0, hasData: false };
+    let reader;
+    try {
+      // The single-instance pilot is the only writer. While stopped, even a
+      // read-only WAL connection would create -wal/-shm in the user's folder.
+      // Defer the count if a previous session needs journal recovery.
+      if (!active) {
+        if (
+          ["-wal", "-journal"].some(
+            (suffix) =>
+              existsSync(file + suffix) && statSync(file + suffix).size > 0,
+          )
+        )
+          return { boardCount: null, hasData: true };
+        const source = pathToFileURL(file);
+        source.searchParams.set("immutable", "1");
+        reader = new DatabaseSync(source.href, { readOnly: true });
+      }
+      const db = active?.app.store.db ?? reader;
+      const { n } = db.prepare("SELECT COUNT(*) AS n FROM boards").get();
+      return { boardCount: n, hasData: true };
+    } catch {
+      return { boardCount: null, hasData: true };
+    } finally {
+      reader?.close();
+    }
+  }
   async function scan() {
     const h = host();
     const settings = secret.read("mode.bin");
     const { rows, blocked } = await networks(h);
     return {
+      ...inventory(h),
       registered: !!h,
       school: h?.school,
       label: h?.label,
@@ -207,7 +246,7 @@ export function controller({
     const certFile = path.join(directory, info.name + ".cer");
     writeFileSync(certFile, new X509Certificate(material.ca).raw);
     if (!simulate && !connected(row)) throw Error("位址已變動，請重新偵測。");
-    const root = path.join(directory, "boards", h.id);
+    const root = dataDirectory(h);
     const app = await startServer({
       directory: root,
       dist: path.join(base, ".local/board/dist"),
@@ -265,7 +304,9 @@ export function controller({
           notify({ offline: true, restricted: row.restricted });
         }
       }, 5000);
+      info.ip = ip;
       active = { app, info, broker, watch, certFile, ip, host: h, row, url };
+      Object.assign(result, inventory(h));
       try {
         Object.assign(result, await renew());
       } catch {
@@ -294,6 +335,13 @@ export function controller({
   }
   return {
     connectionURL,
+    running: () => !!active,
+    activeCertificate() {
+      connectionURL();
+      return active.info;
+    },
+    inventory,
+    dataDirectory,
     start,
     scan,
     stop,
