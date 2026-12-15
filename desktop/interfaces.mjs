@@ -2,7 +2,7 @@ import { networkInterfaces } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { isIPv4, BlockList } from "node:net";
-import { privateIP } from "../pilot/address.mjs";
+import { privateIP, publicIP } from "../pilot/address.mjs";
 import path from "node:path";
 const run = promisify(execFile);
 const virtual =
@@ -19,11 +19,11 @@ export function selectInterfaces(rows, physical, extraIP, blocked = []) {
         ip === "192.168.137.1" &&
         /Local Area Connection\*|區域連線\*/i.test(name);
       if (physical && !physical.has(name) && !hotspot) continue;
-      if (/^(0\.|127\.|169\.254\.|22[4-9]\.|2[3-5]\d\.)/.test(ip)) continue;
+      if (!privateIP(ip) && !publicIP(ip)) continue;
       const bits = Number(row.cidr.split("/")[1]);
       if (!Number.isInteger(bits) || bits < 1 || bits > 32) continue;
       if (!privateIP(ip) && ip !== extraIP) {
-        blocked.push({ name, ip, reason: "非內網位址，未核准使用" });
+        blocked.push({ name, ip, reason: "此主機尚未核准使用這個公網 IP" });
         continue;
       }
       list.push({ name, ip, bits, hotspot, restricted: !privateIP(ip) });
@@ -69,7 +69,30 @@ export function selectedInterface(rows, selected) {
   if (!row) throw Error("所選網卡或 IP 已變動，請重新偵測並選擇連線網卡。");
   return row;
 }
-export async function discover(extraIP, blocked = []) {
+export async function authorizedInterfaces(rows, physical, broker) {
+  const blocked = [];
+  const local = selectInterfaces(rows, physical, null, blocked);
+  // No address inventory is uploaded. Only the registered host can read its grant.
+  if (broker && blocked.some((row) => publicIP(row.ip))) {
+    try {
+      const extraIP = await broker.network();
+      if (publicIP(extraIP)) {
+        const excluded = [];
+        return {
+          rows: selectInterfaces(rows, physical, extraIP, excluded),
+          blocked: excluded,
+          extraIP,
+        };
+      }
+    } catch {
+      for (const row of blocked)
+        if (publicIP(row.ip))
+          row.reason = "無法核對公網授權，請確認連線後重新偵測";
+    }
+  }
+  return { rows: local, blocked, extraIP: null };
+}
+export async function discover(broker) {
   const exe = path.join(
     process.env.SystemRoot,
     "System32",
@@ -84,20 +107,17 @@ export async function discover(extraIP, blocked = []) {
     ["-NoProfile", "-NonInteractive", "-Command", script],
     { encoding: "utf8", timeout: 12000, windowsHide: true },
   );
-  return selectInterfaces(
+  return authorizedInterfaces(
     networkInterfaces(),
     new Set(stdout.trim().split(/\r?\n/)),
-    extraIP,
-    blocked,
+    broker,
   );
 }
 export function restrict(row, ipad = "") {
   const { ip, restricted, bits } = row;
   if (
     ipad &&
-    (!isIPv4(ipad) ||
-      ip === ipad ||
-      /^(0\.|127\.|169\.254\.|22[4-9]\.|2[3-5]\d\.)/.test(ipad))
+    (!isIPv4(ipad) || ip === ipad || (!privateIP(ipad) && !publicIP(ipad)))
   )
     throw Error("請輸入 iPad 的 Wi-Fi IPv4 位址。");
   if (restricted && !ipad) throw Error("此介面僅允許指定的一台 iPad。");

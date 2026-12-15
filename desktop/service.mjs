@@ -115,7 +115,6 @@ export function controller({
   const secret = vault(directory, crypto);
   const registry = registration(secret);
   let active = null;
-  const extra = path.join(directory, "allowed-ip.txt");
   const host = () =>
     simulate
       ? {
@@ -125,15 +124,17 @@ export function controller({
           desktop: true,
         }
       : secret.read("host.bin");
-  const extraIP = () =>
-    existsSync(extra) ? readFileSync(extra, "utf8").trim() : undefined;
+  const networks = (h) =>
+    simulate
+      ? {
+          rows: [{ ip: "127.0.0.1", bits: 24, name: "本機自動檢測" }],
+          blocked: [],
+        }
+      : discover(h && new Broker(h));
   async function scan() {
     const h = host();
     const settings = secret.read("mode.bin");
-    const blocked = [];
-    const rows = simulate
-      ? [{ ip: "127.0.0.1", bits: 24, name: "本機自動檢測" }]
-      : await discover(extraIP(), blocked);
+    const { rows, blocked } = await networks(h);
     return {
       registered: !!h,
       school: h?.school,
@@ -172,11 +173,12 @@ export function controller({
     if (active) throw Error("請先停止目前看板。");
     const h = host();
     if (!h) throw Error("請先匯入試辦主機登記檔。");
-    const row = selectedInterface((await scan()).rows, selection);
+    const { rows, extraIP } = await networks(h);
+    const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
     const url = boardURL(ip);
     const origin = new URL(url).origin;
-    if (!simulate && !approved({ ...h, extraIP: extraIP() }, origin))
+    if (!simulate && !approved({ ...h, extraIP }, origin))
       throw Error("網路位址已變動，請重新偵測。");
     const allow = restrict(row, ipad),
       broker = new Broker({ ...h, origin });
@@ -233,12 +235,19 @@ export function controller({
         limited: !!ipad,
         canExport: !row.restricted && !simulate,
       };
-      if (!simulate)
+      if (!simulate && !row.restricted)
         secret.write("mode.bin", { managed, preferred: { name, ip, bits } });
-      const watch = setInterval(() => {
-        if ((!simulate && !connected(row)) || Date.now() >= info.expiry) {
+      let recheckAt = Date.now() + 120000;
+      const watch = setInterval(async () => {
+        let offline =
+          (!simulate && !connected(row)) || Date.now() >= info.expiry;
+        if (!offline && row.restricted && Date.now() >= recheckAt) {
+          recheckAt = Date.now() + 120000;
+          offline = (await broker.network().catch(() => null)) !== ip;
+        }
+        if (offline && active?.app === app) {
           void stop().catch(() => {});
-          notify({ offline: true });
+          notify({ offline: true, restricted: row.restricted });
         }
       }, 5000);
       active = { app, info, broker, watch, certFile, ip, host: h, row, url };

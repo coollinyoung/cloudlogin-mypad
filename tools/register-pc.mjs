@@ -7,7 +7,8 @@ import {
   existsSync,
 } from "node:fs";
 import { random, digest, publicSite } from "../pilot/broker.mjs";
-import { isIPv4 } from "node:net";
+if (process.argv[2])
+  throw Error("請先登記主機，再使用 tools/allow-network.mjs 核准單一公網 IP。");
 const conf = "wrangler.jsonc",
   w = JSON.parse(readFileSync(conf, "utf8"));
 if (w.name !== "mypad-login-lab" || w.vars.PUBLIC_ORIGIN !== publicSite)
@@ -34,13 +35,11 @@ if (!existsSync(file)) {
 const { key, ...record } = JSON.parse(readFileSync(file));
 const entry = hosts.find((h) => h.id === id);
 if (entry && entry.hash !== digest(key)) throw Error("主機設定不符合。");
-const extraIP = process.argv[2];
-if (extraIP && !isIPv4(extraIP)) throw Error("需要校方允許的位址。");
 const registry = {
   ...record,
   enabled: true,
   hash: digest(key),
-  ...(extraIP ? { extraIP } : {}),
+  ...(entry?.extraIP ? { extraIP: entry.extraIP } : {}),
 };
 if (entry) hosts.splice(hosts.indexOf(entry), 1, registry);
 else hosts.push(registry);
@@ -58,6 +57,4 @@ if (!existsSync(destination) && !existsSync(path.join(folder, "host.bin")))
     flag: "wx",
     mode: 0o600,
   });
-if (extraIP)
-  writeFileSync(path.join(folder, "allowed-ip.txt"), extraIP, { mode: 0o600 });
 console.log("已準備此 Windows 使用者的獨立註冊檔。");

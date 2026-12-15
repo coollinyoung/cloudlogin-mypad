@@ -307,6 +307,7 @@ export function makeService(keys) {
             "/lab/create",
             "/lab/check",
             "/v2/create",
+            "/v2/network",
             "/v2/cert",
             "/v2/confirm",
             "/v2/return",

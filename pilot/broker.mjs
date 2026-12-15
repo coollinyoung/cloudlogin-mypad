@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { compactDecrypt, generateKeyPair, exportJWK } from "jose";
+import { publicIP } from "./address.mjs";
 export const publicSite = "https://mypad-login-lab.pages.dev";
 export const digest = (s) => createHash("sha256").update(s).digest("base64url");
 export const random = () => randomBytes(32).toString("base64url");
@@ -31,8 +32,9 @@ export class Broker {
       !proof(host.key) ||
       new URL(site).origin !== site ||
       !site.startsWith("https://") ||
-      new URL(host.origin).origin !== host.origin ||
-      !host.origin.startsWith("https://")
+      (!(host.desktop === true && host.origin === undefined) &&
+        (new URL(host.origin).origin !== host.origin ||
+         !host.origin.startsWith("https://")))
     )
       throw Error("試辦主機設定錯誤");
     this.#host = host;
@@ -42,12 +44,12 @@ export class Broker {
     this.school = host.school;
     this.id = host.id;
   }
-  async #api(method, data) {
+  async #api(method, data, timeout = 10000) {
     try {
       const res = await this.#request(this.site + "/v2/" + method, {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(timeout),
         headers: {
           Authorization: "Bearer " + this.#host.key,
           "X-MyPad-Host": this.id,
@@ -63,6 +65,11 @@ export class Broker {
     }
     deny("暫時無法連線到 Google 共用登入站。可以重試或改用新北市教育帳號。");
   }
+  async network() {
+    const { extraIP } = await this.#api("network", { check: "1" }, 4000);
+    if (extraIP !== null && !publicIP(extraIP)) deny();
+    return extraIP;
+  }
   async publishCA(der){
     const {ticket,expires}=await this.#api('cert',{der});
     if(!proof(ticket)||!Number.isInteger(expires))deny();
@@ -76,6 +83,7 @@ export class Broker {
   async begin(context, mode) {
     this.prune();
     if (
+      !this.origin ||
       !context.browser ||
       !proof(context.tab) ||
       !["owner", "login", "link"].includes(mode)

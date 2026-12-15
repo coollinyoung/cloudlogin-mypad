@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 const smoke = process.argv.includes("--pilot-smoke");
+const networkCheck = !smoke && process.argv.includes("--pilot-network-check");
 const directory = smoke
   ? mkdtempSync(path.join(os.tmpdir(), "MyPadLoginCheck-"))
   : path.join(process.env.LOCALAPPDATA, "MyPadLoginPilot");
@@ -24,7 +25,7 @@ app.setAppUserModelId("tw.mypad.school.login.pilot");
 const selfTestFile = path.join(
   process.env.LOCALAPPDATA,
   "MyPadLoginPilot",
-  "self-test.json",
+  networkCheck ? "network-test.json" : "self-test.json",
 );
 const report = (result) => {
   mkdirSync(path.dirname(selfTestFile), { recursive: true });
@@ -74,6 +75,21 @@ async function run() {
       if (win && !win.isDestroyed()) win.webContents.send("change", data);
     },
   });
+  if (networkCheck) {
+    // Verify the installed, registered PC without starting a listener or logging addresses.
+    const { registered, rows, blocked } = await host.scan();
+    report({
+      ok: registered && rows.length > 0,
+      version: app.getVersion(),
+      registered,
+      local: rows.filter((row) => !row.restricted).length,
+      approvedPublic: rows.filter((row) => row.restricted).length,
+      blocked: blocked.length,
+      at: new Date().toISOString(),
+    });
+    app.quit();
+    return;
+  }
   win = new BrowserWindow({
     width: 1100,
     height: 825,
@@ -173,7 +189,8 @@ async function run() {
   app.quit();
 }
 run().catch((e) => {
-  if (smoke) report({ ok: false, error: String(e.message).slice(0, 320) });
+  if (networkCheck) report({ ok: false, error: safeMessage(e) });
+  else if (smoke) report({ ok: false, error: String(e.message).slice(0, 320) });
   else dialog.showErrorBox("MyPad 共用登入試辦版", safeMessage(e));
   app.exit(1);
 });

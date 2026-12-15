@@ -1,5 +1,5 @@
 import { CompactEncrypt, importJWK } from "jose";
-import { approved } from "../pilot/address.mjs";
+import { approved, publicIP } from "../pilot/address.mjs";
 import { registeredDevice } from "./registry.mjs";
 export const safe = (s) =>
   String(s).replace(
@@ -49,9 +49,10 @@ export function schoolFlow({
   const db = env.DB;
   // Registration is entirely server-side. A LAN host never supplies its own display label or a return URL.
   async function host(id) {
-    const h = JSON.parse(env.PILOT_HOSTS || "[]").find((x) => x.id === id);
-    if (!h) return registeredDevice(db, id);
+    const h = JSON.parse(env.PILOT_HOSTS || "[]").find((x) => x.id === id)
+      ?? await registeredDevice(db, id);
     if (
+      !h ||
       h.enabled !== true ||
       !h.school ||
       !proof.test(h.hash) ||
@@ -60,6 +61,14 @@ export function schoolFlow({
           new URL(h.origin).origin !== h.origin))
     )
       return null;
+    if (h.desktop === true) {
+      // Only the lab operator can grant an address. Never accept it from a client.
+      const grants = JSON.parse(env.PILOT_PUBLIC_IPS || "{}");
+      if (Object.hasOwn(grants, id)) {
+        if (publicIP(grants[id])) h.extraIP = grants[id];
+        else delete h.extraIP;
+      }
+    }
     return h;
   }
   const expire = () =>
@@ -99,6 +108,10 @@ export function schoolFlow({
     if (!h) return json({ error: "host_denied" }, 403);
     const f = await form(req);
     if (!f) return json({ error: "format" }, 400);
+    if (path === "/v2/network") {
+      if (h.desktop !== true) return json({ error: "host_denied" }, 403);
+      return json({ extraIP: publicIP(h.extraIP) ? h.extraIP : null });
+    }
     if (path === "/v2/cert") {
       if (h.desktop !== true) return json({ error: "host_denied" }, 403);
       const der = f.get("der");

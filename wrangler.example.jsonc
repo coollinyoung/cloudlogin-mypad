@@ -5,7 +5,8 @@
   "vars": {
     "PUBLIC_ORIGIN": "https://mypad-login-lab.pages.dev",
     "GOOGLE_CLIENT_ID": "REPLACE_WITH_WEB_CLIENT_ID",
-    "PILOT_HOSTS": "[]"
+    "PILOT_HOSTS": "[]",
+    "PILOT_PUBLIC_IPS": "{}"
   },
   "d1_databases": [
     {

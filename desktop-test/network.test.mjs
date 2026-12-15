@@ -11,9 +11,11 @@ import {
   selectInterfaces,
   selectedInterface,
   connected,
+  authorizedInterfaces,
+  restrict,
 } from "../desktop/interfaces.mjs";
 import { controller, copyConnectionURL, qr } from "../desktop/service.mjs";
-import { boardURL } from "../pilot/address.mjs";
+import { approved, boardURL, publicIP } from "../pilot/address.mjs";
 
 const ip1 = "192.168.50.31",
   ip2 = "10.12.15.60";
@@ -26,6 +28,72 @@ function decode(data) {
   const png = PNG.sync.read(Buffer.from(data.split(",")[1], "base64"));
   return jsQR(new Uint8ClampedArray(png.data), png.width, png.height)?.data;
 }
+test("Only the granted NIC is selectable, and an unavailable broker leaves LAN usable", async () => {
+  const ip = "203.0.113.81",
+    ipad = "10.251.10.20";
+  const cards = {
+    LAN: [address(ip1)],
+    Real: [address(ip)],
+    Other: [address("203.0.113.82")],
+  };
+  const physical = new Set(Object.keys(cards));
+  const lookup = (network) =>
+    authorizedInterfaces(cards, physical, { network });
+  const result = await lookup(async () => ip);
+  assert.deepEqual(
+    result.rows.map((row) => row.ip),
+    [ip1, ip],
+  );
+  assert.equal(result.blocked.length, 1);
+  const row = result.rows[1];
+  assert.ok(row.restricted);
+  for (const invalid of [
+    "",
+    ip,
+    "0.0.0.0",
+    "127.0.0.1",
+    "169.254.0.2",
+    "224.0.0.2",
+    "255.255.255.255",
+    "10.2.2.1/24",
+  ])
+    assert.throws(() => restrict(row, invalid));
+  const allow = restrict(row, ipad);
+  assert(allow(ip) && allow(ipad) && allow("::ffff:" + ipad));
+  assert(!allow("10.251.10.21") && !allow("203.0.113.82"));
+  const offline = await lookup(async () => {
+    throw Error("offline");
+  });
+  assert.match(offline.blocked[0].reason, /無法核對/);
+  for (const denied of [
+    offline,
+    await lookup(async () => null),
+    await authorizedInterfaces(cards, physical),
+  ]) {
+    assert.deepEqual(
+      denied.rows.map((r) => r.ip),
+      [ip1],
+    );
+    assert.throws(() =>
+      selectedInterface(denied.rows, { ...row, restricted: false }),
+    );
+  }
+  for (const extraIP of [
+    "127.0.0.1",
+    "0.0.0.0",
+    "169.254.0.1",
+    "224.1.1.1",
+    "255.255.255.255",
+    "bad.test",
+    "203.0.113.81/24",
+    "203.0.113.999",
+  ]) {
+    assert(!publicIP(extraIP));
+    assert(
+      !approved({ desktop: true, extraIP }, "https://" + extraIP + ":8943"),
+    );
+  }
+});
 test("Multiple NICs and multiple IPs, disabled public adapter and no ambiguous bindings", () => {
   const raw = {
     Ethernet: [address(ip1), address("192.168.50.32")],
@@ -115,42 +183,55 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   const blocked = [
     { name: "外部連線", ip: "203.0.113.10", reason: "非內網位址，未核准使用" },
   ];
-  await page.exposeFunction("desktopCall", async (cmd, selected) => {
-    if (cmd === "scan")
-      return { registered: true, school: "示範學校", rows, blocked, preferred };
-    if (cmd === "stop") {
-      session = null;
-      return {};
-    }
-    if (cmd === "start") {
-      const row = selectedInterface(rows, selected);
-      preferred = row;
-      const url = boardURL(row.ip);
-      session = {
-        ip: row.ip,
-        adapter: row.name,
-        origin: new URL(url).origin,
-        url,
-        board: await qr(url),
-        canExport: true,
-        expiry: Date.now() + 86400000,
-        name: "MyPad Pilot CA",
-        code: "123456",
-      };
-      return session;
-    }
-    if (cmd === "copyUrl")
-      return copyConnectionURL(
-        { connectionURL: () => session.url },
-        {
-          writeText: (url) => {
-            if (locked) throw Error("busy");
-            clipboard = url;
+  await page.exposeFunction(
+    "desktopCall",
+    async (cmd, selected, ipad, managed) => {
+      if (cmd === "scan")
+        return {
+          registered: true,
+          school: "示範學校",
+          rows,
+          blocked,
+          preferred,
+        };
+      if (cmd === "stop") {
+        session = null;
+        return {};
+      }
+      if (cmd === "start") {
+        const row = selectedInterface(rows, selected);
+        if (row.restricted) {
+          assert.equal(ipad, "10.10.1.5");
+          assert.equal(managed, false);
+        }
+        preferred = row;
+        const url = boardURL(row.ip);
+        session = {
+          ip: row.ip,
+          adapter: row.name,
+          origin: new URL(url).origin,
+          url,
+          board: await qr(url),
+          canExport: !row.restricted,
+          expiry: Date.now() + 86400000,
+          name: "MyPad Pilot CA",
+          code: "123456",
+        };
+        return session;
+      }
+      if (cmd === "copyUrl")
+        return copyConnectionURL(
+          { connectionURL: () => session.url },
+          {
+            writeText: (url) => {
+              if (locked) throw Error("busy");
+              clipboard = url;
+            },
           },
-        },
-      );
-    throw Error("unknown");
-  });
+        );
+      throw Error("unknown");
+    },
+  );
   await page.addInitScript(() => {
     window.pilot = {
       call: (...args) => window.desktopCall(...args),
@@ -247,4 +328,36 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.reload();
   await page.waitForSelector("#start:enabled");
   assert.ok(await page.isChecked(option(ip1)));
+  const real = {
+    name: "真實IP",
+    ip: "203.0.113.81",
+    bits: 24,
+    restricted: true,
+  };
+  rows = [real];
+  preferred = real;
+  await page.reload();
+  await page.waitForSelector(option(real.ip));
+  assert.ok(!(await page.isChecked(option(real.ip))));
+  assert.ok(await page.isDisabled("#start"));
+  await page.check(option(real.ip));
+  assert.ok(await page.isHidden("#mode"));
+  assert.ok(await page.isDisabled("#start"));
+  assert.match(await page.innerText("#scope"), /公網/);
+  await page.fill("#ipad", "10.10.1.5");
+  await check();
+  await page.click("#start");
+  await page.waitForSelector("#copyUrl:enabled");
+  assert.ok(await page.isHidden("#batch"));
+  await page.click("#copyUrl");
+  await page.waitForSelector('#copyUrl:has-text("已複製")');
+  assert.equal(clipboard, boardURL(real.ip));
+  assert.equal(clipboard, decode(await page.getAttribute("#board", "src")));
+  rows = [wired, real];
+  await page.click("#stop");
+  await page.waitForSelector("#scan:enabled");
+  assert.ok(!(await page.isChecked(option(real.ip))));
+  await page.check(option(ip1));
+  assert.ok(await page.isVisible("#mode"));
+  assert.ok(await page.isEnabled("#start"));
 });

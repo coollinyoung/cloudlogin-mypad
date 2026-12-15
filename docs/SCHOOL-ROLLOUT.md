@@ -1,6 +1,6 @@
 # MyPad 共用登入試辦版｜學校啟用與 iPad 集中部署
 
-Windows x64 0.4.1-beta.1　·　限校方核准的成人試辦
+Windows x64 0.4.2-beta.1　·　限校方核准的成人試辦
 
 學校沿用共用站的 Google 登入用戶端，不需要自建 Google Cloud 專案、填寫 OAuth 密鑰或設定回呼網址。新北市教育帳號仍走原有新北服務。Google 入口只處理基本身分，沒有要求 Drive 權限。個人 Google 和學校 Workspace 可從同一入口開始，學校的第三方應用程式政策仍適用。[Google 應用程式使用對象與測試政策](https://support.google.com/cloud/answer/15549945)
 
@@ -57,6 +57,22 @@ npm.cmd run school -- create "示範學校"
 
 3. 工具只顯示本機 `.local/invitations` 交付檔的路徑。確認指令核發成功後再私下交付，將學校代號另存於維運清冊，移除明碼交付檔。若管理碼遺失、過期或管理電腦更換，核對代號後用 `npm.cmd run school -- rotate 學校代號` 取消舊管理憑證並重發。同電腦請在「資訊組管理」展開重新啟用選項。重發保留原有教室，請另外清查尚未使用的教室碼。
 4. 整校停止試辦時，核對代號後使用 `npm.cmd run school -- disable 學校代號`。此操作停用該校管理及教室共用服務，保留既有登記紀錄，不會刪除教師電腦的資料。
-5. 維運端只保存登記資訊、授權雜湊與狀態。Windows 端的管理及教室金鑰分別由作業系統使用者加密保護。公開憑證的下載碼效期 10 分鐘，與 IT、PC 啟用碼分開。根簽發私鑰不保存。除當次核准的測試外，勿收集或散布學校內網位址。
+5. 維運端保存登記資訊、授權雜湊與狀態。Windows 端的管理及教室金鑰分別由作業系統使用者加密保護。公開憑證的下載碼效期 10 分鐘，與 IT、PC 啟用碼分開。根簽發私鑰不保存。除當次核准的測試外，勿收集或散布學校內網位址。
+
+## 指定主機使用公網 IP
+
+限校方已在教師主機實體網卡配置公網 IPv4 的教室。資訊組可在教室清單將滑鼠移到啟用狀態上，核對完整主機代號。把代號及核准的單一位址私下交給試辦站維運人員。不要傳送啟用碼、主機金鑰或整份登記檔。
+
+維運人員在試辦站原有工作目錄使用以下指令之一。請將範例中的代號與位址換成核准的值。使用 `--adapter` 時，維運工具必須位於指定電腦，且該網卡有唯一的公網 IPv4。
+
+```powershell
+node tools/allow-network.mjs 主機代號 --ip 指定的公網IPv4
+node tools/allow-network.mjs 主機代號 --adapter "真實IP"
+node tools/allow-network.mjs 主機代號 --clear
+```
+
+最後一行用於取消核准。指令只更新本機未納入 Git 的 `wrangler.jsonc`。核對 `PILOT_PUBLIC_IPS` 後，建置並部署到同一個 mypad-login-lab 試辦站，讓老師按「重新偵測」。沒有主機登記、主機已停用、IP 不符或核對失敗時，試辦程式不會提供該公網選項。舊版 `allowed-ip.txt` 無法自行開通。
+
+僅允許本機與老師指定的一個來源 IP。多人共用同一出口時，請改用可直接互通的內網。公網模式每次手選，使用 14 天憑證，不匯出 MDM 描述檔，不更改防火牆或路由器。撤銷時請先停止看板。若公網看板仍在運作，程式約每兩分鐘核對一次，核對失敗就停止服務。校內多台平板維持原內網部署流程。
 
 [驗收紀錄](ACCEPTANCE.md) · [Apple 設定描述檔規格](https://developer.apple.com/documentation/devicemanagement/configuring-multiple-devices-using-profiles) · [Apple 根憑證承載](https://github.com/apple/device-management/blob/release/mdm/profiles/com.apple.security.root.yaml) · [Apple 網頁剪輯承載](https://github.com/apple/device-management/blob/release/mdm/profiles/com.apple.webClip.managed.yaml)

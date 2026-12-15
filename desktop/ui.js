@@ -17,12 +17,19 @@ function showNetworks(data) {
   const container = $("ip");
   container.replaceChildren();
   const previous = choice || data.preferred;
-  choice = previous || (data.rows.length === 1 ? data.rows[0] : undefined);
+  choice =
+    previous ||
+    (data.rows.length === 1 && !data.rows[0].restricted
+      ? data.rows[0]
+      : undefined);
+  if (selectedRow()?.restricted) choice = undefined;
   const hint = $("selectionHint");
   const prompt =
-    "請選擇 iPad 能連到的校內網卡。啟動成功後會記住這張網卡與 IP。";
+    "請選擇 iPad 能連到的網卡。程式會記住內網選擇，公網 IP 每次須手動選取。";
   hint.textContent =
-    previous && !selectedRow()
+    previous &&
+    !selectedRow() &&
+    !data.rows.some((r) => r.ip === previous.ip && r.restricted)
       ? "上次選用的網卡或 IP 已變更，請重新選擇。"
       : prompt;
   for (const row of data.rows) {
@@ -43,9 +50,15 @@ function showNetworks(data) {
     });
     address.textContent = row.ip;
     detail.textContent = [
-      row.restricted ? "限指定裝置" : row.hotspot ? "行動熱點" : "校內網路",
+      row.restricted
+        ? "已核准公網 IP · 限指定來源"
+        : row.hotspot
+          ? "行動熱點"
+          : "校內網路",
       row.bits ? "網段 /" + row.bits : "",
-      row.ip === data.preferred?.ip && row.name === data.preferred?.name
+      !row.restricted &&
+      row.ip === data.preferred?.ip &&
+      row.name === data.preferred?.name
         ? "上次使用"
         : "",
     ]
@@ -86,6 +99,8 @@ function state(text) {
 function input() {
   const selected = selectedRow();
   $("optional").textContent = selected?.restricted ? "必填" : "選填";
+  $("ipad").required = !!selected?.restricted;
+  $("mode").hidden = !!selected?.restricted;
   $("managed").disabled = busy || !!selected?.restricted;
   $("previous").disabled = busy || !currentPage;
   $("next").disabled = busy || !more;
@@ -97,7 +112,7 @@ function input() {
   $("scope").textContent = !selected
     ? ""
     : selected.restricted
-      ? "已核准的指定介面。只接受本機與上方指定的 iPad。"
+      ? "公網試辦只接受本機和指定來源 IP。請輸入 iPad 的 IPv4，避免使用多人共用的出口 IP。憑證有效 14 天。"
       : $("ipad").value.trim()
         ? "僅限教師主機與指定的 iPad。"
         : "留空時限本機及相同子網，最多開放同一個 /24 網段。";
@@ -188,6 +203,7 @@ function rooms(r) {
       new Date(
         (item.disabled || item.activated || item.expires) * 1000,
       ).toLocaleString("zh-TW");
+    status.title = item.id;
     label.append(status);
     row.append(label);
     if (!item.disabled && !expired) {
@@ -359,6 +375,7 @@ async function execute(cmd, value) {
         (r.adapter || row.name) +
         " · " +
         r.ip +
+        (row.restricted ? "　公網試辦 · 限指定來源 IP" : "") +
         "　HTTPS 已驗證，請保持視窗開啟";
       $("google").textContent = $("ntpc").textContent = "待測試";
       applyCertificate(r);
@@ -387,7 +404,11 @@ window.pilot.change((m) => {
     $("selectionHint").textContent = "";
     notice();
     state("已停止");
-    error("網路或憑證已變更，看板已停止，請重新偵測。");
+    error(
+      m.restricted
+        ? "公網授權、網路或憑證無法核對，看板已停止，請重新偵測。"
+        : "網路或憑證已變更，看板已停止，請重新偵測。",
+    );
     return;
   }
   if (["ntpc", "google"].includes(m.provider))

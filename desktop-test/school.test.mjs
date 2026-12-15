@@ -45,6 +45,58 @@ async function ready(f, school) {
   await admin.activate(invite.code, true);
   return admin;
 }
+test("A public IPv4 grant belongs to one enabled PC and one exact HTTPS origin", async () => {
+  const f = campus(),
+    admin = await ready(f);
+  const first = pc(f),
+    other = pc(f);
+  await first.activate((await admin.manage("invite", "一")).code);
+  await other.activate((await admin.manage("invite", "二")).code);
+  const h = first.data.get("host.bin");
+  const ip = "203.0.113.77";
+  const withAddress = (device, host = ip + ":8943") =>
+    new Broker(
+      { ...device.data.get("host.bin"), origin: "https://" + host },
+      f.cloud,
+      site,
+    );
+  const lookup = new Broker(h, f.cloud, site);
+  assert.equal(await lookup.network(), null);
+  f.env.PILOT_PUBLIC_IPS = JSON.stringify({ [h.id]: ip });
+  assert.equal(await lookup.network(), ip);
+  assert.equal(await other.broker().network(), null);
+  await assert.rejects(
+    new Broker(
+      { ...h, key: other.data.get("host.bin").key },
+      f.cloud,
+      site,
+    ).network(),
+  );
+  await assert.rejects(lookup.begin(f.context(), "login"));
+  for (const rejected of [
+    withAddress(other),
+    withAddress(first, "203.0.113.78:8943"),
+    withAddress(first, ip + ":9443"),
+  ])
+    await assert.rejects(rejected.begin(f.context(), "login"));
+  const b = withAddress(first),
+    context = f.context();
+  const ticket = await b.begin(context, "login");
+  assert.equal(
+    (await b.finish(context, ticket.id, await f.approve(ticket))).profile.sub,
+    "simulated-id",
+  );
+  f.env.PILOT_PUBLIC_IPS = "{}";
+  assert.equal(await lookup.network(), null);
+  await assert.rejects(b.begin(context, "login"));
+  const lan = first.broker(),
+    retry = await lan.begin(context, "login");
+  await lan.finish(context, retry.id, null);
+  f.env.PILOT_PUBLIC_IPS = JSON.stringify({ [h.id]: ip });
+  await admin.manage("disable", h.id);
+  await assert.rejects(lookup.network());
+  await assert.rejects(b.begin(context, "login"));
+});
 test("Single-use manager and classroom invitations, no overwrite or plaintext in registry", async () => {
   const f = campus(),
     it = pc(f),
