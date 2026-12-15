@@ -113,14 +113,6 @@ aside {
   font-weight: 700;
   line-height: 1.15;
 }
-.brand small {
-  display: block;
-  color: #bdd1e9;
-  font-size: 13px;
-  letter-spacing: 0.08em;
-  margin-top: 7px;
-  font-weight: 500;
-}
 .mark {
   width: 45px;
   height: 45px;
@@ -507,9 +499,6 @@ input:not([type="radio"], [type="checkbox"]) {
     gap: 9px;
     font-size: 23px;
     margin: 0 6px 26px;
-  }
-  .brand small {
-    font-size: 12px;
   }
   .mark {
     width: 38px;

@@ -7,7 +7,7 @@
       content="default-src 'none'; img-src 'self' data:; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>MyPad 共用登入版（教師研習）</title>
+    <title>MyPad登入</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="roles.js"></script>
     <script defer src="ui.js"></script>
@@ -16,7 +16,7 @@
     <aside>
       <div class="brand">
         <img class="mark" src="host.png" alt="" />
-        <div>MyPad<small>共用登入版</small></div>
+        <div>MyPad</div>
       </div>
       <nav aria-label="啟動器">
         <button
@@ -476,13 +476,13 @@
           </div>
           <p id="count"></p>
           <p>
-            共用登入版的資料獨立存放在這台電腦。備份前請先停止看板，將完整教室資料夾複製到校方指定的安全位置。請勿直接修改資料庫或公開分享。
+            MyPad 的資料獨立存放在這台電腦。備份前請先停止看板，將完整教室資料夾複製到校方指定的安全位置。請勿直接修改資料庫或公開分享。
           </p>
           <button id="openData" disabled>開啟教室資料夾 ↗</button>
         </section>
         <section>
           <h2>版本資訊</h2>
-          <p>MyPad 共用登入版　<span id="appVersion"></span></p>
+          <p>MyPad　<span id="appVersion"></span></p>
           <p>Windows x64　·　看板 <span id="boardVersion">啟動後顯示</span></p>
           <button id="dataCheck" class="secondary">檢查更新</button>
         </section>
@@ -490,7 +490,7 @@
       <div id="Updates" class="panel" hidden>
         <section>
           <div class="title">
-            <h2>MyPad 共用登入版</h2>
+            <h2>MyPad</h2>
             <span class="updatePlatform">Windows x64</span>
           </div>
           <dl class="updateVersions">
@@ -536,6 +536,8 @@
       <div id="Help" class="panel" hidden>
         <section>
           <h2>第一次帶領教師研習</h2>
+          <button type="button" id="openWorkshop">開啟教師研習簡報</button>
+          <p class="hint">用瀏覽器離線閱讀。可按方向鍵翻頁，也可以從目錄直接查看各項功能的操作示範。</p>
           <p>
             全新教室的第一位登入者會成為授課教師，請講師本人在主機先登入。升級不會重新指派。各校教師可直接用個人 Google 帳號或學校 Google Workspace 帳號，免事先邀請。學校帳號仍須符合校方政策。
           </p>

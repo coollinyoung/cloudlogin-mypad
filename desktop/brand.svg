@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>MyPad</title>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2=".5" y2="1">
+      <stop stop-color="#1686ff"/>
+      <stop offset="1" stop-color="#1046cb"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="55" fill="url(#blue)"/>
+  <path fill="#fff" d="M52 186V74h31l45 53 45-53h31v112h-32v-63l-44 51-44-51v63Z"/>
+  <circle cx="197" cy="50" r="18" fill="#8ae8ff"/>
+</svg>

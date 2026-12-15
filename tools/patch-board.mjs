@@ -21,7 +21,7 @@ export function patch(dir) {
       "const app = express();",
       `const app = express();
  const pilot=authOptions.pilot&&tls?createPilot({broker:authOptions.pilot,auth,store}):null;
- if(!pilot)throw Error("共用登入版需要註冊主機及 HTTPS。");
+ if(!pilot)throw Error("MyPad 需要註冊主機及 HTTPS。");
  if(authOptions.workshop) pilot.roles.initialize();
  // While the first account is outstanding, only accept the teacher PC itself.
  app.use((req,res,next)=>{
@@ -60,7 +60,7 @@ export function patch(dir) {
    const browser=loginBrowserCookie(listenPort,!!tls).read(req.headers.cookie);
    value=await pilot.rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
    if(value.token)rememberSession(res,value.token);
- }else if(name==="beginTeacherDrive")fail("PILOT","共用登入版不含 Google Drive 備份。");
+ }else if(name==="beginTeacherDrive")fail("PILOT","MyPad 不含 Google Drive 備份。");
  else if(name==="openSoftwareUpdate"&&req.get("Origin")!==req.mypadOrigin)fail("ORIGIN","請從原看板開啟軟體更新。");
  else if (name === "getPublicInfo") {`,
     ],
@@ -262,7 +262,7 @@ export function patch(dir) {
   edit("web/client.js", [
     [
       "選擇自己的登入方式，即可查看您管理或已加入的所有看板。",
-      "MyPad 共用登入版",
+      "MyPad登入",
     ],
     [
       "!info.ready && !loginUI.hasOwnerSetup()",
@@ -296,12 +296,12 @@ export function patch(dir) {
     ],
     [
       "更新會保留課程、附件、登入設定與 HTTPS 憑證；安裝前自動備份，不在上課中強制重啟。",
-      "共用登入版會保留教室資料與憑證。請在課後先停止看板，備份重要資料再安裝。",
+      "MyPad 會保留教室資料與憑證。請在課後先停止看板，備份重要資料再安裝。",
     ],
-    [">下載安裝程式</a>", ">查看共用登入版發布紀錄</a>"],
+    [">下載安裝程式</a>", ">查看 MyPad 發布紀錄</a>"],
     [
       "<h2>歡迎來到班級共學牆</h2>",
-      `<p class="hint">MyPad 共用登入版</p><h2 id="schoolName">共用登入版</h2>`,
+      `<p class="hint">MyPad登入</p><h2 id="schoolName">請選擇登入方式</h2>`,
     ],
     [
       "使用自己的新北市教育帳號，進入「我的看板」。",

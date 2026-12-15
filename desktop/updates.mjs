@@ -19,7 +19,7 @@ export function selectRelease(release, current) {
     !versionPattern.test(version) ||
     !versionPattern.test(current)
   )
-    throw Error("無法確認共用登入版的正式版號。");
+    throw Error("無法確認 MyPad 的正式版號。");
   const parts = version.split(".").map(Number);
   const installed = current.split(".").map(Number);
   const i = parts.findIndex((n, k) => n !== installed[k]);
@@ -62,7 +62,7 @@ async function latest(request, current, signal) {
   }
   if (result.status === 403 || result.status === 429)
     throw Error("目前 GitHub 暫時限制查詢，請稍後再試。");
-  if (!result.ok) throw Error("無法讀取共用登入版的發布資訊，請稍後再試。");
+  if (!result.ok) throw Error("無法讀取 MyPad 的發布資訊，請稍後再試。");
   return selectRelease(await result.json(), current);
 }
 

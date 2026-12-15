@@ -1,19 +1,39 @@
-# MyPad 共用登入版 v1.0.4｜教師研習操作說明與驗收
+# MyPad v1.0.5｜操作說明與驗收
+
+## v1.0.5 名稱與教材
+
+Windows 安裝程式的產品名稱、桌面與開始功能表捷徑、左側品牌均為「MyPad」。主視窗標題固定顯示「MyPad登入」。教師研習僅用於課程及教學內容。主程式為 MyPad.exe。桌面與安裝圖示使用亮藍底、白色 M 和淺藍色圓點。
+
+[50 頁 HTML 功能教學](MyPad-Workshop.html) · [11 頁 PowerPoint 快速導覽](MyPad-Workshop-1.0.5.pptx) · [研習教案](WORKSHOP.md) · [操作單](START-HERE.html)
+
+舊版更新器依既有命名尋找 MyPad-School-Login-Setup-1.0.5-x64.exe，因此保留安裝檔名格式、原安裝識別碼、教室資料路徑與登入站網址。升級前停止看板、備份並關閉啟動器，使用原 Windows 帳戶覆蓋安裝。請勿移除舊資料或重設教師。
+
+本次工作涵蓋程式碼、教師教材、文件與 Windows 本機建置。正式版請查看 [GitHub Releases](https://github.com/coollinyoung/cloudlogin-mypad/releases/latest)。
+
+### v1.0.5 本機驗收
+
+- v1.0.5 自動測試 70/70 通過，涵蓋兩個登入入口、首位授課教師、身分切換、40 個同 IP 模擬帳號、舊資料保留、軟體更新與按鈕間距。
+- 在隔離的 Windows 使用者資料目錄啟動封裝程式。讀回產品名稱 MyPad 及主視窗標題 MyPad登入。一般與全班模式均通過 HTTPS、QR Code 和身分功能檢查。另核對「使用說明」開啟的簡報路徑。
+- 解開安裝檔，主程式、app.asar、HTML 和圖示均與待測檔案一致。安裝程式未簽章，SHA-256 為 `14030F778BE09B88BC274384D8CED176D9DD79DECA17F687AF627BBB6B6179C1`。
+- Chrome 和 WebKit 離線檢查 8 種視窗尺寸、50 頁翻頁和版面、搜尋與圖像放大。Chrome 列印為 50 頁。11 頁 PowerPoint 通過結構與版面檢查，封面及安裝頁已換用新版畫面。
+- 未在現役電腦覆蓋安裝，未重新部署共用登入站或調整 Google 設定。本次使用模擬身分，未執行真人登入、學生跨裝置或實體 iPad 驗收。
+
+## v1.0.4 歷史交付與驗收
 
 2026 年 12 月 15 日　·　Windows x64 正式版　·　校內看板 v1.0.4
 
-## 交付內容
+### 交付內容
 
-[正式發布與公開下載驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.4) · [研習教案](WORKSHOP.md) · [11 頁講師簡報](MyPad-Workshop-1.0.4.pptx)
+[正式發布與公開下載驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.4) · [研習教案](WORKSHOP.md) · [11 頁講師簡報](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-Workshop-1.0.4.pptx)
 
 - Windows 安裝程式為 `MyPad-School-Login-Setup-1.0.4-x64.exe`，共 149,501,201 位元組，未簽章。SHA-256 為 `0B1D27041A23DD6126D1D514CA9D5CBA9D426DD176E2557DACEEE15B9C292ECA`。
 - 學校部署包為 `MyPad-School-Login-1.0.4.zip`。請先開啟 `START-HERE.html`，核對 `SHA256.txt` 後再安裝。教師主機與資訊組管理電腦使用同一份安裝程式，啟用碼另行交付。
 - 原服務網址為 [MyPad 共用登入站](https://mypad-login-lab.pages.dev/)，Cloudflare Pages 部署代號為 `fb86f4f7`。從教師主機開啟「我的看板」，或使用教學空間提供的看板碼。登入站首頁只驗證 Google 帳號。
 - [Windows 與 iPad 操作](WINDOWS-PILOT.md)　·　[學校啟用與部署](SCHOOL-ROLLOUT.md)　·　[維運手冊](PILOT.md)
 
-## 版本與升級
+### 版本與升級
 
-本版使用「MyPad 共用登入版」作為桌面捷徑、開始功能表、啟動器及校內看板的名稱，Windows 應用程式顯示為 MyPad School Login。共用服務保留既有網址、回呼路徑、主機登記與識別碼。啟用過的電腦請使用原 Windows 帳戶覆蓋安裝。
+該版仍使用舊名稱。共用服務保留既有網址、回呼路徑、主機登記與識別碼。啟用過的電腦請使用原 Windows 帳戶覆蓋安裝。
 
 - v1.0.4 更新教師登入站、看板、啟動器、簡報及說明，提供免邀請登入指引和學校帳號被擋時的處理方式，保留基本登入與既有權限檢查。
 - v1.0.3 起供跨校教師研習。桌面捷徑、主程式與安裝程式使用主機版的深藍底、白色 M 與金色圓點。全新 Windows 教室只接受講師在主機先登入，首個成功帳號獲授課教師及預設看板。登入成功才提供看板碼與複製網址。原教室不變。
@@ -23,7 +43,7 @@
 - 保留 Windows 安裝識別碼、原資料目錄及 iPad 描述檔識別碼。原憑證在有效期間沿用，名稱與指紋不改寫。新憑證採用 MyPad School CA，下載檔名為 `MyPad-School.cer`。切換 IP、憑證模式或到期換證時需重新核對與部署。
 - 不會自動信任根憑證、變更防火牆、擴大 Google 權限或重設既有教室的授課教師。雲端版、通用本機版、板橋與海山版本均未變更。
 
-## 驗收結果
+### 驗收結果
 
 | 項目 | 結果及範圍 |
 | --- | --- |
@@ -42,9 +62,9 @@
 | 跨校教師 | 模擬個人帳號及兩個不同學校網域的 Google 身分，均能在無名單下完成登入交接。未代替教師進行真人授權。 |
 | iPad | WebKit 模擬 iPad Mini 與 iPad Pro。先前使用者回報實體 iPad 的 Google 及新北登入皆可進入「我的看板」。本版未重新執行真人登入、全班實機或校方 MDM 派送。 |
 
-## 維運交接
+### 維運交接
 
-共用登入版程式使用正式版號。Google Cloud 主控台顯示外部、測試中，核對時測試名單為 0。共用登入站只用 Sign in with Google，依 [Google 基本登入例外](https://support.google.com/cloud/answer/15549945?hl=zh-Hant) 各校教師免事先邀請。校方 Workspace 政策仍適用。Google 正式環境、品牌驗證及學生使用另行評估。新北市教育帳號入口沿用原驗證流程。
+v1.0.4 使用正式版號。Google Cloud 主控台顯示外部、測試中，核對時測試名單為 0。共用登入站只用 Sign in with Google，依 [Google 基本登入例外](https://support.google.com/cloud/answer/15549945?hl=zh-Hant) 各校教師免事先邀請。校方 Workspace 政策仍適用。Google 正式環境、品牌驗證及學生使用另行評估。新北市教育帳號入口沿用原驗證流程。
 
 跨校推廣前需確認各校工作區政策、教師資格、平板信任及裝置網路。更新時保留原教室資料與教師主機登記。請勿將密鑰、啟用碼、校內 IP、教室資料庫或含有效邀請的截圖放進安裝包或公開儲存庫。
 

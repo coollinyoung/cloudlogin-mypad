@@ -61,7 +61,7 @@ app.on("before-quit", (e) => {
 });
 const safeMessage = (e) => {
   if (e.code === "EADDRINUSE")
-    return "8943 連接埠使用中。請先確認是否已啟動其他共用登入版看板。";
+    return "8943 連接埠使用中。請先確認是否已啟動其他 MyPad 看板。";
   if (/^[\u3400-\u9fff]/.test(e.message || "")) return e.message;
   return "操作未完成。請重新偵測網路，並確認 Windows 使用者能讀取主機設定。";
 };
@@ -101,6 +101,8 @@ async function run() {
     return;
   }
   win = new BrowserWindow({
+    title: "MyPad登入",
+    icon: path.join(here, "host.png"),
     width: 1160,
     height: 840,
     minWidth: 760,
@@ -128,8 +130,8 @@ async function run() {
     confirm: async (version) => {
       const result = await dialog.showMessageBox(win, {
         type: "question",
-        title: "MyPad 共用登入版 · 軟體更新",
-        message: "安裝共用登入版 v" + version + "？",
+        title: "MyPad · 軟體更新",
+        message: "安裝 MyPad v" + version + "？",
         detail:
           "將關閉啟動器並開啟 Windows 安裝程式。使用相同的 Windows 帳戶覆蓋安裝，可保留主機登記、憑證與教室資料。請先備份重要資料。",
         buttons: ["稍後再說", "關閉並安裝"],
@@ -149,7 +151,7 @@ async function run() {
     if (quitting || smoke || !host.running()) return;
     const choice = dialog.showMessageBoxSync(win, {
       type: "question",
-      title: "MyPad 共用登入版",
+      title: "MyPad",
       message: "看板正在運作，確定要結束授課嗎？",
       detail: "結束會中斷全班連線並停止看板。上課時可將啟動器最小化。",
       buttons: ["繼續授課", "停止並結束"],
@@ -206,8 +208,8 @@ async function run() {
             confirm: async ({ name, fingerprint, ip, expiry }) => {
               const { response } = await dialog.showMessageBox(win, {
                 type: "question",
-                title: "MyPad 共用登入版 · 教師電腦 HTTPS",
-                message: "允許目前的 Windows 使用者信任這張MyPad 根憑證嗎？",
+                title: "MyPad · 教師電腦 HTTPS",
+                message: "允許目前的 Windows 使用者信任這張 MyPad 根憑證嗎？",
                 detail: [
                   name,
                   "教師主機　" + ip,
@@ -231,6 +233,14 @@ async function run() {
         return { trusted: await windowsTrust(host.activeCertificate()) };
       if (cmd === "inventory")
         return { ...host.inventory(), launcherVersion: app.getVersion() };
+      if (cmd === "openWorkshop") {
+        const deck = app.isPackaged
+          ? path.join(process.resourcesPath, "MyPad-Workshop.html")
+          : path.resolve(here, "../docs/MyPad-Workshop.html");
+        if (await shell.openPath(deck))
+          throw Error("無法開啟研習簡報。請用瀏覽器開啟部署包內的 MyPad-Workshop.html。");
+        return {};
+      }
       if (cmd === "openData") {
         if (
           !host.inventory().hasData ||
@@ -338,6 +348,6 @@ async function run() {
 run().catch((e) => {
   if (networkCheck) report({ ok: false, error: safeMessage(e) });
   else if (smoke) report({ ok: false, error: String(e.message).slice(0, 320) });
-  else dialog.showErrorBox("MyPad 共用登入版", safeMessage(e));
+  else dialog.showErrorBox("MyPad", safeMessage(e));
   app.exit(1);
 });

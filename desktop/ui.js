@@ -333,6 +333,7 @@ async function execute(cmd, value) {
       if (reply.error) throw Error(reply.error);
       return reply;
     };
+    if (cmd === "openWorkshop") return await invoke(cmd);
     if (cmd === "inventory") {
       inventory(await invoke("inventory"));
       return;
@@ -556,7 +557,7 @@ async function update(cmd) {
   if (cmd === "updateCheck") {
     updateState = "idle";
     $("latestVersion").textContent = "檢查中…";
-    updateMessage("正在向 GitHub 查詢共用登入版…");
+    updateMessage("正在向 GitHub 查詢 MyPad 最新版本…");
   } else if (cmd === "updateDownload") {
     $("updateBar").value = 0;
     updateMessage("正在下載更新…");
@@ -578,7 +579,7 @@ async function update(cmd) {
       {
         current: "目前已是最新版本，無需更新。",
         empty:
-          "GitHub 尚無公開的共用登入版安裝檔。可繼續使用目前版本，或向資訊組取得安裝檔。",
+          "GitHub 尚無公開的 MyPad 安裝檔。可繼續使用目前版本，或向資訊組取得安裝檔。",
         available:
           "有新版可下載，約 " +
           Math.ceil(r.size / 1048576) +
@@ -653,6 +654,7 @@ for (const cmd of [
   "trust",
   "inventory",
   "openData",
+  "openWorkshop",
   "start",
   "stop",
   "refresh",

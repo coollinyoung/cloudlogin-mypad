@@ -79,5 +79,5 @@ if (!process.argv.includes("--extract")) {
     cwd: dir,
     stdio: "inherit",
   });
-  console.log("已建立共用登入版看板。");
+  console.log("已建立 MyPad 看板。");
 }

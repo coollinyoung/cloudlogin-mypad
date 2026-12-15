@@ -92,7 +92,7 @@ if (
     });
     writeFileSync(
       file,
-      "\uFEFFMyPad 共用登入版　" +
+      "\uFEFFMyPad　" +
         (command === "create" ? arg : "管理啟用碼重發") +
         "\r\n學校代號　" +
         invitation.id +

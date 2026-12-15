@@ -75,10 +75,10 @@ for (const file of [
 const service = path.join(dest, "desktop/service.mjs");
 writeFileSync(service, read(service).replaceAll(".local/board", "base/board"));
 const jsonFile = path.join(dest, "package.json");
-// Preserve both identifiers for in-place upgrades from earlier installations.
+// Keep the package name, appId, NSIS GUID and installer asset pattern for in-place updates.
 const pkg = {
   name: "mypad-school-login",
-  productName: "MyPad School Login",
+  productName,
   version,
   description: productName,
   main: "desktop/main.mjs",
@@ -94,6 +94,10 @@ const pkg = {
     compression: "normal",
     directories: { output: path.join(root, "results/windows") },
     files: ["desktop/**/*", "pilot/**/*", "base/**/*", "package.json"],
+    extraResources: [
+      { from: "pilot.ico", to: "school-blue.ico" },
+      { from: "workshop.html", to: "MyPad-Workshop.html" },
+    ],
     win: {
       target: "nsis",
       icon: "pilot.ico",
@@ -101,6 +105,7 @@ const pkg = {
       artifactName: "MyPad-School-Login-Setup-${version}-${arch}.${ext}",
     },
     nsis: {
+      include: "school-shortcuts.nsh",
       installerIcon: "pilot.ico",
       uninstallerIcon: "pilot.ico",
       guid: "d1fba2a8-6705-4516-ae90-386ab08dc919",
@@ -118,8 +123,10 @@ const pkg = {
   },
 };
 json(jsonFile, pkg);
-// Use the exact seven-size Windows icon pinned to the host release.
-copy(path.join(board, "resources/icon.ico"), path.join(dest, "pilot.ico"));
+// Use the same blue mark in Explorer, the installer and the launcher.
+copy(path.join(root, "desktop/school-blue.ico"), path.join(dest, "pilot.ico"));
+copy(path.join(root, "desktop/school-shortcuts.nsh"), path.join(dest, "school-shortcuts.nsh"));
+copy(path.join(root, "docs/MyPad-Workshop.html"), path.join(dest, "workshop.html"));
 const lock = path.join(root, "desktop/runtime-lock.json");
 if (existsSync(lock)) copy(lock, path.join(dest, "package-lock.json"));
 const run = (args) =>

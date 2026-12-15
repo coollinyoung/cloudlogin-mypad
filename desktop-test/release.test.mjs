@@ -28,7 +28,10 @@ test("Release version and compiled launcher, board and sign-in copy agree", () =
     ".local/board/package.json",
   ])
     assert.equal(JSON.parse(read(file)).version, version, file);
-  assert.ok(read("desktop/index.html").includes(productName));
+  assert.equal(productName, "MyPad");
+  assert.equal(JSON.parse(read(".local/board/package.json")).productName, productName);
+  assert.match(read("desktop/index.html"), /<title>MyPad登入<\/title>/);
+  assert.match(read("desktop/main.mjs"), /title: "MyPad登入"/);
   assert.ok(read(".local/board/dist/index.html").includes(productName));
   for (const file of [
     "desktop/index.html",
@@ -88,4 +91,30 @@ test("New certificate and managed iPad profile use school branding with stable e
   assert.match(result.plist, /MyPad 校園/);
   visible(result.plist);
   visible(result.notes);
+});
+
+test("MyPad title, workshop materials and startup links stay in sync", () => {
+  const slides = read("docs/MyPad-Workshop.html");
+  const start = read("docs/START-HERE.html");
+  for (const file of [
+    "README.md",
+    "docs/WORKSHOP.md",
+    "docs/WINDOWS-PILOT.md",
+    "docs/SCHOOL-ROLLOUT.md",
+    "docs/PILOT.md",
+    "docs/ACCEPTANCE.md",
+    "docs/START-HERE.html",
+    "docs/MyPad-Workshop.html",
+  ]) {
+    const text = read(file);
+    assert.ok(text.includes("MyPad登入"), file);
+    assert.doesNotMatch(text, /共用(?:登入版|版登入)/, file);
+  }
+  assert.ok(start.includes("MyPad-Workshop-" + version + ".pptx"));
+  for (const [, href] of start.matchAll(/href="([^"]+)"/g)) {
+    if (!href.startsWith("https://")) assert.ok(readFileSync("docs/" + href).length);
+  }
+  for (const file of ["docs/dual-login.png", "desktop/host.png"]) {
+    assert.ok(slides.includes(readFileSync(file).toString("base64")), file);
+  }
 });

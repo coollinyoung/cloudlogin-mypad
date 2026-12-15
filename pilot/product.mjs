@@ -1,5 +1,5 @@
-export const version = "1.0.4";
-export const productName = "MyPad 共用登入版";
+export const version = "1.0.5";
+export const productName = "MyPad";
 
 // Only translate the two original factory defaults at presentation time.
 // The original registration is used verbatim for credential and receipt hashes.

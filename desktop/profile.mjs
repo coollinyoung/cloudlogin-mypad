@@ -105,7 +105,7 @@ export function createProfile({ info, ip, host, row }) {
     xml(profile) +
     "\n</plist>\n";
   const notes = [
-    "MyPad 共用登入版 · " + classroom,
+    "MyPad · " + classroom,
     "MDM 描述檔識別碼　" + identifier,
     certOnly
       ? "上課時掃描老師目前顯示的看板 QR Code，全班可使用同一個碼。"

@@ -1,8 +1,26 @@
-# MyPad 共用登入版 v1.0.4｜30 分鐘教師研習
+# MyPad 教師研習　v1.0.5
+
+[50 頁 HTML 功能教學](MyPad-Workshop.html) · [11 頁 PowerPoint 快速導覽](MyPad-Workshop-1.0.5.pptx)
+
+開啟桌面的「MyPad」，視窗標題會顯示「MyPad登入」。HTML 教學的圖片與講師提示都在同一檔案內。使用瀏覽器開啟，按左右鍵或滑動翻頁。按 M 搜尋、N 看提示、Z 放大圖片，支援全螢幕的瀏覽器可按 F。Windows 主機也能從「使用說明」開啟。
+
+| 章節 | 頁次 |
+| --- | --- |
+| 安裝與連線 | 3–8 |
+| 登入與身分 | 9–14 |
+| 設計看板與五種版面比較 | 15–20 |
+| 貼文、投票、白板、文字雲、抽籤和互評 | 21–32 |
+| 班級管理與審核 | 33–38 |
+| AI 助教與 API 串接 | 39–42 |
+| 分享、交接、備份與更新 | 43–50 |
+
+## 30 分鐘研習示例
+
+建議現場先看第 3 頁，再用第 9–13、19、21、27、34 和 49 頁完成一輪操作。其餘內容可依學員問題點選。投影片中的帳號、網路位置、憑證與看板碼只供示範。
 
 **校園裡，哪裡最涼快？** 兩人一組，體驗教師出題、學員貼文、同儕留言。結束時，每組帶回一個能用在自己課堂的提問，以及一種能讓學生提出證據的方法。
 
-[11 頁講師簡報](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-Workshop-1.0.4.pptx) · [學校部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-School-Login-1.0.4.zip) · [資訊組手冊](SCHOOL-ROLLOUT.md) · [教師操作](WINDOWS-PILOT.md)
+[Windows 正式版下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/latest) · [資訊組手冊](SCHOOL-ROLLOUT.md) · [教師操作](WINDOWS-PILOT.md)
 
 ## 研習前一天
 

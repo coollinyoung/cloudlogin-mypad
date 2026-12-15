@@ -15,8 +15,8 @@ details{font-size:15px;color:#344e64;margin-top:16px}summary{cursor:pointer;min-
 `;
 export function html(title, content, head = "") {
   return `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
- <title>${title} · MyPad 共用登入版</title><style>${css}</style>${head}</head>
- <body><main><header><span class="mark" aria-hidden="true">M</span><b>MyPad</b><small>校園共用登入</small></header>
+ <title>${title} · MyPad</title><style>${css}</style>${head}</head>
+ <body><main><header><span class="mark" aria-hidden="true">M</span><b>MyPad</b><small>帳號登入</small></header>
  <h1>${title}</h1>${content}<footer><a href="/">登入首頁</a><a href="/privacy">隱私權政策</a><a href="/terms">使用條款</a></footer></main></body></html>`;
 }
 export const info = {

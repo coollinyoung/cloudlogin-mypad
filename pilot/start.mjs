@@ -47,7 +47,7 @@ const app = await startServer({
   authOptions: { pilot: new Broker(host), allow },
 });
 import {schoolDisplay,roomDisplay} from "./product.mjs";
-console.log("MyPad 共用登入版 · " + schoolDisplay(host.school) + " · " + roomDisplay(host.label));
+console.log("MyPad · " + schoolDisplay(host.school) + " · " + roomDisplay(host.label));
 console.log("看板 " + host.origin + "/?view=home");
 if (!app.auth.ready()) {
   console.log(
