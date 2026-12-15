@@ -15,7 +15,7 @@ Windows 主機若已有核准的真實 IP，請使用[公網全班掃碼流程](
 
 ## 教師主機啟動
 
-先依 [README](../README.md) 完成建置。以下為校內示例，`school-a-01` 與網段須改成校方核准值。將維運人員交付的專屬設定安全存放在 `.local/hosts/school-a-01.json`。限制 Windows 檔案權限，只開放給校方管理者與執行服務的帳號。憑證私鑰與主機設定都不可加入 Git 或交給學生。
+先依 [README](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/README.md#開發與測試) 完成建置。離線時可參考 第 19 節。以下為校內示例，`school-a-01` 與網段須改成校方核准值。將維運人員交付的專屬設定安全存放在 `.local/hosts/school-a-01.json`。限制 Windows 檔案權限，只開放給校方管理者與執行服務的帳號。憑證私鑰與主機設定都不可加入 Git 或交給學生。
 
 ```powershell
 $env:LAB_CERT = 'C:\MyPadSchool\private\school.crt'

@@ -90,7 +90,7 @@ Windows x64 1.0.5　·　各校教師使用個人 Google 或學校 Google Worksp
 
 Windows 啟動器只查詢 https://github.com/coollinyoung/cloudlogin-mypad/releases 的最新正式版。版本標籤使用 vX.Y.Z，附件名稱使用 MyPad-School-Login-Setup-X.Y.Z-x64.exe。發布前請確認 GitHub 已提供檔案大小及 SHA-256。程式不會跨版本系列下載其他 MyPad 產品。
 
-- [建置步驟](../README.md) 會把安裝程式放在 `results/windows/`。使用獨立應用程式識別碼 `tw.mypad.school.login.pilot` 與 `%LOCALAPPDATA%\MyPadLoginPilot`，看板存放在 `boards`。移除應用程式不會清除資料目錄。請勿匯入其他版本的資料。
+- [建置步驟](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/README.md#開發與測試) 會把安裝程式放在 `results/windows/`。離線時可參考 第 19 節。使用獨立應用程式識別碼 `tw.mypad.school.login.pilot` 與 `%LOCALAPPDATA%\MyPadLoginPilot`，看板存放在 `boards`。移除應用程式不會清除資料目錄。請勿匯入其他版本的資料。
 - 新學校使用[學校啟用流程](SCHOOL-ROLLOUT.md)。`tools/register-pc.mjs` 只供舊示範主機維護，請勿複製第一台電腦的設定。
 - 根簽發私鑰只在記憶體使用，簽發完成後不保存。伺服器私鑰和主機認證分別用 Windows 使用者加密保存。只有公開根憑證經由短效連結發送。請勿提交主機設定、憑證、資料庫或測試紀錄中的識別資訊。
 - [驗收紀錄](ACCEPTANCE.md) 區分模擬登入、線上服務檢查及 iPad 真人結果。跨校講師另見[教師研習教案](WORKSHOP.md)。
