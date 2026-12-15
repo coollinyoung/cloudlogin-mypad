@@ -1,73 +1,175 @@
-import {app,BrowserWindow,ipcMain,safeStorage,dialog,shell,session} from 'electron';
-import {mkdtempSync,writeFileSync,mkdirSync} from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import {fileURLToPath,pathToFileURL} from 'node:url';
-const smoke=process.argv.includes('--pilot-smoke');
-const directory=smoke?mkdtempSync(path.join(os.tmpdir(),'MyPadLoginCheck-')):path.join(process.env.LOCALAPPDATA,'MyPadLoginPilot');
-const here=path.dirname(fileURLToPath(import.meta.url));
-const profile=path.join(directory,'app-profile');
-mkdirSync(profile,{recursive:true});
-app.setPath('userData',profile);
-app.setAppUserModelId('tw.mypad.school.login.pilot');
-const selfTestFile=path.join(process.env.LOCALAPPDATA,'MyPadLoginPilot','self-test.json');
-const report=result=>{mkdirSync(path.dirname(selfTestFile),{recursive:true});writeFileSync(selfTestFile,JSON.stringify(result))};
-if(!app.requestSingleInstanceLock())app.exit(0);
-let win,host,quitting=false,busy=false;
-app.on('second-instance',()=>{win?.restore();win?.show();win?.focus()});
-app.on('window-all-closed',()=>app.quit());
-app.on('before-quit',e=>{
- if(!quitting&&host){
-  e.preventDefault();quitting=true;
-  const timer=setTimeout(()=>app.exit(0),4500);
-  host.stop().catch(()=>{}).finally(()=>{clearTimeout(timer);app.exit(0)});
- }
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  safeStorage,
+  dialog,
+  shell,
+  session,
+} from "electron";
+import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+const smoke = process.argv.includes("--pilot-smoke");
+const directory = smoke
+  ? mkdtempSync(path.join(os.tmpdir(), "MyPadLoginCheck-"))
+  : path.join(process.env.LOCALAPPDATA, "MyPadLoginPilot");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const profile = path.join(directory, "app-profile");
+mkdirSync(profile, { recursive: true });
+app.setPath("userData", profile);
+app.setAppUserModelId("tw.mypad.school.login.pilot");
+const selfTestFile = path.join(
+  process.env.LOCALAPPDATA,
+  "MyPadLoginPilot",
+  "self-test.json",
+);
+const report = (result) => {
+  mkdirSync(path.dirname(selfTestFile), { recursive: true });
+  writeFileSync(selfTestFile, JSON.stringify(result));
+};
+if (!app.requestSingleInstanceLock()) app.exit(0);
+let win,
+  host,
+  quitting = false,
+  busy = false;
+app.on("second-instance", () => {
+  win?.restore();
+  win?.show();
+  win?.focus();
 });
-const safeMessage=e=>{
- if(e.code==='EADDRINUSE')return '8943 連接埠使用中。請先關閉另一個試辦程式，正式版不用關閉。';
- if(/^[\u3400-\u9fff]/.test(e.message||''))return e.message;
- return '操作未完成。請重新偵測網路，並確認 Windows 使用者能讀取試辦設定。';
+app.on("window-all-closed", () => app.quit());
+app.on("before-quit", (e) => {
+  if (!quitting && host) {
+    e.preventDefault();
+    quitting = true;
+    const timer = setTimeout(() => app.exit(0), 4500);
+    host
+      .stop()
+      .catch(() => {})
+      .finally(() => {
+        clearTimeout(timer);
+        app.exit(0);
+      });
+  }
+});
+const safeMessage = (e) => {
+  if (e.code === "EADDRINUSE")
+    return "8943 連接埠使用中。請先關閉另一個試辦程式，正式版不用關閉。";
+  if (/^[\u3400-\u9fff]/.test(e.message || "")) return e.message;
+  return "操作未完成。請重新偵測網路，並確認 Windows 使用者能讀取試辦設定。";
+};
+async function run() {
+  await app.whenReady();
+  const { controller } = await import("./service.mjs");
+  const start = path.join(here, "index.html");
+  host = controller({
+    directory,
+    crypto: safeStorage,
+    base: path.dirname(here),
+    simulate: smoke,
+    notify: (data) => {
+      if (win && !win.isDestroyed()) win.webContents.send("change", data);
+    },
+  });
+  win = new BrowserWindow({
+    width: 1100,
+    height: 825,
+    minWidth: 760,
+    minHeight: 610,
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: "#f2f6f9",
+    webPreferences: {
+      preload: path.join(here, "preload.cjs"),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false,
+      devTools: false,
+    },
+  });
+  win.removeMenu();
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  session.defaultSession.setPermissionRequestHandler((_w, _permission, reply) =>
+    reply(false),
+  );
+  ipcMain.handle("pilot", async (e, cmd, ip, ipad, managed) => {
+    if (
+      e.sender !== win.webContents ||
+      e.senderFrame !== win.webContents.mainFrame ||
+      e.senderFrame.url !== pathToFileURL(start).href
+    )
+      return { error: "無法確認操作來源。" };
+    if (busy) return { error: "正在處理，請稍候。" };
+    busy = true;
+    try {
+      if (cmd === "scan") return await host.scan();
+      if (cmd === "start") return await host.start(ip, ipad, managed === true);
+      if (cmd === "activate" || cmd === "manager")
+        return await host.registry.activate(ip, cmd === "manager");
+      if (["invite", "list", "disable"].includes(cmd))
+        return await host.registry.manage(cmd, ip);
+      if (cmd === "profile") {
+        const file = host.profile();
+        shell.showItemInFolder(file);
+        return { file };
+      }
+      if (cmd === "stop") {
+        await host.stop();
+        return {};
+      }
+      if (cmd === "refresh") return await host.renew();
+      if (cmd === "file") {
+        const file = host.certificate();
+        if (file) shell.showItemInFolder(file);
+        return {};
+      }
+      if (cmd === "enrol") {
+        const { filePaths } = await dialog.showOpenDialog(win, {
+          title: "匯入試辦主機登記檔",
+          properties: ["openFile"],
+          filters: [{ name: "MyPad 主機設定", extensions: ["json"] }],
+        });
+        if (filePaths[0]) host.importFile(filePaths[0]);
+        return await host.scan();
+      }
+      return { error: "無法使用這個功能。" };
+    } catch (e) {
+      return { error: safeMessage(e) };
+    } finally {
+      busy = false;
+    }
+  });
+  await win.loadFile(start);
+  if (!smoke) {
+    win.show();
+    return;
+  }
+  // The installed package checks only 127.0.0.1 with a disposable, separate data directory.
+  const tested = await host.start("127.0.0.1", "");
+  if (
+    tested.board?.startsWith("data:image/png;base64,") &&
+    tested.version === "1.0.44-login.1"
+  ) {
+    const ui = await win.webContents.executeJavaScript(
+      'document.querySelector("h1").textContent',
+    );
+    report({
+      ok: true,
+      ui,
+      version: app.getVersion(),
+      board: tested.version,
+      https: "verified",
+      qr: true,
+      at: new Date().toISOString(),
+    });
+  } else throw Error("自我檢查失敗");
+  app.quit();
 }
-async function run(){
- await app.whenReady();
- const {controller}=await import('./service.mjs');
- const start=path.join(here,'index.html');
- host=controller({directory,crypto:safeStorage,base:path.dirname(here),simulate:smoke,notify:data=>{if(win&&!win.isDestroyed())win.webContents.send('change',data)}});
- win=new BrowserWindow({width:1100,height:825,minWidth:760,minHeight:610,show:false,autoHideMenuBar:true,backgroundColor:'#f2f6f9',webPreferences:{preload:path.join(here,'preload.cjs'),sandbox:true,contextIsolation:true,nodeIntegration:false,devTools:false}});
- win.removeMenu();
- win.webContents.on('will-navigate',e=>e.preventDefault());
- win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
- session.defaultSession.setPermissionRequestHandler((_w,_permission,reply)=>reply(false));
- ipcMain.handle('pilot',async(e,cmd,ip,ipad)=>{
-  if(e.sender!==win.webContents||e.senderFrame!==win.webContents.mainFrame||e.senderFrame.url!==pathToFileURL(start).href)return {error:'無法確認操作來源。'};
-  if(busy)return {error:'正在處理，請稍候。'};
-  busy=true;
-  try{
-   if(cmd==='scan')return await host.scan();
-   if(cmd==='start')return await host.start(ip,ipad);
-   if(cmd==='stop'){await host.stop();return {}}
-   if(cmd==='refresh')return await host.renew();
-   if(cmd==='file'){const file=host.certificate();if(file)shell.showItemInFolder(file);return {}}
-   if(cmd==='enrol'){
-    const {filePaths}=await dialog.showOpenDialog(win,{title:'匯入試辦主機登記檔',properties:['openFile'],filters:[{name:'MyPad 主機設定',extensions:['json']}]});
-    if(filePaths[0])host.importFile(filePaths[0]);return await host.scan();
-   }
-   return {error:'無法使用這個功能。'};
-  }catch(e){return {error:safeMessage(e)}}
-  finally{busy=false}
- });
- await win.loadFile(start);
- if(!smoke){win.show();return}
- // The installed package checks only 127.0.0.1 with a disposable, separate data directory.
- const tested=await host.start('127.0.0.1','');
- if(tested.board?.startsWith('data:image/png;base64,')&&tested.version==='1.0.44-login.1'){
-   const ui=await win.webContents.executeJavaScript('document.querySelector("h1").textContent');
-   report({ok:true,ui,version:app.getVersion(),board:tested.version,https:'verified',qr:true,at:new Date().toISOString()});
- }else throw Error('自我檢查失敗');
- app.quit();
-}
-run().catch(e=>{
- if(smoke)report({ok:false,error:String(e.message).slice(0,320)});
- else dialog.showErrorBox('MyPad 共用登入試辦版',safeMessage(e));
- app.exit(1);
+run().catch((e) => {
+  if (smoke) report({ ok: false, error: String(e.message).slice(0, 320) });
+  else dialog.showErrorBox("MyPad 共用登入試辦版", safeMessage(e));
+  app.exit(1);
 });

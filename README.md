@@ -2,9 +2,9 @@
 
 在 Windows 教師主機上，讓校內瀏覽器使用 **Google 帳號** 或 **新北市教育帳號** 進入「我的看板」。以 [MyPad 通用本機版 v1.0.44](https://github.com/coollinyoung/mypad-standalone/tree/ae4e3f9fb008848136db457431b194a7e239992b) 為基礎，在獨立資料夾建置，使用獨立資料庫。
 
-**Windows x64 試辦版 0.3.0-beta.1**　[安裝、校內 IP 偵測、iPad 雙碼與憑證操作](docs/WINDOWS-PILOT.md)。開啟「MyPad 共用登入試辦版」，按「啟動並產生 QR Code」。首次在 iPad 掃左碼設定 HTTPS，再掃右碼開啟看板。
+**Windows x64 試辦版 0.4.0-beta.1**　[學校啟用與 iPad 集中部署](docs/SCHOOL-ROLLOUT.md) · [校內 IP 與 iPad 手動操作](docs/WINDOWS-PILOT.md)。學校共用現有 Google 登入服務。資訊組以 IT 碼啟用管理功能，再核發每台教師電腦專用的 PC 碼。已登記的舊主機可以直接更新。
 
-2026 年 12 月 15 日，使用者回報校內 iPad Safari 實測兩個入口都已進入「我的看板」。自動測試 23 項、線上服務檢查 24 項均通過。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
+2026 年 12 月 15 日，0.4 自動測試 30 項、線上服務檢查 34 項均通過。0.3 已由使用者回報校內 iPad Safari 雙登入成功。0.4 的受管 iPad 描述檔尚待校方裝置驗收。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
 
 **目前只供受邀成人測試。** [公開測試站](https://mypad-login-lab.pages.dev/) 用來確認 Google 登入是否正常。要看見兩個入口、回到班級和測試連結帳號，請從已登記的試辦主機開啟。公開站不提供班級看板。安裝檔不含主機密鑰。尚未發布為 MyPad 正式版。
 

@@ -25,3 +25,6 @@ enrol.json
 allowed-ip.txt
 *.exe
 *.blockmap
+*.mobileconfig
+*.cer.zip
+*.activation.txt

@@ -7,6 +7,11 @@ import { exportJWK } from "jose";
 import { testKey, site, client, form, sign, callbackData } from "./harness.mjs";
 import { campus } from "./campus.mjs";
 import { Broker } from "../pilot/broker.mjs";
+import {
+  makeID,
+  makeInvitation,
+  registration,
+} from "../desktop/registration.mjs";
 test("Worker runtime and D1 · synthetic signed callback, encryption, confirmation and one-use redemption", async (t) => {
   const f = campus();
   const code = await build({
@@ -77,4 +82,38 @@ test("Worker runtime and D1 · synthetic signed callback, encryption, confirmati
   const box = (await result.text()).match(/data-box="([^"]+)"/)[1];
   assert.equal((await b.finish(ctx, ticket.id, box)).profile.name, "測試");
   await assert.rejects(b.finish(ctx, ticket.id, box));
+  const manager = makeInvitation("IT");
+  await db
+    .prepare(
+      "INSERT INTO pilot_campuses(id,school,setup_hash,expires) VALUES(?,?,?,?)",
+    )
+    .bind(
+      makeID("sch"),
+      "試辦學校",
+      manager.setup,
+      Math.floor(Date.now() / 1000) + 86400,
+    )
+    .run();
+  const memory = new Map();
+  const reg = registration(
+    { read: (k) => memory.get(k), write: (k, v) => memory.set(k, v) },
+    call,
+    site,
+  );
+  await reg.activate(manager.code, true);
+  const room = await reg.manage("invite", "教室甲");
+  await reg.activate(room.code);
+  assert.equal((await reg.manage("list")).items[0].label, "教室甲");
+  const broker = new Broker(
+    { ...memory.get("host.bin"), origin: "https://10.0.0.2:8943" },
+    call,
+    site,
+  );
+  const a = await broker.begin(f.context(), "login");
+  assert.match(
+    await (await call("/begin", form({ launch: a.launch }))).text(),
+    /試辦學校/,
+  );
+  await reg.manage("disable", room.id);
+  await assert.rejects(broker.begin(f.context(), "login"));
 });

@@ -43,12 +43,14 @@ for (const file of [
   "interfaces.mjs",
   "service.mjs",
   "tls.mjs",
+  "registration.mjs",
+  "profile.mjs",
 ])
   copy(path.join(root, "desktop", file), path.join(dest, "desktop", file));
 const service = path.join(dest, "desktop/service.mjs");
 writeFileSync(service, read(service).replaceAll(".local/board", "base/board"));
 const jsonFile = path.join(dest, "package.json");
-const version = "0.3.0-beta.1";
+const version = "0.4.0-beta.1";
 const pkg = {
   name: "mypad-login-pilot",
   productName: "MyPad Login Pilot",

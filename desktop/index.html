@@ -1,58 +1,259 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MyPad 共用登入試辦版</title>
-<link rel="stylesheet" href="style.css">
-<script defer src="ui.js"></script>
-</head>
-<body>
-<header><div class="brand"><span class="mark">M</span><b>MyPad</b><span>共用登入試辦版</span></div><span id="state">準備中</span></header>
-<main>
-<div class="lead"><div><h1>用 iPad 測試登入</h1><p>限受邀成人測試。請使用 Safari，並保留原看板分頁。</p></div><button id="stop" class="secondary" hidden>停止試辦看板</button></div>
-<section id="setup">
-<div class="title"><h2>選擇校內網路</h2><button id="scan" class="secondary">重新偵測</button></div>
-<p id="school">正在檢查這台電腦的登記與網路…</p>
-<button id="enrol" class="secondary" hidden>匯入試辦主機登記檔</button>
-<div class="config">
-<label>教師電腦的 IPv4 位址<select id="ip" aria-label="教師電腦的校內 IP"></select></label>
-<label>限定一台 iPad <span id="optional">選填</span><input id="ipad" placeholder="輸入 iPad 的 Wi-Fi IPv4" maxlength="15" autocomplete="off"></label>
-<button id="start" disabled>啟動並產生 QR Code</button>
-</div>
-<p id="scope" class="hint"></p>
-<div class="note" id="offline" hidden><strong>尚未連上可用的校內網路</strong>
-<p>將電腦及 iPad 連到同一個校內網路，再按「重新偵測」。若校方允許，也可使用 Windows 行動熱點，讓 iPad 加入該熱點。</p>
-<p>程式會排除斷線、虛擬及未核准的公網位址，不會變更網卡或防火牆。</p></div>
-</section>
-<div role="alert" id="error" hidden></div>
-<div id="live" hidden>
-<div id="network"></div>
-<div class="pair">
-<section>
-<h2><span>1</span>設定 HTTPS 憑證</h2>
-<div class="image"><img id="cert" alt="下載試辦公開憑證" hidden><div id="certMissing" hidden>憑證下載連結未啟用</div></div>
-<div class="summary"><strong id="name"></strong><div id="expires"></div></div>
-<p>核對上方名稱，掃碼後選「允許」。在「設定 → 已下載描述檔」安裝。</p>
-<p>到「一般 → 關於本機 → 憑證信任設定」，確認名稱及指紋相符，開啟該試辦根憑證的信任。</p>
-<div class="actions"><button id="refresh" class="secondary">更新下載碼</button><button id="file" class="secondary">顯示憑證檔</button></div>
-<details><summary>核對 SHA-256 指紋及效期</summary><code id="fingerprint"></code><p id="valid"></p></details>
-</section>
-<section>
-<h2><span>2</span>開啟試辦看板</h2>
-<div class="image"><img id="board" alt="開啟試辦看板"></div>
-<div class="summary"><strong id="origin"></strong><div id="code"></div></div>
-<p>先用 Google 帳號登入，核對學校與帳號。若沒有自動返回，回原分頁按「接回登入」。</p>
-<p>登出 MyPad 後，再用新北市教育帳號登入。兩次都應看到「我的看板」。</p>
-<div class="results"><div>Google 帳號<strong id="google">待測試</strong></div><div>新北市教育帳號<strong id="ntpc">待測試</strong></div></div>
-</section>
-</div>
-<p class="hint">結束後請登出兩個帳號，停止看板，並在 iPad「一般 → VPN 與裝置管理」移除本次試辦描述檔。</p>
-</div>
-<div id="guide">
-<h2>測試前準備</h2>
-<div class="steps"><div><b>01</b><h3>確認 Wi-Fi</h3><p>iPad 要能連到這台電腦。校內無線網路若隔離裝置，請洽資訊組。</p></div><div><b>02</b><h3>安裝試辦憑證</h3><p>首次掃描憑證碼，依畫面核對後啟用信任。請勿略過憑證警告。</p></div><div><b>03</b><h3>分別驗證兩種登入</h3><p>掃描看板碼進入 Safari，登入後先登出，再測試另一個入口。</p></div></div>
-</div>
-</main>
-</body></html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; img-src data:; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MyPad 共用登入試辦版</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="ui.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="mark">M</span><b>MyPad</b><span>共用登入試辦版</span>
+      </div>
+      <span id="state">準備中</span>
+    </header>
+    <main>
+      <div class="lead">
+        <div>
+          <h1>用 iPad 測試登入</h1>
+          <p>限受邀成人測試。請使用 Safari，並保留原看板分頁。</p>
+        </div>
+        <button id="stop" class="secondary" hidden>停止試辦看板</button>
+      </div>
+      <section id="setup">
+        <div class="title">
+          <h2>選擇校內網路</h2>
+          <button id="scan" class="secondary">重新偵測</button>
+        </div>
+        <p id="school">正在檢查這台電腦的登記與網路…</p>
+        <div id="pairing" hidden>
+          <label for="classCode">教室啟用碼</label>
+          <div class="row">
+            <input
+              id="classCode"
+              type="password"
+              autocomplete="off"
+              maxlength="48"
+              placeholder="貼上資訊組提供的 PC 啟用碼"
+            /><button id="activate">啟用這台電腦</button>
+          </div>
+          <p class="hint">
+            每台教師電腦只需啟用一次。學校共用 Google 登入服務，無須自行申請
+            OAuth。
+          </p>
+          <button id="enrol" class="secondary" hidden>匯入舊版登記檔</button>
+        </div>
+        <div class="config">
+          <label
+            >教師電腦的 IPv4 位址<select
+              id="ip"
+              aria-label="教師電腦的校內 IP"
+            ></select
+          ></label>
+          <label
+            >限定一台 iPad <span id="optional">選填</span
+            ><input
+              id="ipad"
+              placeholder="輸入 iPad 的 Wi-Fi IPv4"
+              maxlength="15"
+              autocomplete="off"
+          /></label>
+          <button id="start" disabled>啟動並產生 QR Code</button>
+        </div>
+        <p id="scope" class="hint"></p>
+        <details id="mode">
+          <summary>iPad 集中部署與憑證效期</summary>
+          <label class="choice"
+            ><input id="managed" type="checkbox" />固定內網 IP 的教室使用 180
+            天憑證</label
+          >
+          <p class="hint">
+            預設沿用 14 天試辦憑證。切換模式或更換 IP
+            會改用另一張憑證，請重新匯出及派送。兩種模式皆可匯出描述檔。
+          </p>
+        </details>
+        <div class="note" id="offline" hidden>
+          <strong>尚未連上可用的校內網路</strong>
+          <p>
+            將電腦及 iPad
+            連到同一個校內網路，再按「重新偵測」。若校方允許，也可使用 Windows
+            行動熱點，讓 iPad 加入該熱點。
+          </p>
+          <p>程式會排除斷線、虛擬及未核准的公網位址，不會變更網卡或防火牆。</p>
+        </div>
+      </section>
+      <section id="adminBox">
+        <details id="admin">
+          <summary>資訊組管理　·　核發及停用教室啟用碼</summary>
+          <div id="onboard">
+            <p>
+              請在指定的資訊組電腦啟用。管理資格只用於核發及停用本校主機，和教室登入分開。
+            </p>
+            <label for="itCode">校方管理啟用碼</label>
+            <div class="row">
+              <input
+                id="itCode"
+                type="password"
+                autocomplete="off"
+                maxlength="48"
+                placeholder="貼上維運人員提供的 IT 啟用碼"
+              /><button id="manager">啟用資訊組管理</button>
+            </div>
+          </div>
+          <div id="controls" hidden>
+            <h3 id="campus"></h3>
+            <details id="recovery">
+              <summary>維運人員重發本校管理碼後，在此重新啟用</summary>
+              <div class="row">
+                <input
+                  id="newCode"
+                  aria-label="重發的校方管理碼"
+                  type="password"
+                  autocomplete="off"
+                  maxlength="48"
+                  placeholder="僅限同一學校的新 IT 啟用碼"
+                /><button id="recover" class="secondary">重新啟用管理</button>
+              </div>
+            </details>
+            <label for="room">教室名稱</label>
+            <div class="row">
+              <input
+                id="room"
+                autocomplete="off"
+                maxlength="40"
+                placeholder="例如 自然教室 1"
+              /><button id="invite">產生教室啟用碼</button>
+            </div>
+            <div id="invitation" class="note" hidden>
+              <strong id="issueLabel"></strong>
+              <div class="row">
+                <input
+                  id="issued"
+                  aria-label="本次教室啟用碼"
+                  readonly
+                  autocomplete="off"
+                /><button id="copy" class="secondary">複製</button
+                ><button id="forget" class="secondary">隱藏</button>
+              </div>
+              <p class="hint">
+                只交給該教室老師。關閉此區後無法查回，遺失請先撤銷再重發。
+              </p>
+            </div>
+            <div class="title">
+              <h3>本校教室</h3>
+              <button id="list" class="secondary">重新整理</button>
+            </div>
+            <div id="rooms"></div>
+            <div class="row" id="pagination" hidden>
+              <button id="previous" class="secondary">上一頁</button
+              ><span id="page"></span
+              ><button id="next" class="secondary">下一頁</button>
+            </div>
+            <p class="hint">
+              停用後，這台主機無法再透過共用站登入 Google
+              或下載憑證。既有工作階段、校內新北登入和 iPad 信任設定須另行處理。
+            </p>
+          </div>
+        </details>
+      </section>
+      <div role="status" id="notice" hidden></div>
+      <div role="alert" id="error" hidden></div>
+      <div id="live" hidden>
+        <div id="network"></div>
+        <section id="batch" hidden>
+          <div class="title">
+            <h2>iPad 集中部署</h2>
+            <button id="profile" class="secondary">匯出 MDM 描述檔</button>
+          </div>
+          <p class="hint" id="mdmHelp"></p>
+        </section>
+        <div class="pair">
+          <section>
+            <h2><span>1</span>設定 HTTPS 憑證</h2>
+            <div class="image">
+              <img id="cert" alt="下載試辦公開憑證" hidden />
+              <div id="certMissing" hidden>憑證下載連結未啟用</div>
+            </div>
+            <div class="summary">
+              <strong id="name"></strong>
+              <div id="expires"></div>
+            </div>
+            <p>
+              核對上方名稱，掃碼後選「允許」。在「設定 → 已下載描述檔」安裝。
+            </p>
+            <p>
+              到「一般 → 關於本機 →
+              憑證信任設定」，確認名稱及指紋相符，開啟該試辦根憑證的信任。
+            </p>
+            <div class="actions">
+              <button id="refresh" class="secondary">更新下載碼</button
+              ><button id="file" class="secondary">顯示憑證檔</button>
+            </div>
+            <details>
+              <summary>核對 SHA-256 指紋及效期</summary>
+              <code id="fingerprint"></code>
+              <p id="valid"></p>
+            </details>
+          </section>
+          <section>
+            <h2><span>2</span>開啟試辦看板</h2>
+            <div class="image"><img id="board" alt="開啟試辦看板" /></div>
+            <div class="summary">
+              <strong id="origin"></strong>
+              <div id="code"></div>
+            </div>
+            <p>
+              先用 Google
+              帳號登入，核對學校與帳號。若沒有自動返回，回原分頁按「接回登入」。
+            </p>
+            <p>
+              登出 MyPad 後，再用新北市教育帳號登入。兩次都應看到「我的看板」。
+            </p>
+            <div class="results">
+              <div>Google 帳號<strong id="google">待測試</strong></div>
+              <div>新北市教育帳號<strong id="ntpc">待測試</strong></div>
+            </div>
+          </section>
+        </div>
+        <p class="hint">
+          結束後請登出兩個帳號，停止看板，並在 iPad「一般 → VPN
+          與裝置管理」移除本次試辦描述檔。
+        </p>
+      </div>
+      <div id="guide">
+        <h2>測試前準備</h2>
+        <div class="steps">
+          <div>
+            <b>01</b>
+            <h3>確認 Wi-Fi</h3>
+            <p>iPad 要能連到這台電腦。校內無線網路若隔離裝置，請洽資訊組。</p>
+          </div>
+          <div>
+            <b>02</b>
+            <h3>安裝試辦憑證</h3>
+            <p>首次掃描憑證碼，依畫面核對後啟用信任。請勿略過憑證警告。</p>
+          </div>
+          <div>
+            <b>03</b>
+            <h3>分別驗證兩種登入</h3>
+            <p>掃描看板碼進入 Safari，登入後先登出，再測試另一個入口。</p>
+          </div>
+        </div>
+      </div>
+    </main>
+    <dialog id="confirm">
+      <h2 id="confirmTitle">確認停用</h2>
+      <p id="confirmBody"></p>
+      <form method="dialog" class="actions">
+        <button value="cancel" class="secondary" autofocus>取消</button
+        ><button id="confirmYes" value="yes">確認停用</button>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -21,3 +21,16 @@ CREATE TABLE IF NOT EXISTS pilot_ca (
  der TEXT NOT NULL,
  expires INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS pilot_campuses (
+ id TEXT PRIMARY KEY NOT NULL, school TEXT NOT NULL,
+ setup_hash TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,
+ manager_hash TEXT UNIQUE, enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1))
+);
+CREATE TABLE IF NOT EXISTS pilot_devices (
+ id TEXT PRIMARY KEY NOT NULL,
+ campus TEXT NOT NULL REFERENCES pilot_campuses(id),
+ label TEXT NOT NULL, setup_hash TEXT UNIQUE NOT NULL,
+ created INTEGER NOT NULL, expires INTEGER NOT NULL,
+ auth_hash TEXT UNIQUE, activated INTEGER, disabled INTEGER
+);
+CREATE INDEX IF NOT EXISTS pilot_device_campus ON pilot_devices(campus,created);

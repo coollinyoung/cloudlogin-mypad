@@ -10,7 +10,8 @@
     "prepare:board": "node tools/prepare-board.mjs",
     "test:board": "node --test pilot-test/*.test.mjs",
     "build:windows": "node tools/build-pilot.mjs",
-    "test:windows": "node --test desktop-test/*.test.mjs"
+    "test:windows": "node --test desktop-test/*.test.mjs",
+    "school": "node tools/school.mjs"
   },
   "keywords": [],
   "author": "",

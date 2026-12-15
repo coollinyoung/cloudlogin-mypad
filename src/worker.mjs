@@ -1,6 +1,7 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { html, info, notice } from "./view.mjs";
 import { schoolFlow, safe } from "./schools.mjs";
+import { registry } from "./registry.mjs";
 
 const googleKeys = createRemoteJWKSet(
   new URL("https://www.googleapis.com/oauth2/v3/certs"),
@@ -292,9 +293,15 @@ export function makeService(keys) {
               notice,
           );
         }
-        const download=path.match(/^\/ipad\/([\w-]{43})\.cer$/);
+        if (/^\/v3\/(manager|activate|invite|list|disable)$/.test(path)) {
+          if (req.method !== "POST") return json({ error: "method" }, 405);
+          if (!configured) return json({ error: "not_configured" }, 503);
+          return await registry({ req, db: env.DB, form, json, digest, path });
+        }
+        const download = path.match(/^\/ipad\/([\w-]{43})\.cer$/);
         if (
-          !download&&![
+          !download &&
+          ![
             "/begin",
             "/auth/google/callback",
             "/lab/create",
@@ -308,7 +315,7 @@ export function makeService(keys) {
           ].includes(path)
         )
           return json({ error: "not_found" }, 404);
-        if (req.method !== (download||path === "/v2/return" ? "GET" : "POST"))
+        if (req.method !== (download || path === "/v2/return" ? "GET" : "POST"))
           return json({ error: "method" }, 405);
         if (!configured) return json({ error: "not_configured" }, 503);
         if (path.startsWith("/lab/")) return await relay(req, env, path);
@@ -325,7 +332,7 @@ export function makeService(keys) {
           sessionCookie,
           headers,
         });
-        if(download)return pilot.certificate(download[1]);
+        if (download) return pilot.certificate(download[1]);
         if (path === "/begin") return await begin(req, env, pilot);
         if (path === "/v2/confirm" || path === "/v2/return")
           return await pilot.finish(path, cookie(req, cookieName));

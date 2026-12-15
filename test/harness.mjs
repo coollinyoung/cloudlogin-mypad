@@ -41,6 +41,7 @@ export function fixture(testOrigin = site, schoolOrigin = school) {
       const statement = (args) => ({
         bind: (...params) => statement(params),
         first: async () => stmt.get(...args),
+        all: async () => ({results:stmt.all(...args)}),
         run: async () => ({ meta: stmt.run(...args) }),
       });
       return statement([]);
