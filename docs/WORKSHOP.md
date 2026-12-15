@@ -1,13 +1,13 @@
-# MyPad 共用登入版 v1.0.3｜30 分鐘教師研習
+# MyPad 共用登入版 v1.0.4｜30 分鐘教師研習
 
 **校園裡，哪裡最涼快？** 兩人一組，體驗教師出題、學員貼文、同儕留言。結束時，每組帶回一個能用在自己課堂的提問，以及一種能讓學生提出證據的方法。
 
-[11 頁講師簡報](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.3/MyPad-Workshop-1.0.3.pptx) · [學校部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.3/MyPad-School-Login-1.0.3.zip) · [資訊組手冊](SCHOOL-ROLLOUT.md) · [教師操作](WINDOWS-PILOT.md)
+[11 頁講師簡報](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-Workshop-1.0.4.pptx) · [學校部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-School-Login-1.0.4.zip) · [資訊組手冊](SCHOOL-ROLLOUT.md) · [教師操作](WINDOWS-PILOT.md)
 
 ## 研習前一天
 
 1. 主辦學校向服務維運者取得 IT 碼。資訊組啟用管理電腦，私下給每台 Windows x64 教師主機一組 PC 碼。已登記的主機沿用原設定。啟用碼有效 24 小時，請配合安裝時間核發。
-2. 確認參與教師能使用受邀成人 Google 帳號或新北市教育帳號。各校無須另申請 OAuth。Google 仍限受邀成人，未獲邀且沒有新北帳號的教師可參加小組討論，由已登入的成員代為貼文，請勿共用密碼。
+2. 各校教師可使用個人 Google 帳號、學校 Google Workspace 帳號或新北市教育帳號。免事先邀請，無須另申請 OAuth。先用[共用登入站](https://mypad-login-lab.pages.dev/)驗證 Google 帳號。若學校帳號受限，請展開「學校帳號被擋？」交資訊組處理。研習當天仍須從講師提供的看板碼進入。
 3. 選擇平板能連線的教師主機 IP，確認校方網路允許連到主機 TCP 8943，兩端都能上網。在「HTTPS 連線」核對現場憑證名稱、有效期限及完整 SHA-256 指紋。依校方政策處理信任，先驗證一台 iPad，再由資訊組派送。遇到憑證警告先停下來查明原因。
 4. **全新教室由講師本人在 Windows 主機第一個完成登入。** 在「我的看板」確認授課教師身分及預設看板。若用既有教室，先確認原本的授課教師。用研習專用看板，避免投影真實班級資料。啟用碼、帳號名單和憑證設定請勿投影。
 

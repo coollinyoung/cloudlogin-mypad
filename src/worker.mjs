@@ -1,5 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { html, info, notice } from "./view.mjs";
+import { html, info, notice, workspaceHelp } from "./view.mjs";
 import { schoolFlow, safe } from "./schools.mjs";
 import { registry } from "./registry.mjs";
 
@@ -150,7 +150,7 @@ async function begin(req, env, pilot) {
       safe(schoolDisplay(h.school)) +
       "</strong> · " +
       safe(roomDisplay(h.label)) +
-      "<br>請使用獲准的成人帳號。確認後才會將基本身分交回這部校內主機。</aside>";
+      "<br>請核對學校與教室。您確認身分後，本站才會把基本資料交回這部教師主機。</aside>";
   } else if (pair !== null) {
     if (!tokenRE.test(pair)) return fail();
     const claim = await run(
@@ -180,10 +180,10 @@ async function begin(req, env, pilot) {
   return page(
     "選擇 Google 帳號",
     school +
-      `<p>點選 Google 按鈕，在同一個分頁完成驗證。請於五分鐘內完成。</p>
+      `<p>各校教師免事先邀請。請用自己的個人 Google 帳號或學校 Google Workspace 帳號，在五分鐘內完成驗證。</p>
  <div id="g_id_onload" data-client_id="${env.GOOGLE_CLIENT_ID}" data-login_uri="${env.PUBLIC_ORIGIN}/auth/google/callback" data-nonce="${nonce}" data-ux_mode="redirect" data-auto_prompt="false" data-auto_select="false" data-itp_support="false"></div>
  <div class="g_id_signin" data-size="large" data-theme="outline" data-shape="pill" data-text="signin_with" data-locale="zh_TW"></div>
- <aside>沒有出現按鈕？請確認能連線到 Google。若 Google 顯示學校政策限制，請聯絡資訊組核對 MyPad 的 Google 登入權限。也可回原分頁取消，再選擇新北登入。</aside>`,
+ <aside>學校帳號須符合校方政策。沒有出現按鈕時，請確認能連線到 Google。從看板來的教師也可回原分頁取消，再選新北市教育帳號。</aside>${workspaceHelp(env.GOOGLE_CLIENT_ID)}`,
     200,
     sessionCookie(flow, ttl),
     '<script src="https://accounts.google.com/gsi/client?hl=zh_TW" async defer></script>',
@@ -287,11 +287,11 @@ export function makeService(keys) {
         if (req.method === "GET" && path === "/") {
           return page(
             "Google 帳號登入",
-            `<p>要進入「我的看板」，請先掃描老師提供的看板碼或開啟學校的看板網址。</p>` +
+            `<p>MyPad 讓教師與學員在同一面看板分享作品、提問與留言。各校教師可用個人 Google 帳號或學校 Google Workspace 帳號，<strong>免事先邀請</strong>。學校帳號仍依校方政策使用。</p>` +
               (configured
                 ? '<form action="/begin" method="post"><input type="hidden" name="mode" value="direct"><button>驗證 Google 帳號</button></form>'
                 : '<aside role="status"><strong>共用登入服務已連線</strong><br>Google 登入尚未啟用。請聯絡學校資訊組。</aside>') +
-              notice,
+              notice + (configured ? workspaceHelp(env.GOOGLE_CLIENT_ID) : ""),
           );
         }
         if (/^\/v3\/(manager|activate|invite|list|disable)$/.test(path)) {

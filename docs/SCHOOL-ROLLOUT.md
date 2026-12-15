@@ -1,6 +1,6 @@
 # MyPad 共用登入版｜學校啟用與 iPad 集中部署
 
-Windows x64 1.0.3　·　Google 入口目前僅限受邀成人
+Windows x64 1.0.4　·　各校教師使用個人 Google 或學校 Google Workspace 帳號，免事先邀請
 
 學校沿用共用站的 Google 登入用戶端，不需要自建 Google Cloud 專案、填寫 OAuth 密鑰或設定回呼網址。新北市教育帳號仍走原有新北服務。Google 入口只處理基本身分，沒有要求 Drive 權限。個人 Google 和學校 Workspace 可從同一入口開始，學校的第三方應用程式政策仍適用。[Google 應用程式使用對象與測試政策](https://support.google.com/cloud/answer/15549945)
 
@@ -11,9 +11,18 @@ Windows x64 1.0.3　·　Google 入口目前僅限受邀成人
 | 平板管理員 | 該教室的公開憑證、描述檔及核對清單 | 確認學校、IP 和指紋，先派給一台，測試後再派給同組。 |
 | 研習學員 | 受管 iPad 上的看板捷徑或看板 QR Code | 用 Safari 測試 Google，登出後改測新北。無須取得 IT 或 PC 碼。 |
 
+## 學校帳號登入受阻
+
+1. 研習前開啟 [MyPad 共用登入站](https://mypad-login-lab.pages.dev/)，按「驗證 Google 帳號」。看到「Google 登入驗證成功」即完成帳號檢查。這一步不會占用首位教師資格。要參與課程，請從教師主機的看板碼或校內網址登入。
+2. 若出現 admin_policy_enforced 或 access_not_configured，請展開登入站首頁的「學校帳號被擋？給資訊組的說明」。將公開用戶端 ID 與錯誤代碼交給學校 Workspace 管理員核對。請勿傳送密碼、驗證碼、Cookie 或完整回傳網址。
+3. 管理員請依校方政策核對教師所屬群組或組織單位能否使用這個網頁應用程式的 Google 基本登入。無須信任所有應用程式、開放 Drive 或 Gmail，也不用把教師信箱逐一寄給 MyPad。學校的存取規則仍然有效。
+4. 若個人與學校帳號都出現 origin_mismatch、redirect_uri_mismatch 或 invalid_client，請交由共用登入站維運者核對設定。若首頁成功但看板沒有登入，保留看板原分頁並按「接回登入」，另核對主機連線和憑證。使用新北市教育帳號者可從看板直接選原有入口。
+
+[Google 登入錯誤說明](https://support.google.com/accounts/answer/16668185?hl=zh-Hant) · [Google 基本登入的名單例外](https://support.google.com/cloud/answer/15549945?hl=zh-Hant)
+
 ## 更新既有主機
 
-v1.0.0 與更早版本首次需覆蓋安裝。從 v1.0.1 起，啟動器左側提供「軟體更新」。請按「檢查更新」，若有新版本，先下載，等下課停止看板並備份後再安裝。亦可從 [GitHub 正式發布頁](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.3) 下載。
+v1.0.0 與更早版本首次需覆蓋安裝。從 v1.0.1 起，啟動器左側提供「軟體更新」。請按「檢查更新」，若有新版本，先下載，等下課停止看板並備份後再安裝。亦可從 [GitHub 正式發布頁](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.4) 下載。
 
 停止看板並關閉舊程式，使用同一個 Windows 帳戶覆蓋安裝，從「MyPad 共用登入版」捷徑開啟。已啟用的主機保留教室與課程。舊版簽發的有效憑證仍顯示原始名稱，請照實核對指紋，新簽發的憑證使用 `MyPad School CA`。只因程式升級無須更換憑證或重發啟用碼。
 
@@ -54,7 +63,7 @@ v1.0.0 與更早版本首次需覆蓋安裝。從 v1.0.1 起，啟動器左側�
 1. 先核對 Windows 啟動器「HTTPS 連線」的 SHA-256 指紋、效期與檔案內容。根憑證會影響裝置的 SSL 信任，只能派給核准的裝置。無法獨立核對指紋時請勿安裝。共用登入版的描述檔未簽章，若校方平台要求簽署，請由資訊組依政策處理。
 2. **已有 MDM**　先指派一台 iPad 做設定測試。使用平台的自訂設定描述檔功能匯入 `MyPad-iPad.mobileconfig`。公網全班模式只派送根憑證，不要把當次入口寫進捷徑。內網描述檔另含網頁捷徑。若平台禁止自訂描述檔，可使用憑證功能匯入 `.cer`。
 3. **使用 Apple Configurator**　由資訊組在 Mac 選取受管 iPad，加入本次描述檔。經 MDM 或 Apple Configurator 安裝的憑證承載可自動取得 SSL 信任。一般 Safari 手動下載時仍須手動設定信任。[Apple 憑證信任說明](https://support.apple.com/zh-tw/102390) · [手動掃碼操作](WINDOWS-PILOT.md)
-4. 掃描 Windows 端的看板碼，或從內網捷徑開啟 Safari，應直達該主機的「我的看板」雙登入入口。若預設瀏覽器不同，請以 Safari 開啟同一網址。核對沒有 HTTPS 警告。用受邀成人 Google 帳號登入，保留原分頁，必要時按「接回登入」。登出 MyPad，改用新北市教育帳號，核對兩次皆為正確身分。
+4. 掃描 Windows 端的看板碼，或從內網捷徑開啟 Safari，應直達該主機的「我的看板」雙登入入口。若預設瀏覽器不同，請以 Safari 開啟同一網址。核對沒有 HTTPS 警告。用教師本人的個人或學校 Google 帳號登入，保留原分頁，必要時按「接回登入」。登出 MyPad，改用新北市教育帳號，核對兩次皆為正確身分。
 5. 完成單機驗收後，再指派到已核准的教室裝置群組。每個主機使用獨立識別碼，可在同一批 iPad 並存不同教室。請勿將 MyPad 憑證列為全校預設信任。程式未取得學校 MDM 密鑰，也不會直接操控 iPad。
 6. 更換 IP、模式或憑證時，請重新匯出並在 MDM 更新原設定。內網和公網描述檔使用不同識別碼，切換時移除已停用的描述檔，確認舊根憑證已移除。停用服務或主機遺失時，停用共用站權限、停止看板、登出使用者，並從受管裝置移除相關描述檔或單獨派送的憑證及捷徑。停用主機不會移除 iPad 信任設定或清除教室資料。
 

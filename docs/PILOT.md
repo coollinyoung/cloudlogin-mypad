@@ -2,13 +2,13 @@
 
 新學校請優先使用[資訊組核發教室啟用碼與 MDM 部署](SCHOOL-ROLLOUT.md)。後文的固定主機登記方式保留給舊版或命令列環境。新增校方與教室授權時，D1 另存代號、標籤、金鑰及啟用碼的雜湊與啟停狀態。登記紀錄獨立於五分鐘的登入請求。
 
-使用 Windows 安裝程式的老師請讀 [iPad 操作說明](WINDOWS-PILOT.md)。以下為維運人員的固定網址主機與命令列流程。Windows v1.0.3 會自行準備 HTTPS。全新教室由講師在教師主機先登入，首個成功登入的帳號會成為授課教師。之後才開放學員看板碼。下方認領連結僅適用於命令列主機。請勿同時在同一 IP、連接埠啟動兩個服務。
+使用 Windows 安裝程式的老師請讀 [iPad 操作說明](WINDOWS-PILOT.md)。以下為維運人員的固定網址主機與命令列流程。Windows v1.0.4 會自行準備 HTTPS。全新教室由講師在教師主機先登入，首個成功登入的帳號會成為授課教師。之後才開放學員看板碼。下方認領連結僅適用於命令列主機。請勿同時在同一 IP、連接埠啟動兩個服務。
 
 ## 校方準備
 
 Windows 主機若已有核准的真實 IP，請使用[公網全班掃碼流程](WINDOWS-PILOT.md#指定電腦的真實-ip)。以下固定內網和命令列設定只適用於舊版命令列主機。
 
-- 先取得校方同意，由資訊組指定測試教師、主機固定內網 IPv4、連接埠及准許的教學網段。只使用受邀成人測試帳號與合成教材。
+- 先取得校方同意，由資訊組指定測試教師、主機固定內網 IPv4、連接埠及准許的教學網段。驗收請使用成年教師本人的帳號與合成教材。
 - 平板要能連到教師主機，並信任該內網 IP 的 HTTPS 憑證。請檢查 Wi-Fi 裝置隔離及 Windows 防火牆。不要將校內服務開放到公網，不要略過憑證警告。
 - Google 路徑需要瀏覽器可連線到登入站及 Google，教師主機可向登入站發出 HTTPS 請求。新北路徑需要瀏覽器及主機能連到新北官方服務。Workspace 若受限制，請資訊組核對 MyPad Login Lab 網頁用戶端的基本登入權限。
 - 由維運方管理共用 Google 用戶端。學校取得的是本機專用註冊檔，教師無須申請 Google OAuth 或提供密碼。共用登入版不提供 Google Drive 備份。Windows 啟動器可手動檢查、下載及確認安裝更新。
@@ -44,7 +44,7 @@ node tools/teacher.mjs school-a-01 revoke 'google:替換成64位識別碼'
 下列操作僅限共用登入站維運人員。請勿變更其他版本的部署。
 
 1. 在獨立 Cloudflare Pages 專案 `mypad-login-lab` 使用 D1 綁定 `DB`。已有設定時保留受管的 `wrangler.jsonc` 和原登記表。首次建置才複製 `wrangler.example.jsonc`，填入測試用 D1 ID 和 Google 網頁用戶端 ID。檔案請保持標準 JSON。第一階段舊版配對的選用設定 `LAB_KEY_SHA256` 及其本機密鑰需另行安全保管。
-2. Google 測試專案使用外部測試模式及 [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)。來源為 `https://mypad-login-lab.pages.dev`，固定 POST 回傳網址為 `https://mypad-login-lab.pages.dev/auth/google/callback`。服務以 Google 公鑰驗證身分，這條路徑不需要在教師主機放置 Google 用戶端密鑰。
+2. 現行 Google 專案目標對象為外部，發布狀態為測試。此站只用基本登入，依 [Google 的基本登入例外](https://support.google.com/cloud/answer/15549945?hl=zh-Hant) 無須加入測試名單。若日後要求其他 OAuth 範圍，需重新評估。校方 Workspace 政策仍適用。跨校全面正式部署前請依 [OAuth 政策](https://developers.google.com/identity/protocols/oauth2/policies) 備妥獨立正式環境與品牌、網域驗證，切勿將測試狀態描述為 Google 已核准正式發布。驗證採用 [Google Identity Services](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)。來源為 `https://mypad-login-lab.pages.dev`，固定 POST 回傳網址為 `https://mypad-login-lab.pages.dev/auth/google/callback`。服務以 Google 公鑰驗證身分，這條路徑不需要在教師主機放置 Google 用戶端密鑰。
 3. 核對學校與主機後，為每一台建立不同代號。以下為示例，並未登記真實校園。
 
 ```powershell

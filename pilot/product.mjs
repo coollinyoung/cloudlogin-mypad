@@ -1,4 +1,4 @@
-export const version = "1.0.3";
+export const version = "1.0.4";
 export const productName = "MyPad 共用登入版";
 
 // Only translate the two original factory defaults at presentation time.

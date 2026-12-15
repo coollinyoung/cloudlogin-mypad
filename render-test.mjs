@@ -33,8 +33,10 @@ try {
     } finally {
       await p.screenshot({ path: "results/sign-in-" + size + ".png" });
     }
+    await p.locator("#workspace summary").click();
+    assert.ok(await p.locator("#workspace code").isVisible());
     const ui = await p.evaluate(() => {
-      const rects = [...document.querySelectorAll("iframe, footer a")]
+      const rects = [...document.querySelectorAll("iframe, footer a, summary, details code")]
         .filter((e) => e.clientWidth && e.clientHeight)
         .map((e) => e.getBoundingClientRect());
       return {

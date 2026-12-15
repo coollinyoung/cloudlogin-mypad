@@ -15,7 +15,7 @@ const old = "\u8a66\u8fa6";
 const visible = (text) =>
   assert.doesNotMatch(
     text,
-    /\u8a66\u8fa6|獨立測試|限成人測試|登入測試|待測試|測試首頁|0\.5\.0-beta|1\.0\.44-login/,
+    /\u8a66\u8fa6|獨立測試|受邀|限成人測試|登入測試|待測試|測試首頁|0\.5\.0-beta|1\.0\.44-login/,
   );
 const read = (f) => readFileSync(f, "utf8");
 

@@ -11,7 +11,7 @@ p{margin:14px 0 22px;color:#456076}a{color:#125770;text-underline-offset:4px}foo
 footer a{display:flex;align-items:center;min-height:44px}form{margin:0;display:grid;gap:12px}button,.action{background:#106559;color:#fff;display:block;width:100%;font:inherit;font-weight:600;border:none;text-align:center;border-radius:13px;padding:14px 10px;text-decoration:none;cursor:pointer;min-height:48px}
 :focus-visible{outline:3px solid #bf6900;outline-offset:3px}button:disabled{opacity:.55;cursor:wait}
 aside{font-size:15px;line-height:1.65;padding:14px 16px;border-radius:12px;background:#eff5f8;color:#3e5a71;margin-top:18px}
-.g_id_signin{min-height:48px}strong{color:#096456}output{display:block;margin-top:14px}
+details{font-size:15px;color:#344e64;margin-top:16px}summary{cursor:pointer;min-height:44px;padding:10px 0;color:#125770;font-weight:600}details p{margin:6px 0 10px}details code{display:block;background:#edf5f6;padding:10px;border-radius:8px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}.g_id_signin{min-height:48px}strong{color:#096456}output{display:block;margin-top:14px}
 `;
 export function html(title, content, head = "") {
   return `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -22,14 +22,23 @@ export function html(title, content, head = "") {
 export const info = {
   "/privacy": [
     "隱私權政策",
-    `<p>目前 Google 入口僅供受邀的成人帳號使用。從本站首頁開始只驗證 Google 登入，不建立校內帳號。從學校看板開始時，本站會先顯示學校與帳號，確認後才把加密的 Google 識別碼、姓名與信箱交回該校教師主機，用於登入或連結校內帳號。主機會保存教學身分與參與紀錄。請聯絡校方管理員要求查詢或刪除。</p>
+    `<p>各校教師可使用自己的個人 Google 帳號或學校 Google Workspace 帳號，免事先邀請。學校帳號仍依該校管理政策使用。從本站首頁開始只驗證 Google 登入，不建立校內帳號。從學校看板開始時，本站會先顯示學校與帳號，確認後才把加密的 Google 識別碼、姓名與信箱交回該校教師主機，用於登入或連結校內帳號。主機會保存教學身分與參與紀錄。請聯絡校方管理員要求查詢或刪除。</p>
     <p>本站不收密碼、不存 Google 權杖或使用者剖面、不讀取 Drive。臨時 Cookie 保存流程識別和加密結果，最長五分鐘。D1 中的登入請求包含主機代號、校內來源網址、臨時公鑰、隨機識別碼、雜湊、期限和狀態，五分鐘後失效，下一次建立同類請求時清理。</p>
     <p>提供短效憑證下載時，D1 暫存公開根憑證和下載碼雜湊，連結十分鐘後失效，逾期紀錄在下次上傳時清理。主機登記另保存學校、教室名稱、代號、憑證雜湊、啟用及停用狀態，留存至維運人員依校方要求移除。請勿以個人姓名命名教室。網路服務商仍可能依各自政策處理連線資訊。</p>
     <p>經核准使用公網 IP 的主機，共用登入服務另保存主機代號與指定的 IPv4，供偵測、啟動及運作期間核對。取消核准時由維運人員移除。核對授權時不會上傳整份網卡清單或指定的 iPad 位址。</p>`,
   ],
   "/terms": [
     "使用條款",
-    `<p>此 Google 登入服務目前僅限受邀成人使用。請使用自己的帳號，勿使用學生帳號或向本站上傳教材。從本站首頁驗證帳號不會登入學校看板。</p><p>您可以隨時停止。服務可能因調整或額度限制而暫停。請勿轉傳校內連線網址。使用共用裝置後，請離開 Google 帳號。</p>`,
+    `<p>此入口供各校成人教師參加研習，免事先邀請。請使用本人的個人 Google 帳號或學校 Google Workspace 教師帳號，遵守校方政策。請勿使用學生帳號或向本站上傳教材。從本站首頁驗證帳號不會登入學校看板。</p><p>您可以隨時停止。服務可能因調整或額度限制而暫停。請勿轉傳校內連線網址。使用共用裝置後，請離開 Google 帳號。</p>`,
   ],
 };
-export const notice = `<aside>此頁僅驗證 Google 帳號，限受邀成人使用。驗證不會開啟班級看板或授權 Google Drive。</aside>`;
+export const notice = `<aside>本頁只驗證帳號，不會開啟班級看板或授權 Google Drive。參加研習請從講師提供的看板碼或網址登入。</aside>`;
+
+// This is the public identifier already embedded in the Google sign-in button.
+// Only pass the configured, validated web client ID, never a login URL or token.
+export function workspaceHelp(clientId) {
+  return `<details id="workspace"><summary>學校帳號被擋？給資訊組的說明</summary>
+  <p>如果 Google 顯示 admin_policy_enforced 或 access_not_configured，請由學校的 Google Workspace 管理員依校方規定，核對教師能否用 Google 帳號登入 MyPad。</p>
+  <p>請提供錯誤代碼與下方的公開用戶端 ID。只需基本登入，無須開放 Gmail、Drive 或其他應用程式。請勿傳送密碼、驗證碼或完整登入網址。</p>
+  <code>${clientId}</code></details>`;
+}

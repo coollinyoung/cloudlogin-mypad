@@ -151,7 +151,7 @@ for (const engine of [
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
         firstTeacher: true,
-        version: "1.0.3",
+        version: "1.0.4",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -200,7 +200,7 @@ for (const engine of [
         }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.3",
+            launcherVersion: "1.0.4",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -388,7 +388,7 @@ for (const engine of [
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
       assert.match(await page.innerText("#updateStatus"), /尚無公開/);
-      assert.equal(await page.innerText("#installedVersion"), "v1.0.3");
+      assert.equal(await page.innerText("#installedVersion"), "v1.0.4");
       assert.ok(await page.isHidden("#updateDownload"));
       await layout();
       if (engine === "webkit")
