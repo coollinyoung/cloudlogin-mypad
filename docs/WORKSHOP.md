@@ -20,7 +20,7 @@
 
 **校園裡，哪裡最涼快？** 兩人一組，體驗教師出題、學員貼文、同儕留言。結束時，每組帶回一個能用在自己課堂的提問，以及一種能讓學生提出證據的方法。
 
-[Windows 正式版下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/latest) · [資訊組手冊](SCHOOL-ROLLOUT.md) · [教師操作](WINDOWS-PILOT.md)
+[完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip) · [Windows 正式版與校驗碼](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.5) · [資訊組手冊](SCHOOL-ROLLOUT.md) · [教師操作](WINDOWS-PILOT.md)
 
 ## 研習前一天
 

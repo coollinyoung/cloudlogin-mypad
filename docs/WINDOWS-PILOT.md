@@ -6,7 +6,7 @@ Windows x64 1.0.5　·　各校教師使用個人 Google 或學校 Google Worksp
 
 ## 一、老師在 Windows 開啟 MyPad
 
-1. 從本機部署包取得 MyPad-School-Login-Setup-1.0.5-x64.exe 和 SHA256.txt，核對後安裝。點兩下藍底白色 M 的「MyPad」捷徑，確認頂端標題為「MyPad登入」。在「使用說明」按「開啟教師研習簡報」，或直接用瀏覽器開啟 MyPad-Workshop.html。這份校內安裝檔尚未簽章，若校方限制安裝，請資訊組協助。若標題仍顯示舊名稱，請先核對左下角版號，於課後備份並更新。
+1. 下載 [MyPad v1.0.5 完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip) 或 [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-Setup-1.0.5-x64.exe)，依 [SHA256.txt](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/SHA256.txt) 核對後安裝。點兩下藍底白色 M 的「MyPad」捷徑，確認頂端標題為「MyPad登入」。在「使用說明」按「開啟教師研習簡報」，或直接用瀏覽器開啟 MyPad-Workshop.html。這份 Windows 安裝檔尚未簽章，若校方限制安裝，請資訊組協助。若標題仍顯示舊名稱，請先核對左下角版號，於課後備份並更新。
 2. 已顯示「此電腦已登記」就能繼續。新電腦請貼上資訊組提供的 PC 啟用碼，按「啟用這台電腦」。每個碼限一台 Windows 使用者環境。安裝檔不含授權，也不用輸入 Google 用戶端密鑰或重新申請 OAuth。
 3. Windows 與 iPad 要接到可互通的校內網路，且兩端都可上網。按「重新偵測」，在 **教學空間 → 選擇教師主機的 IP** 點選 iPad 可連到的位址。同一張網卡有多個 IPv4 時會分開列出。首次偵測若只有一個內網選項且沒有其他可選位址，程式會預選。以後會記住上次成功使用的內網網卡、IP 和網段長度。若原位址消失，須重新指定。
 4. 若選擇教師主機的「真實IP」，全班學生使用同一個看板碼，畫面不會要求輸入學生 IP。若使用一般內網，請將「進階設定」內的「限定一台 iPad」留空，預設範圍為同一子網，最多 /24。內網的單台限制只供個別測試。

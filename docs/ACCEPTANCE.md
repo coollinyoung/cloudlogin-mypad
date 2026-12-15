@@ -8,7 +8,9 @@ Windows 安裝程式的產品名稱、桌面與開始功能表捷徑、左側品
 
 舊版更新器依既有命名尋找 MyPad-School-Login-Setup-1.0.5-x64.exe，因此保留安裝檔名格式、原安裝識別碼、教室資料路徑與登入站網址。升級前停止看板、備份並關閉啟動器，使用原 Windows 帳戶覆蓋安裝。請勿移除舊資料或重設教師。
 
-本次工作涵蓋程式碼、教師教材、文件與 Windows 本機建置。正式版請查看 [GitHub Releases](https://github.com/coollinyoung/cloudlogin-mypad/releases/latest)。
+[v1.0.5 正式發布與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.5) · [Windows 安裝檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-Setup-1.0.5-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip) · [HTML](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-Workshop.html) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-Workshop-1.0.5.pptx) · [SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/SHA256.txt)
+
+發布頁記錄正式上線後的下載結果與更新測試範圍。下列本機驗收使用隔離環境，未變更校內資料。
 
 ### v1.0.5 本機驗收
 

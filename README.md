@@ -2,21 +2,25 @@
 
 講師用一台 Windows 電腦開課，學員用 iPad 的 Safari 或電腦瀏覽器加入。看板與作品保存在教師主機，登入需連網。
 
+## [MyPad v1.0.5 正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.5)
+
+[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-Setup-1.0.5-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip) · [SHA-256 校驗碼](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/SHA256.txt)
+
+第一次部署請將 ZIP 完整解壓縮，開啟 `START-HERE.html`。安裝程式未簽章，請依學校規範核對 SHA-256。只要參加研習的學員可直接用瀏覽器加入，不必安裝主機程式。
+
 ## 教師研習與操作說明
 
-[下載 50 頁 HTML 功能教學](https://github.com/coollinyoung/cloudlogin-mypad/raw/refs/heads/main/docs/MyPad-Workshop.html) · [下載 11 頁 PowerPoint 快速導覽](https://github.com/coollinyoung/cloudlogin-mypad/raw/refs/heads/main/docs/MyPad-Workshop-1.0.5.pptx) · [30 分鐘教案](docs/WORKSHOP.md)
+[下載 50 頁 HTML 功能教學](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-Workshop.html) · [下載 11 頁 PowerPoint 快速導覽](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-Workshop-1.0.5.pptx) · [30 分鐘教案](docs/WORKSHOP.md)
 
 **v1.0.5** 的桌面和開始功能表捷徑叫做「MyPad」，圖示是亮藍底、白色 M 和淺藍圓點。開啟後，視窗最上方顯示「MyPad登入」。教師研習是課程名稱。
 
 下載 HTML 後用瀏覽器開啟，也可以在新版主程式選「使用說明 → 開啟教師研習簡報」。第 19 頁可比較五種看板版面。簡報能離線閱讀，使用外部服務時仍須連網。
 
-## Windows 安裝下載
+## 升級到 v1.0.5
 
-本頁的程式碼與教材已更新至 v1.0.5。正式安裝程式請以 [GitHub Releases](https://github.com/coollinyoung/cloudlogin-mypad/releases/latest) 為準。v1.0.4 的視窗與捷徑仍使用較早的名稱，單獨下載簡報不會更新已安裝的程式。
+v1.0.1 至 v1.0.4 請選「軟體更新 → 檢查更新 → 下載更新」。課後先停止看板並備份教室資料，再選「安裝更新」。v1.0.0 及更早版本請直接下載安裝程式。使用相同 Windows 帳戶覆蓋安裝，保留原主機登記、教室和憑證。若已下載舊版，請先重新檢查更新。
 
-**v1.0.4 公開下載為 [學校部署包 ZIP](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-School-Login-1.0.4.zip)**，完整解壓縮後開啟 `START-HERE.html`。內含 Windows x64 安裝程式、11 頁講師簡報、部署與研習手冊。安裝檔未簽章，請依校方規範核對 [SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/SHA256.txt)。
-
-[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.4/MyPad-School-Login-Setup-1.0.4-x64.exe) · [v1.0.4 發布紀錄](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.4)
+[歷次發布](https://github.com/coollinyoung/cloudlogin-mypad/releases) · [下載與更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.5) · [升級操作](docs/WINDOWS-PILOT.md#軟體更新)
 
 ## 各校教師如何加入
 
