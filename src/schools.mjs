@@ -1,0 +1,303 @@
+import { CompactEncrypt, importJWK } from "jose";
+export const safe = (s) =>
+  String(s).replace(
+    /[<>"'&]/g,
+    (c) =>
+      ({ "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "&": "&amp;" })[
+        c
+      ],
+  );
+const proof = /^[a-zA-Z0-9_-]{43}$/;
+const stamp = () => Math.floor(Date.now() / 1000);
+const cookieKey = "__Host-mypad_result";
+const sealedCookie = (s, age) =>
+  cookieKey +
+  "=" +
+  s +
+  "; Max-Age=" +
+  age +
+  "; HttpOnly; Secure; Path=/; SameSite=Lax";
+const aes = { alg: "ECDH-ES", enc: "A256GCM" };
+const purpose = { login: "登入", link: "連結帳號", owner: "認領教學空間" };
+const change = async (db, q, ...args) =>
+  (
+    await db
+      .prepare(q)
+      .bind(...args)
+      .run()
+  ).meta.changes === 1;
+const find = (db, q, ...args) =>
+  db
+    .prepare(q)
+    .bind(...args)
+    .first();
+export function schoolFlow({
+  env,
+  req,
+  cookie,
+  form,
+  random,
+  digest,
+  page,
+  json,
+  fail,
+  sessionCookie,
+  headers,
+}) {
+  const db = env.DB;
+  // Registration is entirely server-side. A LAN host never supplies its own display label or a return URL.
+  function host(id) {
+    const h = JSON.parse(env.PILOT_HOSTS || "[]").find(
+      (x) => x.id === id && x.enabled === true,
+    );
+    if (
+      !h ||
+      !h.school ||
+      !proof.test(h.hash) ||
+      !/^https:\/\/[^/]+$/.test(h.origin) ||
+      new URL(h.origin).origin !== h.origin
+    )
+      return null;
+    return h;
+  }
+  const expire = () =>
+    db.prepare("DELETE FROM pilot WHERE expires <= ?").bind(stamp()).run();
+  const verifyHost = async () => {
+    const h = host(req.headers.get("X-MyPad-Host"));
+    const token = req.headers
+      .get("authorization")
+      ?.match(/^Bearer ([\w-]{43})$/)?.[1];
+    return h && token && (await digest(token)) === h.hash ? h : null;
+  };
+  const missing = () => json({ error: "invalid_or_expired" }, 410);
+  async function api(path) {
+    const h = await verifyHost();
+    if (!h) return json({ error: "host_denied" }, 403);
+    const f = await form(req);
+    if (!f) return json({ error: "format" }, 400);
+    if (path === "/v2/create") {
+      const mode = f.get("mode"),
+        binding = f.get("binding"),
+        x = f.get("x"),
+        y = f.get("y");
+      if (
+        !Object.hasOwn(purpose, mode) ||
+        !proof.test(binding) ||
+        !proof.test(x) ||
+        !proof.test(y) ||
+        h.origin !== f.get("origin")
+      )
+        return json({ error: "invalid_request" }, 400);
+      const publicKey = { kty: "EC", crv: "P-256", x, y };
+      try {
+        await importJWK(publicKey, aes.alg);
+      } catch {
+        return json({ error: "invalid_key" }, 400);
+      }
+      await expire();
+      const id = random(),
+        launch = random(),
+        claim = random(),
+        expires = stamp() + 300;
+      await change(
+        db,
+        "INSERT INTO pilot(id,host,registration,launch,claim,binding,purpose,pub,expires) VALUES(?,?,?,?,?,?,?,?,?)",
+        id,
+        h.id,
+        await digest(JSON.stringify(h)),
+        await digest(launch),
+        await digest(claim),
+        binding,
+        mode,
+        JSON.stringify(publicKey),
+        expires,
+      );
+      return json({ id, launch, claim, expires });
+    }
+    const id = f.get("id"),
+      claim = f.get("claim"),
+      binding = f.get("binding");
+    if (!proof.test(id) || !proof.test(claim) || !proof.test(binding))
+      return missing();
+    const args = [
+      id,
+      h.id,
+      await digest(JSON.stringify(h)),
+      await digest(claim),
+      binding,
+      stamp(),
+    ];
+    const match =
+      "DELETE FROM pilot WHERE id=? AND host=? AND registration=? AND claim=? AND binding=? AND expires>?";
+    if (path === "/v2/cancel")
+      return (await change(db, match, ...args))
+        ? json({ cancelled: true })
+        : missing();
+    const receipt = f.get("receipt");
+    if (!proof.test(receipt)) return missing();
+    // Verify the exact encrypted result (including its ephemeral key) before local decryption.
+    return (await change(
+      db,
+      match + " AND stage='approved' AND receipt=?",
+      ...args,
+      receipt,
+    ))
+      ? json({ verified: true })
+      : missing();
+  }
+  async function registered(row) {
+    if (!row) return null;
+    const h = host(row.host);
+    return h && row.registration === (await digest(JSON.stringify(h)))
+      ? h
+      : null;
+  }
+  async function launch(code, flow) {
+    if (!proof.test(code)) return null;
+    const r = await find(
+      db,
+      "SELECT * FROM pilot WHERE launch=? AND stage='new' AND expires>?",
+      await digest(code),
+      stamp(),
+    );
+    const h = await registered(r);
+    if (
+      !h ||
+      !(await change(
+        db,
+        "UPDATE pilot SET flow=?,stage='started' WHERE id=? AND stage='new' AND expires>?",
+        flow,
+        r.id,
+        stamp(),
+      ))
+    )
+      return null;
+    return h;
+  }
+  const query = (flow) =>
+    find(
+      db,
+      "SELECT * FROM pilot WHERE flow=? AND stage='started' AND expires>?",
+      flow,
+      stamp(),
+    );
+  async function preview(row, payload, flow) {
+    const h = await registered(row);
+    if (!h || !/^[\x21-\x7e]{1,255}$/.test(payload.sub)) return fail(403);
+    const email =
+      typeof payload.email === "string" && payload.email.length <= 254
+        ? payload.email
+        : "";
+    const name =
+      typeof payload.name === "string"
+        ? Array.from(payload.name).slice(0, 80).join("")
+        : "";
+    const profile = { sub: payload.sub, name, email };
+    const data = {
+      id: row.id,
+      host: h.id,
+      origin: h.origin,
+      binding: row.binding,
+      mode: row.purpose,
+      expires: row.expires,
+      profile,
+    };
+    const pub = await importJWK(JSON.parse(row.pub), aes.alg);
+    const box = await new CompactEncrypt(
+      new TextEncoder().encode(JSON.stringify(data)),
+    )
+      .setProtectedHeader(aes)
+      .encrypt(pub);
+    if (
+      box.length > 3600 ||
+      !(await change(
+        db,
+        "UPDATE pilot SET stage='confirm', receipt=? WHERE id=? AND stage='started' AND expires>?",
+        await digest(box),
+        row.id,
+        stamp(),
+      ))
+    )
+      return fail(410);
+    return page(
+      "確認登入的學校與帳號",
+      `<p><strong>${safe(h.school)}</strong><br>${safe(h.label)} · ${purpose[row.purpose]}</p>
+   <p>${safe(name)}<br>${safe(email)}</p>
+   <aside>只有自己剛在這台裝置發起登入，且學校和帳號都正確時，才按確認。校內試辦主機將收到帳號識別碼、姓名和電子郵件。不會授權 Google Drive。</aside>
+   <form method="post" action="/v2/confirm" style="margin-top:18px"><input type="hidden" name="csrf" value="${await digest("approve:" + flow)}">
+   <button name="choice" value="yes">確認並回到我的看板</button><button name="choice" value="no" style="background:#536779">取消這次登入</button></form>`,
+      200,
+      sealedCookie(box, Math.max(1, row.expires - stamp())),
+    );
+  }
+  async function finish(path, flow) {
+    const box = cookie(req, cookieKey);
+    if (!box || box.length > 3600)
+      return page(
+        "未找到可接回的登入",
+        "<p>請先完成 Google 登入並確認學校，或回到原分頁重新開始。</p>",
+        410,
+      );
+    const row = await find(
+      db,
+      "SELECT * FROM pilot WHERE receipt=? AND expires>?",
+      await digest(box),
+      stamp(),
+    );
+    const h = await registered(row);
+    if (!h) return fail(410);
+    if (path === "/v2/confirm") {
+      const f = await form(req);
+      if (
+        req.headers.get("origin") !== env.PUBLIC_ORIGIN ||
+        !flow ||
+        row.flow !== (await digest(flow)) ||
+        row.stage !== "confirm" ||
+        f?.get("csrf") !== (await digest("approve:" + flow))
+      )
+        return fail(403);
+      if (f.get("choice") !== "yes") {
+        await change(
+          db,
+          "DELETE FROM pilot WHERE id=? AND stage='confirm'",
+          row.id,
+        );
+        return page(
+          "已取消登入",
+          "<p>可關閉本頁，回原分頁重新開始。</p>",
+          200,
+          sealedCookie("", 0),
+        );
+      }
+      if (
+        !(await change(
+          db,
+          "UPDATE pilot SET stage='approved',flow=NULL WHERE id=? AND stage='confirm' AND expires>?",
+          row.id,
+          stamp(),
+        ))
+      )
+        return fail(410);
+    } else if (row.stage !== "approved") return fail(403);
+    const nonce = random();
+    const response = page(
+      "已確認，請回到原分頁",
+      `<p>${safe(h.school)} · ${safe(h.label)}</p><p>若分頁沒有自動關閉，請切回原本的校內看板，再按「接回登入」。不需複製網址或驗證碼。</p>
+   <div id="delivery" hidden data-id="${row.id}" data-origin="${safe(h.origin)}" data-box="${safe(box)}"></div>
+   <script nonce="${nonce}">const d=document.getElementById('delivery').dataset;
+   if(window.opener){window.addEventListener('message',e=>{if(e.source===window.opener&&e.origin===d.origin&&e.data===d.id)window.close()});
+   window.opener.postMessage({type:'mypad-login-v2',id:d.id,box:d.box},d.origin)}</script>`,
+      200,
+      sessionCookie("", 0),
+    );
+    response.headers.set(
+      "Content-Security-Policy",
+      headers["Content-Security-Policy"].replace(
+        "script-src https://accounts.google.com/gsi/client",
+        "script-src 'nonce-" + nonce + "'",
+      ),
+    );
+    return response;
+  }
+  return { api, launch, query, preview, finish };
+}

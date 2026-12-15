@@ -1,0 +1,80 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const root = fileURLToPath(new URL("../", import.meta.url));
+const base = "b5221d0f25d1870ea582b7836764e3da7f9fa992";
+const dir = path.join(root, ".local/board"),
+  cache = path.join(root, ".local/upstream.git");
+mkdirSync(dir, { recursive: true });
+const git = (repo, ...args) =>
+  execFileSync("git", ["-C", repo, ...args], { encoding: "utf8" });
+let repo = process.env.MYPAD_SOURCE || path.join(root, "../mypad-standalone");
+try {
+  git(repo, "cat-file", "-e", base + "^{commit}");
+} catch {
+  repo = cache;
+  if (!existsSync(repo)) git(root, "init", "--bare", repo);
+  git(
+    repo,
+    "fetch",
+    "--depth=1",
+    "https://github.com/coollinyoung/mypad-standalone.git",
+    "refs/tags/v1.0.44",
+  );
+  if (git(repo, "rev-parse", "FETCH_HEAD^{commit}").trim() !== base)
+    throw Error("Unexpected v1.0.44 revision");
+}
+const archive = path.join(root, ".local/board.tar");
+git(
+  repo,
+  "archive",
+  "--format=tar",
+  "-o",
+  archive,
+  base,
+  "src/server",
+  "src/web",
+  "src/hosted-entry",
+  "tools/build.mjs",
+  "package.json",
+  "package-lock.json",
+);
+execFileSync("tar", ["-xf", archive, "-C", dir]);
+const manifest = JSON.parse(readFileSync(path.join(dir, "package.json")));
+if (manifest.version !== "1.0.44") throw Error("Expected v1.0.44");
+if (
+  !process.argv.includes("--reuse") ||
+  !existsSync(path.join(dir, "node_modules/esbuild"))
+) {
+  const args = ["ci", "--ignore-scripts", "--no-audit", "--no-fund"];
+  execFileSync(process.execPath, [process.env.npm_execpath, ...args], {
+    cwd: dir,
+    stdio: "inherit",
+  });
+}
+writeFileSync(
+  path.join(dir, "package.json"),
+  JSON.stringify(
+    {
+      ...manifest,
+      name: "mypad-lan-login-pilot",
+      version: "1.0.44-login.1",
+      releaseLabel: "登入試辦版",
+      scripts: { build: "node tools/build.mjs" },
+      build: undefined,
+      main: undefined,
+    },
+    null,
+    2,
+  ),
+);
+if (!process.argv.includes("--extract")) {
+  const { patch } = await import("./patch-board.mjs");
+  patch(dir);
+  execFileSync(process.execPath, ["tools/build.mjs"], {
+    cwd: dir,
+    stdio: "inherit",
+  });
+  console.log("已建立獨立試辦看板。");
+}

@@ -1,0 +1,38 @@
+# MyPad 校園共用登入試辦版
+
+在 Windows 教師主機上，讓校內瀏覽器使用 **Google 帳號** 或 **新北市教育帳號** 進入「我的看板」。以 [MyPad 通用本機版 v1.0.44](https://github.com/coollinyoung/mypad-standalone/tree/ae4e3f9fb008848136db457431b194a7e239992b) 為基礎，在獨立資料夾建置，使用獨立資料庫。尚未發行正式版或 Windows 安裝程式。
+
+**目前只供受邀成人測試。** [公開測試站](https://mypad-login-lab.pages.dev/) 用來確認 Google 登入是否正常。要看見兩個入口、回到班級和測試連結帳號，請從試辦主機開啟。公開站不提供班級看板。現階段只登記了本機示範主機。
+
+[安裝與試辦步驟](docs/PILOT.md) · [驗收紀錄及交接事項](docs/ACCEPTANCE.md) · [隱私權說明](https://mypad-login-lab.pages.dev/privacy)
+
+## 使用方式
+
+1. 在試辦主機開啟「我的看板」。個人 Google 帳號與學校 Workspace 共用同一個入口，程式不限制網域。學校管理政策及 Google 測試專案的存取限制仍適用。新北市教育帳號可直接走原有 OpenID 流程。
+2. 選擇 Google 時，保留看板分頁。在新分頁確認學校、教室和帳號。若 Safari 沒有自動返回，切回原分頁按「接回登入」。若原分頁已關閉，重新開始，無須傳送驗證碼。
+3. 第一次加入課程時輸入教師提供的六位數班級代碼。Google 登入不會授權 Drive，也不會因為使用校方信箱而取得教師權限。
+4. 試辦主機上已有新北課程的使用者，先用新北入口登入，在「登入帳號資訊」選「連結 Google 帳號」。完成 Google 驗證後，再確認兩個身分。相同姓名或信箱不會自動合併，有課程或作品的另一個身分會停止連結。
+5. 共用平板用畢要登出 MyPad，並依校方規定結束 Google 帳號工作階段。
+
+## 實際試辦畫面
+
+以下是 WebKit 自動測試截圖，使用合成身分。
+
+| 校內看板雙入口 | Google 驗證後的確認頁 |
+| --- | --- |
+| ![試辦看板的兩個登入按鈕](docs/dual-login.png) | ![核對示範校、教室、姓名與帳號](docs/confirm.png) |
+
+## 開發與測試
+
+使用 Node.js 24、npm、Git、tar。以下指令可在 Windows PowerShell 執行。測試使用本機產生的身分與臨時資料，不需要學校憑證或登入 Google。第一次下載依賴及看板來源需要連網。
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install webkit
+npm.cmd run build
+npm.cmd test
+npm.cmd run prepare:board
+npm.cmd run test:board
+```
+
+看板建置程式優先使用同層的 `mypad-standalone` 或 `MYPAD_SOURCE` 指定的 Git 儲存庫。找不到指定提交時會在 `.local/` 內從 GitHub 取得並核對標籤。只匯出建置需要的檔案，不切換原始分支。共用服務由 `src/worker.mjs` 提供，教師主機由 `pilot/start.mjs` 啟動。平台管理者另行登記主機後才能連接測試站。
