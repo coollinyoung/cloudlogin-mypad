@@ -1,5 +1,7 @@
 # MyPad｜Windows 主機與 iPad
 
+**[四版本最終交付清單](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/FINAL-DELIVERY-ALL.md)**　[PDF 列印版](https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.pdf) · [HTML 網頁版](https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.html) · [TXT 純文字版](https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.txt) · [ZIP 三檔合集](https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.zip) · [線上閱讀 HTML](https://coollinyoung.github.io/mypad/delivery/MyPad-20261216.html) · [測試學生分組、移除與還原學生](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md)
+
 按「測試學生」再選「測試學生分組」，獨立的 12 位測試學生可手動、依序或亂數分組。按「選擇測試學生」試用，再按「返回授課教師」。練習只留在目前分頁。教師可從「班級與資料」的學生總表按「移除」並確認，取消該生在此看板的資格與分組，保留帳號、作品及其他看板。在「已移除的學生」按「還原」後請重新分組。 [操作說明](TEST-STUDENTS.md)
 
 Windows x64 1.0.9　·　在家或在校可直接開啟教室
@@ -96,7 +98,7 @@ Windows x64 1.0.9　·　在家或在校可直接開啟教室
 
 Windows 啟動器只查詢 https://github.com/coollinyoung/cloudlogin-mypad/releases 的最新正式版。版本標籤使用 vX.Y.Z，附件名稱使用 MyPad-School-Login-Setup-X.Y.Z-x64.exe。發布前請確認 GitHub 已提供檔案大小及 SHA-256。程式不會跨版本系列下載其他 MyPad 產品。
 
-- [建置步驟](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/README.md#開發與測試) 會把安裝程式放在 `results/windows/`。離線時可參考 第 19 節。使用獨立應用程式識別碼 `tw.mypad.school.login.pilot` 與 `%LOCALAPPDATA%\MyPadLoginPilot`，看板存放在 `boards`。移除應用程式不會清除資料目錄。請勿匯入其他版本的資料。
+- [建置步驟](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/README.md#開發與測試) 會把安裝程式放在 `results/windows/`。離線時可參考 [測試學生操作](TEST-STUDENTS.md)第 19 節。使用獨立應用程式識別碼 `tw.mypad.school.login.pilot` 與 `%LOCALAPPDATA%\MyPadLoginPilot`，看板存放在 `boards`。移除應用程式不會清除資料目錄。請勿匯入其他版本的資料。
 - 請參考 [教室部署](SCHOOL-ROLLOUT.md)。使用原本的 Windows 帳戶，勿複製其他主機的身分或金鑰。
 - 根簽發私鑰只在記憶體使用，簽發完成後不保存。伺服器私鑰和主機認證分別用 Windows 使用者加密保存。只有公開根憑證經由短效連結發送。請勿提交主機設定、憑證、資料庫或測試紀錄中的識別資訊。
 - [驗收紀錄](ACCEPTANCE.md) 區分模擬登入、線上服務檢查及 iPad 真人結果。跨校講師另見[教師研習教案](WORKSHOP.md)。
