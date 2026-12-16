@@ -1,6 +1,6 @@
 # MyPad｜教室開課與 iPad 集中部署
 
-Windows x64 1.0.6　·　在家與學校使用相同的安裝程式
+Windows x64 1.0.7　·　在家與學校使用相同的安裝程式
 
 學校沿用共用站的 Google 登入用戶端，不需要自建 Google Cloud 專案、填寫 OAuth 密鑰或設定回呼網址。新北市教育帳號仍走原有新北服務。Google 入口只處理基本身分，沒有要求 Drive 權限。個人 Google 和學校 Workspace 可從同一入口開始，學校的第三方應用程式政策仍適用。[Google 應用程式使用對象與測試政策](https://support.google.com/cloud/answer/15549945)
 
@@ -73,3 +73,12 @@ node tools/allow-network.mjs 主機代號 --clear
 公網核准只綁定教師主機，沒有學生 IP 清單。全班可以共用校內網路出口。各瀏覽器以當次連結換取獨立的通行憑證，仍要各自登入並依原有權限加入班級。班級入口使用期間請勿公開。程式不更改防火牆或路由器。撤銷時請先停止看板，公網運作期間約每兩分鐘重新核對一次，核對失敗會停止服務。
 
 [驗收紀錄](ACCEPTANCE.md) · [Apple 設定描述檔規格](https://developer.apple.com/documentation/devicemanagement/configuring-multiple-devices-using-profiles) · [Apple 根憑證承載](https://github.com/apple/device-management/blob/release/mdm/profiles/com.apple.security.root.yaml) · [Apple 網頁剪輯承載](https://github.com/apple/device-management/blob/release/mdm/profiles/com.apple.webClip.managed.yaml)
+
+## 以 36 位學生為例
+
+1. 老師開啟「功能表」→「班級與資料」→「學生分組與欄位投稿權限」。學生須登入並加入本看板，總表會在姓名旁顯示組別或「未分組」。教師不列入分組。
+2. 輸入 6 組。選「順序分組」時，第 1 到 6 位加入的學生為第一組，第 7 到 12 位為第二組，依此類推。以首次加入本看板為準，重新登入不會改變順序。「亂數分組」會先打亂名單。兩種方式的人數差最多 1 人。
+3. 保留「補齊各組專屬欄位」並按「自動分組」。已有分組時請先確認。若只想調整幾人，可勾選學生後手動套用。重新分組保留舊貼文與欄位。
+4. 核對各欄的投稿權限。學生可以在自己組和全班共用欄位投稿。別組的「＋」會消失，新增和移動貼文時也不能選擇別組。若原有欄位明確設為全班共用，請依需求改為指定組別。教師仍可跨組投稿。
+
+組數上限為已加入的學生人數，最多 50 組。

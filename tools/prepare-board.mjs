@@ -73,6 +73,10 @@ writeFileSync(
   ),
 );
 if (!process.argv.includes("--extract")) {
+  // 將本版分組修正套用至固定版本的獨立副本，無須改動來源儲存庫。
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-groups.patch"], {
+    cwd: root, stdio: "inherit",
+  });
   const { patch } = await import("./patch-board.mjs");
   patch(dir);
   execFileSync(process.execPath, ["tools/build.mjs"], {

@@ -1046,3 +1046,43 @@ test("Workshop practice: first teacher and participant publish in the same room 
   if (process.env.WORKSHOP_SCREENSHOTS)
     await page.screenshot({ path: "results/workshop-board.png" });
 });
+
+test("WebKit 教師從班級與資料自動分組，學生看不到他組投稿入口", async t => {
+  const { store, auth, enter, boards, origin, pilot } = await setup(t, false, false, false, true);
+  const teacher = await enter("group-teacher");
+  const call = (user, name, args = []) => boards.call("", name, args, auth.session(user.token).identity, origin);
+  pilot.roles.schedule("now");
+  const a = await enter("group-a"), b = await enter("group-b");
+  for (const student of [a, b]) call(student, "joinByCode", [store.board("").meta.joinCode]);
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  async function visit(user) {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 768, height: 1024 } });
+    await ctx.addCookies([{ name: "mypad_pilot_session", value: user.token, url: origin,
+      httpOnly: true, secure: true, sameSite: "Strict" }]);
+    await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(origin + "/?view=board");
+    await page.waitForSelector("#menuButton:visible");
+    return page;
+  }
+  const page = await visit(teacher);
+  await page.click("#menuButton");
+  await page.click('[data-settings-page="classroom"]');
+  await page.click("#groupsButton");
+  await page.waitForSelector("#groupAuto:enabled");
+  await page.fill("#groupCount", "2");
+  await page.click("#groupAuto");
+  await page.waitForSelector("#groupCounts .group-tag:nth-child(2)");
+  assert.equal(await page.locator("#groupStudents .group-tag").first().textContent(), "第1組");
+  const data = call(teacher, "getStudentGroups");
+  const first = data.sections.find(s => s.groupId === data.groups[0].id);
+  const other = data.sections.find(s => s.groupId === data.groups[1].id);
+  const student = await visit(a);
+  await student.waitForSelector("#section-" + first.id + " .add");
+  assert.equal(await student.locator("#section-" + other.id + " .add").count(), 0);
+  assert.equal(await student.locator('#postSection option[value="' + other.id + '"]').count(), 0);
+  assert.throws(() => call(a, "submitPost", [{ operationId: random(), sectionId: other.id,
+    title: "他組", body: "拒絕" }]), e => e.code === "GROUP_POST_FORBIDDEN");
+});

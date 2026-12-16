@@ -148,7 +148,7 @@ peer|指定作品，讓同學互相回饋|先讓各組發布作品，再建立�
 features|決定學員現在能使用哪些功能|齒輪選單內的「功能開關」會自動保存|講解時先關閉「學生投稿」，老師仍可準備教材。開始練習時再打開。|依活動需要調整檔案上傳、留言、表情、投票、白板、文字雲與互評。|開啟「學生貼文需審核」可先檢查投稿。關閉後，舊的待審作品仍要個別處理。|除了「學生投稿」，其他開關也會影響老師。停用相關互動會保留既有紀錄，請先試一項，再請學員確認變化。
 moderate|審核投稿，再檢查學生看到的畫面|用一則示範作品核對上課前的設定|找到「等待老師審核」的作品，閱讀內容後選「核准」或「不發布」。|按上方「學生檢視」，檢查看板中目前可見的欄位、公告與已發布作品。|按「返回老師模式」繼續管理。若看不到作品，再檢查顯示時間和欄位設定。|學生檢視提供唯讀預覽。測試投稿與留言請用獨立示範帳號，避免把教師權限帶進學員流程。
 time|設定投稿截止後還能做什麼|把交件時間與討論時間分開|開啟「活動時間」，選活動，再填入臺北時間的開始和截止時刻。|短活動可按「從現在開始」及預設分鐘數。決定截止後是否仍開放留言與表情。|按「儲存時間」，核對已設定的時段。要重新開放時，檢查時段和功能開關。|全班與個別活動的時間限制都要符合。手動停用的功能不會因排程自動打開。帳號的登入身分另在 Windows 主機管理。
-group|讓每一組在自己的欄位投稿|先分組，再指定欄位的投稿權限|在「班級與資料」選「學生分組與欄位投稿權限」，建立組別。|勾選已加入的學生並指定組別，再為每個欄位設定可投稿的組別。|請兩組交互確認。其他組仍可閱讀，能否留言和按讚則依功能開關決定。|可以把班級分成樹下組、操場組和走廊組。限制投稿的欄位仍可供其他組閱讀，請勿用來存放私人資料。
+group|把 36 位學生分成 6 組|在「班級與資料」開啟「學生分組與欄位投稿權限」|等學生加入看板。輸入 6，選「順序分組」或「亂數分組」，按「自動分組」。|查看學生總表。姓名旁會顯示組別。需要調整時，勾選學生再指定組別。|預設會補齊各組專屬欄位。學生只在自己組和全班共用欄位看得到「＋」。|順序分組按首次加入看板的順序，前 6 人進第 1 組。亂數分組先打亂順序，再平均分配。重新分組會要求確認，原貼文保留。
 classroom|管理班級代碼與協同教師|照顧不同班級時，先確認看板名稱|在「班級與資料」查看班級代碼。按「複製代碼」交給本班學員。|若代碼外流，重新產生並更新分享資訊。舊代碼立即失效，已加入者仍留在班級。|從「協同教師」檢查共同管理人員。分配主機上的登入身分時，請回 Windows 啟動器。|換代碼不會移除現有成員。分享前先確認投影畫面沒有名單或其他班級資料。
 recycle|找回自己的作品或已刪欄位|先確認是隱藏、到期，還是真的刪除了|在「看板工具」的「整理與回收」開啟「我的回收區」，檢查自己刪除的貼文。|遺失整欄時，先查「欄位顯示設定」。若確已刪除，再到「已刪欄位」還原。|還原欄位後，先前移出的作品仍留在原先移入的地方，需要時再移回。|回收區只供還原自己的作品。不要假設能從這裡回復他人貼文或已刪留言。請先核對刪除確認視窗的說明。
 #AI 助教
@@ -238,7 +238,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.6</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.7</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance';
@@ -279,7 +279,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.6 的示範教室。以下參考文件需連網開啟。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.7 的示範教室。以下參考文件需連網開啟。</p>';
  const url='https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/';
  const refs=[['教師操作手冊',url+'WINDOWS-PILOT.md'],['校方部署指南',url+'SCHOOL-ROLLOUT.md'],['研習教案',url+'WORKSHOP.md']];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);
