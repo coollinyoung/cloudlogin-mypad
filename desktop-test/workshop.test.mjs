@@ -49,7 +49,7 @@ for (const engine of process.env.PILOT_CHROME ? [webkit, chromium] : [webkit]) {
         const failures = await page.evaluate(async () => {
           const issues = [];
           const slides = [...document.querySelectorAll(".slide")];
-          if (slides.length !== 51) issues.push("Wrong page count");
+          if (slides.length !== 53) issues.push("Wrong page count");
           for (let i = 0; i < slides.length; i++) {
             show(i);
             const slide = slides[i];

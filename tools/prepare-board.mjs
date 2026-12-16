@@ -81,6 +81,9 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-students.patch"], {
     cwd: root, stdio: "inherit",
   });
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-rosters.patch"], {
+    cwd: root, stdio: "inherit",
+  });
   for (const name of ["student-lab.js", "student-lab-client.js"])
     writeFileSync(path.join(dir, "src/web", name), readFileSync(path.join(root, "pilot", name)));
   const { patch } = await import("./patch-board.mjs");
