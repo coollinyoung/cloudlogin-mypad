@@ -1,5 +1,13 @@
 # MyPad
 
+**免啟用碼版 v1.0.9 · 文件修訂 1**
+
+[完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r1.sha256.txt)
+
+[驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [分組、移除與還原操作](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md) · [原正式發布驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.9) · [文件同步核對](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.9-docs-r1-handoff.json)
+
+四版原正式發布合計 1,562 項自動測試通過，190 項公開回讀相符，38 個 Release 附件下載及 SHA-256 校驗通過。
+
 按「測試學生」再選「測試學生分組」，獨立的 12 位測試學生可手動、依序或亂數分組。按「選擇測試學生」試用，再按「返回授課教師」。練習只留在目前分頁。教師可從「班級與資料」的學生總表按「移除」並確認，取消該生在此看板的資格與分組，保留帳號、作品及其他看板。在「已移除的學生」按「還原」後請重新分組。 [操作說明](docs/TEST-STUDENTS.md)
 
 講師用一台 Windows 電腦開課，學員用 iPad 的 Safari 或電腦瀏覽器加入。看板與作品保存在教師主機，登入需連網。
@@ -12,7 +20,7 @@
 
 ## [MyPad v1.0.9 正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.9)
 
-[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9.zip) · [SHA-256 校驗碼](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/SHA256.txt)
+[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r1.zip) · [SHA-256 校驗碼](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r1.sha256.txt)
 
 只需安裝時直接下載 EXE。若要保留全套教材，請將 ZIP 完整解壓縮，開啟 `START-HERE.html`。安裝程式未簽章，請依學校規範核對 SHA-256。只要參加研習的學員可直接用瀏覽器加入，不必安裝主機程式。
 
