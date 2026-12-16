@@ -1,24 +1,26 @@
 # MyPad
 
+按頁首「測試學生」，從獨立名單選取 12 位已登入的模擬學生之一，可試發文、留言和分組權限。再按同一顆「返回授課教師」即可還原。練習內容僅留在這個分頁，重新整理會清除，正式名冊與看板不受影響。 [操作說明](docs/TEST-STUDENTS.md)
+
 講師用一台 Windows 電腦開課，學員用 iPad 的 Safari 或電腦瀏覽器加入。看板與作品保存在教師主機，登入需連網。
 
 ## 安裝後就能在家備課
 
-**v1.0.7 免啟用碼。** 在 Windows 電腦選擇家中或校內網路，按「啟動並開啟我的看板」。初次啟動會在這台電腦建立主機身分。核對 HTTPS 憑證後，用 Google 或新北市教育帳號登入。只有核准過的主機能使用公網 IP。
+**v1.0.8 免啟用碼。** 在 Windows 電腦選擇家中或校內網路，按「啟動並開啟我的看板」。初次啟動會在這台電腦建立主機身分。核對 HTTPS 憑證後，用 Google 或新北市教育帳號登入。只有核准過的主機能使用公網 IP。
 
 [第一次開課與 iPad 設定](docs/WINDOWS-PILOT.md) · [完整部署包使用說明](docs/START-HERE.html)
 
-## [MyPad v1.0.7 正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.7)
+## [MyPad v1.0.8 正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.8)
 
-[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-School-Login-Setup-1.0.7-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-School-Login-1.0.7.zip) · [SHA-256 校驗碼](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/SHA256.txt)
+[Windows x64 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-School-Login-Setup-1.0.8-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-School-Login-1.0.8.zip) · [SHA-256 校驗碼](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/SHA256.txt)
 
 只需安裝時直接下載 EXE。若要保留全套教材，請將 ZIP 完整解壓縮，開啟 `START-HERE.html`。安裝程式未簽章，請依學校規範核對 SHA-256。只要參加研習的學員可直接用瀏覽器加入，不必安裝主機程式。
 
 ## 教師研習與操作說明
 
-[下載 50 頁 HTML 功能教學](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-Workshop.html) · [下載 12 頁 PowerPoint 快速導覽](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-Workshop-1.0.7.pptx) · [30 分鐘教案](docs/WORKSHOP.md)
+[下載 51 頁 HTML 功能教學](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-Workshop.html) · [下載 13 頁 PowerPoint 快速導覽](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-Workshop-1.0.8.pptx) · [30 分鐘教案](docs/WORKSHOP.md)
 
-**v1.0.7** 的桌面和開始功能表捷徑叫做「MyPad」，圖示是亮藍底、白色 M 和淺藍圓點。開啟後，視窗最上方顯示「MyPad登入」。教師研習是課程名稱。
+**v1.0.8** 的桌面和開始功能表捷徑叫做「MyPad」，圖示是亮藍底、白色 M 和淺藍圓點。開啟後，視窗最上方顯示「MyPad登入」。教師研習是課程名稱。
 
 下載 HTML 後用瀏覽器開啟，也可以在新版主程式選「使用說明 → 開啟教師研習簡報」。第 19 頁可比較五種看板版面。簡報能離線閱讀，使用外部服務時仍須連網。
 
@@ -31,15 +33,15 @@
 
 組數上限為已加入的學生人數，最多 50 組。
 
-## 升級到 v1.0.7
+## 升級到 v1.0.8
 
-v1.0.1 至 v1.0.6 請選「軟體更新 → 檢查更新 → 下載更新」。課後先停止看板並備份教室資料，再選「安裝更新」。v1.0.0 及更早版本請直接下載安裝程式。使用相同 Windows 帳戶覆蓋安裝，保留原主機登記、教室和憑證。若已下載舊版，請先重新檢查更新。
+v1.0.1 至 v1.0.7 請選「軟體更新 → 檢查更新 → 下載更新」。課後先停止看板並備份教室資料，再選「安裝更新」。v1.0.0 及更早版本請直接下載安裝程式。使用相同 Windows 帳戶覆蓋安裝，保留原主機登記、教室和憑證。若已下載舊版，請先重新檢查更新。
 
-[歷次發布](https://github.com/coollinyoung/cloudlogin-mypad/releases) · [下載與更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.7) · [升級操作](docs/WINDOWS-PILOT.md#軟體更新)
+[歷次發布](https://github.com/coollinyoung/cloudlogin-mypad/releases) · [下載與更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.8) · [升級操作](docs/WINDOWS-PILOT.md#軟體更新)
 
 ## 各校教師如何加入
 
-講師已開好看板時，直接掃現場看板碼，按「使用 Google 帳號登入」，核對教師主機網址與身分後回到「我的看板」。學員無須申請 OAuth 或提供信箱名單。自行開課請使用 v1.0.6 以上的安裝程式。登入本身不會授予其他教室的管理權。
+講師已開好看板時，直接掃現場看板碼，按「使用 Google 帳號登入」，核對教師主機網址與身分後回到「我的看板」。學員無須申請 OAuth 或提供信箱名單。自行開課請使用 v1.0.7 以上的安裝程式。登入本身不會授予其他教室的管理權。
 
 [研習前驗證 Google 帳號](https://mypad-login-lab.pages.dev/) · [學校帳號登入受阻](docs/SCHOOL-ROLLOUT.md#學校帳號登入受阻)
 
@@ -63,7 +65,7 @@ v1.0.1 至 v1.0.6 請選「軟體更新 → 檢查更新 → 下載更新」。�
 
 **全班 iPad 連線**　選擇已核准的教師主機「真實 IP」，按「啟動並產生 QR Code」及「放大看板碼」。全班掃同一個碼，各自登入。老師免填學生 IP，即使平板共用學校的出口 IP 也可以使用。按「複製連線網址」可分享同一個班級入口。停止看板後入口失效。詳見[教師主機核准方式](docs/SCHOOL-ROLLOUT.md#指定主機使用公網-ip)。
 
-v1.0.7 的 76 項自動測試均通過，其中包含 40 個模擬瀏覽器從同一來源 IP 登入及加入同班。實際校園 iPad 群組仍待驗收。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
+v1.0.8 的 76 項自動測試均通過，其中包含 40 個模擬瀏覽器從同一來源 IP 登入及加入同班。實際校園 iPad 群組仍待驗收。[查看測試範圍和限制](docs/ACCEPTANCE.md)。
 
 **教師研習前可先自行驗證帳號。** [共用登入站](https://mypad-login-lab.pages.dev/) 用來確認 Google 登入是否正常。要看見兩個入口、回到班級和測試連結帳號，請從已啟動的教師主機開啟。公開站不提供班級看板。安裝檔不含主機密鑰。本版本獨立安裝及更新，沿用舊有教室資料。
 

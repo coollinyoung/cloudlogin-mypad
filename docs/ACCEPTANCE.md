@@ -1,6 +1,8 @@
-# MyPad v1.0.7｜操作說明與驗收
+# MyPad v1.0.8｜操作說明與驗收
 
-2026 年 12 月 16 日　·　Windows x64　·　[正式發布與公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.7)　·　
+按頁首「測試學生」，從獨立名單選取 12 位已登入的模擬學生之一，可試發文、留言和分組權限。再按同一顆「返回授課教師」即可還原。練習內容僅留在這個分頁，重新整理會清除，正式名冊與看板不受影響。 [操作說明](TEST-STUDENTS.md)
+
+2026 年 12 月 16 日　·　Windows x64　·　[正式發布與公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.8)　·　
 
 ## 在家備課或在校開課
 
@@ -16,14 +18,14 @@
 
 ## 下載與核對
 
-[Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-School-Login-Setup-1.0.7-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-School-Login-1.0.7.zip) · [HTML](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-Workshop.html) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/MyPad-Workshop-1.0.7.pptx) · [獨立 SHA-256 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.7/SHA256.txt)
+[Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-School-Login-Setup-1.0.8-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-School-Login-1.0.8.zip) · [HTML](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-Workshop.html) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/MyPad-Workshop-1.0.8.pptx) · [獨立 SHA-256 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.8/SHA256.txt)
 
-安裝檔未簽章。核對來源與獨立 SHA-256 校驗檔後再使用。完整部署包有 23 個檔案，含 22 個內容檔與一份內部校驗清單，請解壓至同一資料夾，開啟 START-HERE.html。整包 SHA-256 只放在外部校驗檔及 GitHub 文件副本。
+安裝檔未簽章。核對來源與獨立 SHA-256 校驗檔後再使用。完整部署包有 25 個檔案，含 24 個內容檔與一份內部校驗清單，請解壓至同一資料夾，開啟 START-HERE.html。整包 SHA-256 只放在外部校驗檔及 GitHub 文件副本。
 
 ~~~text
-FDFFF913ED166624EFBBB7242B7C91346C27F844D8FD9547AC7AF249F58D76AF  MyPad-School-Login-Setup-1.0.7-x64.exe
-7CF32B61804F0C7B17055B5ECEF5EDB904A56A0A90E428E6BC8A27D3EFDBC723  MyPad-Workshop.html
-DE2C8313EA05E7E6C1B0D1A1657A198F175B88482A92E958A42906C1DCA90A44  MyPad-Workshop-1.0.7.pptx
+1A55A5FB3A3CA215C2B827D5CD2C4123E6899C577952B64FFB5F9B69231F44F6  MyPad-School-Login-Setup-1.0.8-x64.exe
+8D97ED7E99DD3100A617CB91313CC613865CC0642B3A4543407D223FD8E0D176  MyPad-Workshop.html
+B22A8F12D633650F93E184CEFFD8E43B9B87ACB211EF82E1CDB3BBF08135D088  MyPad-Workshop-1.0.8.pptx
 ~~~
 
 ## 以 36 位學生為例
@@ -39,12 +41,12 @@ DE2C8313EA05E7E6C1B0D1A1657A198F175B88482A92E958A42906C1DCA90A44  MyPad-Workshop
 
 ## 本版發布前驗收
 
-共 81 項自動測試通過。共用登入 16 項、看板 20 項、Windows 及教材 45 項。涵蓋免碼啟動、第一位教師、雙登入、分組、投稿權限及更新器。
+共用登入、看板與桌面版分別執行 npm test、npm run test:board 與 npm run test:windows。完整結果以本次 Release 追加驗收為準。
 
-50 頁 HTML 在 Chromium 和 WebKit 各檢查 8 種尺寸，列印共 50 頁。PowerPoint 共 12 頁，第 10 頁示範分組。學生真人跨裝置測試略過，本次未重做真人帳號登入。海山版等待校方補齊權限。
+新版 HTML 共 51 頁，PowerPoint 共 13 頁，含測試學生實作。學生真人跨裝置測試略過，未重做真人登入。海山版等待校方補齊權限。
 
 ## 公開下載與線上更新
 
-[查看本版 Release 的公開回讀及線上更新實測紀錄](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.7)。公開後的結果記在這個固定網址，與整包校驗碼一樣獨立保存。更新器使用 GitHub 最新正式版、既有檔名及 SHA-256。請分別核對五個附件、ZIP 內部清單，以及舊版交付安裝器和新版讀取原隔離資料的結果。切勿直接覆蓋任課教師的主機做測試。
+[查看本版 Release 的公開回讀及線上更新實測紀錄](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.8)。公開後的結果記在這個固定網址，與整包校驗碼一樣獨立保存。更新器使用 GitHub 最新正式版、既有檔名及 SHA-256。請分別核對五個附件、ZIP 內部清單，以及舊版交付安裝器和新版讀取原隔離資料的結果。切勿直接覆蓋任課教師的主機做測試。
 
 [歷史交接與驗收（v1.0.5 文件修訂 3 及更早）](https://github.com/coollinyoung/cloudlogin-mypad/blob/4a09ef807455ff2e14257b7650298fb3056ad3ab/docs/ACCEPTANCE.md)

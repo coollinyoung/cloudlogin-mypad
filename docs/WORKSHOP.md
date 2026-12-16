@@ -1,6 +1,8 @@
-# MyPad 教師研習　v1.0.7
+# MyPad 教師研習　v1.0.8
 
-[50 頁 HTML 功能教學](MyPad-Workshop.html) · [12 頁 PowerPoint 快速導覽](MyPad-Workshop-1.0.7.pptx)
+按頁首「測試學生」，從獨立名單選取 12 位已登入的模擬學生之一，可試發文、留言和分組權限。再按同一顆「返回授課教師」即可還原。練習內容僅留在這個分頁，重新整理會清除，正式名冊與看板不受影響。 [操作說明](TEST-STUDENTS.md)
+
+[51 頁 HTML 功能教學](MyPad-Workshop.html) · [13 頁 PowerPoint 快速導覽](MyPad-Workshop-1.0.8.pptx)
 
 開啟桌面的「MyPad」，視窗標題會顯示「MyPad登入」。HTML 教學的圖片與講師提示都在同一檔案內。使用瀏覽器開啟，按左右鍵或滑動翻頁。按 M 搜尋、N 看提示、Z 放大圖片，支援全螢幕的瀏覽器可按 F。Windows 主機也能從「使用說明」開啟。
 
