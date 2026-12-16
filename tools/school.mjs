@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { makeInvitation, makeID } from "../desktop/registration.mjs";
+import { makeInvitation, makeID } from "../tools/legacy-registration.mjs";
 import { publicSite } from "../pilot/broker.mjs";
 
 export const root = path.resolve(import.meta.dirname, "..");

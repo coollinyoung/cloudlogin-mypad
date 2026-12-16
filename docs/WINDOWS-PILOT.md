@@ -1,14 +1,18 @@
 # MyPad｜Windows 主機與 iPad
 
-Windows x64 1.0.5　·　各校教師使用個人 Google 或學校 Google Workspace 帳號，免事先邀請
+Windows x64 1.0.6　·　在家或在校可直接開啟教室
 
-多台 iPad 請先看 [學校啟用與集中部署](SCHOOL-ROLLOUT.md)。若資訊組已完成憑證派送，略過個別安裝步驟。使用公網 IP 的班級請掃當次看板碼，內網可使用既有捷徑。
+[下載安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.6/MyPad-School-Login-Setup-1.0.6-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.6/MyPad-School-Login-1.0.6.zip) · [獨立 SHA-256 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.6/SHA256.txt)
+
+**免啟用碼**　使用家中或校內路由器分配的內網 IPv4 即可開課。舊版若卡在啟用畫面，請直接使用相同 Windows 帳戶安裝 v1.0.6，無須先啟用或移除舊版。若只看到未核准的公網 IP，請連上家用路由器或學校內網，按「重新偵測」。虛擬網卡與 VPN 不列入選項。
+
+自己備課時只需要一台連網的 Windows 電腦。使用平板時可參考 [iPad 集中部署](SCHOOL-ROLLOUT.md)。
 
 ## 一、老師在 Windows 開啟 MyPad
 
-1. 下載 [MyPad v1.0.5 完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-1.0.5.zip) 或 [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/MyPad-School-Login-Setup-1.0.5-x64.exe)，依 [SHA256.txt](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.5/SHA256.txt) 核對後安裝。點兩下藍底白色 M 的「MyPad」捷徑，確認頂端標題為「MyPad登入」。在「使用說明」按「開啟教師研習簡報」，或直接用瀏覽器開啟 MyPad-Workshop.html。這份 Windows 安裝檔尚未簽章，若校方限制安裝，請資訊組協助。若標題仍顯示舊名稱，請先核對左下角版號，於課後備份並更新。
-2. 已顯示「此電腦已登記」就能繼續。新電腦請貼上資訊組提供的 PC 啟用碼，按「啟用這台電腦」。每個碼限一台 Windows 使用者環境。安裝檔不含授權，也不用輸入 Google 用戶端密鑰或重新申請 OAuth。
-3. Windows 與 iPad 要接到可互通的校內網路，且兩端都可上網。按「重新偵測」，在 **教學空間 → 選擇教師主機的 IP** 點選 iPad 可連到的位址。同一張網卡有多個 IPv4 時會分開列出。首次偵測若只有一個內網選項且沒有其他可選位址，程式會預選。以後會記住上次成功使用的內網網卡、IP 和網段長度。若原位址消失，須重新指定。
+1. 核對安裝程式來源與 SHA-256，執行 MyPad-School-Login-Setup-1.0.6-x64.exe。若已安裝舊版，請先停止看板、備份、關閉程式，以相同 Windows 帳戶覆蓋安裝。安裝檔未簽章。開啟藍色 MyPad 捷徑，確認視窗標題為「MyPad登入」。
+2. 直接進入「教學空間」。第一次啟動時，程式在本機建立並加密保存主機識別資料，無須先申請或輸入任何主機代碼，也不用自行申請 Google OAuth。已使用的教室沿用原有主機設定與資料。
+3. 使用 iPad 時，請讓 Windows 與 iPad 連上可互通的區域網路，且兩端都可上網。按「重新偵測」，在 **教學空間 → 選擇教師主機的 IP** 點選 iPad 可連到的位址。同一張網卡有多個 IPv4 時會分開列出。首次偵測若只有一個內網選項且沒有其他可選位址，程式會預選。以後會記住上次成功使用的內網網卡、IP 和網段長度。若原位址消失，須重新指定。
 4. 若選擇教師主機的「真實IP」，全班學生使用同一個看板碼，畫面不會要求輸入學生 IP。若使用一般內網，請將「進階設定」內的「限定一台 iPad」留空，預設範圍為同一子網，最多 /24。內網的單台限制只供個別測試。
 5. 按 **啟動並開啟我的看板**。已有授課教師的教室也可按 **啟動並產生 QR Code**。看見「看板運作中」後保持視窗開啟。程式只監聽選定的 IP 和 TCP 8943，主機 HTTPS 驗證通過且已完成首位教師登入，才會顯示看板碼。請勿將畫面、班級代碼或 QR Code 公開轉傳。
 
@@ -56,7 +60,7 @@ Windows x64 1.0.5　·　各校教師使用個人 Google 或學校 Google Worksp
 
 ## 二、在 iPad 首次設定 HTTPS
 
-1. 在 Windows 啟動器左側按「HTTPS 連線」，核對名稱、SHA-256 指紋及效期。使用受校方允許的 iPad 相機掃 **iPad 手動安裝** 區的下載碼，在 Safari 確認下載來源是 `mypad-login-lab.pages.dev`，選「允許」。下載碼有效 10 分鐘，過期請按「更新下載碼」重掃。這只會換掉下載連結。
+1. 只在需要設定平板時，到「HTTPS 連線」按「產生下載碼」。新主機只在同一區域網路提供短效 HTTP 下載，僅傳送公開憑證，實際看板仍使用 HTTPS。舊主機可繼續使用 mypad-login-lab.pages.dev 的下載連結。請用 iPad 掃教師電腦顯示的下載碼，有效 10 分鐘。重新產生或停止看板會撤銷原連結。安裝前務必完成下一步核對，無法核對時取消。
 2. 到 iPad「設定 → 已下載描述檔」檢視詳細資料，核對名稱 `MyPad School CA …`（舊憑證可能顯示 `MyPad Pilot CA …`） 和完整 SHA-256 指紋。核對無誤才安裝。依 [Apple 的描述檔安裝說明](https://support.apple.com/zh-tw/102400)，須在下載後 8 分鐘內完成安裝。若 iPad 沒有提供核對資訊或由學校管理，請交資訊組處理，可從「顯示憑證檔」取得公開 .cer。
 3. 到「設定 → 一般 → 關於本機 → 憑證信任設定」，僅對本次核對過的根憑證開啟完整信任。參見 [Apple 手動信任憑證說明](https://support.apple.com/zh-tw/102390)。這是裝置層級的信任設定。若裝置管理政策禁止安裝、名稱或指紋不符、Safari 仍有警告，請停止操作，勿略過警告。
 4. 同一 IP、同一張有效憑證已受信任時，下次可直接掃看板碼。伺服器憑證綁定 IP，一般模式約 14 天，固定內網 IP 模式可選 180 天。切換模式、IP 變更或到期後請核對新憑證，交資訊組更新受管設定，手動安裝者請移除舊描述檔。
@@ -80,7 +84,7 @@ Windows x64 1.0.5　·　各校教師使用個人 Google 或學校 Google Worksp
 
 ## 軟體更新
 
-1. v1.0.0 與更早版本沒有軟體更新按鈕。首次請在課後停止看板、備份並關閉啟動器，再用原 Windows 帳戶覆蓋安裝 v1.0.5。請保留教室資料、主機登記和原有憑證。
+1. v1.0.0 與更早版本沒有軟體更新按鈕。首次請在課後停止看板、備份並關閉啟動器，再用原 Windows 帳戶覆蓋安裝 v1.0.6。請保留教室資料、主機登記和原有憑證。
 2. 在啟動器左側選 **軟體更新 → 檢查更新**。也能從「資料與版本」直接檢查。授課主機的管理教師可在「我的看板」或課程功能表按 **軟體更新 → 開啟更新並檢查**。「HTTPS 連線」中的「更新下載碼」只會換發憑證下載連結。
 3. 公開新版可用時按「下載更新」。可繼續授課或取消。程式會核對檔案大小及 SHA-256。重新開啟程式後可再檢查更新，已核對且仍符合最新版本的檔案不必重新下載。
 4. 課後按「停止看板」，先備份重要教室資料，再按「安裝更新 → 關閉並安裝」。若取消確認，啟動器會保持開啟。完成後從桌面捷徑開啟，再確認版本。
@@ -91,6 +95,6 @@ Windows x64 1.0.5　·　各校教師使用個人 Google 或學校 Google Worksp
 Windows 啟動器只查詢 https://github.com/coollinyoung/cloudlogin-mypad/releases 的最新正式版。版本標籤使用 vX.Y.Z，附件名稱使用 MyPad-School-Login-Setup-X.Y.Z-x64.exe。發布前請確認 GitHub 已提供檔案大小及 SHA-256。程式不會跨版本系列下載其他 MyPad 產品。
 
 - [建置步驟](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/README.md#開發與測試) 會把安裝程式放在 `results/windows/`。離線時可參考 第 19 節。使用獨立應用程式識別碼 `tw.mypad.school.login.pilot` 與 `%LOCALAPPDATA%\MyPadLoginPilot`，看板存放在 `boards`。移除應用程式不會清除資料目錄。請勿匯入其他版本的資料。
-- 新學校使用[學校啟用流程](SCHOOL-ROLLOUT.md)。`tools/register-pc.mjs` 只供舊示範主機維護，請勿複製第一台電腦的設定。
+- 請參考 [教室部署](SCHOOL-ROLLOUT.md)。使用原本的 Windows 帳戶，勿複製其他主機的身分或金鑰。
 - 根簽發私鑰只在記憶體使用，簽發完成後不保存。伺服器私鑰和主機認證分別用 Windows 使用者加密保存。只有公開根憑證經由短效連結發送。請勿提交主機設定、憑證、資料庫或測試紀錄中的識別資訊。
 - [驗收紀錄](ACCEPTANCE.md) 區分模擬登入、線上服務檢查及 iPad 真人結果。跨校講師另見[教師研習教案](WORKSHOP.md)。

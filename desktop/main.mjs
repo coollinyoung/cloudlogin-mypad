@@ -73,7 +73,7 @@ async function run() {
     directory,
     crypto: safeStorage,
     base: path.dirname(here),
-    simulate: classSmoke ? "classroom" : smoke,
+    simulate: classSmoke ? "classroom" : smoke ? "fresh" : false,
     openUpdates: () => {
       if (!win || win.isDestroyed() || quitting) return;
       if (win.isMinimized()) win.restore();
@@ -86,10 +86,10 @@ async function run() {
     },
   });
   if (networkCheck) {
-    // Verify the installed, registered PC without starting a listener or logging addresses.
+    // Check available interfaces without starting a listener or logging addresses.
     const { registered, rows, blocked } = await host.scan();
     report({
-      ok: registered && rows.length > 0,
+      ok: rows.length > 0,
       version: app.getVersion(),
       registered,
       local: rows.filter((row) => !row.restricted).length,
@@ -133,7 +133,7 @@ async function run() {
         title: "MyPad · 軟體更新",
         message: "安裝 MyPad v" + version + "？",
         detail:
-          "將關閉啟動器並開啟 Windows 安裝程式。使用相同的 Windows 帳戶覆蓋安裝，可保留主機登記、憑證與教室資料。請先備份重要資料。",
+          "將關閉啟動器並開啟 Windows 安裝程式。使用相同的 Windows 帳戶覆蓋安裝，可保留主機設定、憑證與教室資料。請先備份重要資料。",
         buttons: ["稍後再說", "關閉並安裝"],
         defaultId: 0,
         cancelId: 0,
@@ -250,10 +250,6 @@ async function run() {
         return {};
       }
       if (cmd === "copyUrl") return copyConnectionURL(host, clipboard);
-      if (cmd === "activate" || cmd === "manager")
-        return await host.registry.activate(ip, cmd === "manager");
-      if (["invite", "list", "disable"].includes(cmd))
-        return await host.registry.manage(cmd, ip);
       if (cmd === "profile") {
         const file = host.profile();
         shell.showItemInFolder(file);
@@ -269,15 +265,6 @@ async function run() {
         if (file) shell.showItemInFolder(file);
         return {};
       }
-      if (cmd === "enrol") {
-        const { filePaths } = await dialog.showOpenDialog(win, {
-          title: "匯入教師主機登記檔",
-          properties: ["openFile"],
-          filters: [{ name: "MyPad 主機設定", extensions: ["json"] }],
-        });
-        if (filePaths[0]) host.importFile(filePaths[0]);
-        return await host.scan();
-      }
       return { error: "無法使用這個功能。" };
     } catch (e) {
       return { error: safeMessage(e) };
@@ -291,7 +278,10 @@ async function run() {
     return;
   }
   // The installed package checks only 127.0.0.1 with a disposable, separate data directory.
-  const tested = await host.start((await host.scan()).rows[0], "");
+  const initial = await host.scan();
+  const tested = await host.start(initial.rows[0], "");
+  if (!classSmoke && (initial.registered || !tested.local || !(await host.scan()).registered))
+    throw Error("首次啟動自測失敗。");
   if (
     host.roles("roleList").accounts.length !== 0 ||
     !tested.firstTeacher ||
@@ -329,6 +319,7 @@ async function run() {
       throw Error("待機看板數量或檔案核對失敗。");
     report({
       ok: true,
+      localStartup: !!tested.local,
       idleInventory: true,
       loginRoles: true,
       ui,

@@ -21,7 +21,7 @@ export function patch(dir) {
       "const app = express();",
       `const app = express();
  const pilot=authOptions.pilot&&tls?createPilot({broker:authOptions.pilot,auth,store}):null;
- if(!pilot)throw Error("MyPad 需要註冊主機及 HTTPS。");
+ if(!pilot)throw Error("MyPad 需要教師主機及 HTTPS。");
  if(authOptions.workshop) pilot.roles.initialize();
  // While the first account is outstanding, only accept the teacher PC itself.
  app.use((req,res,next)=>{
@@ -46,7 +46,7 @@ export function patch(dir) {
       "req.mypadOrigin = originFor(req);",
       `if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))fail("HOST","此裝置不在核准教學網段。");
  req.mypadOrigin = originFor(req);
- if(req.mypadOrigin!==pilot.broker.origin)fail("HOST","請使用登記的看板網址。");`,
+ if(req.mypadOrigin!==pilot.broker.origin)fail("HOST","請使用目前的看板網址。");`,
     ],
     ["mypad_session", "mypad_pilot_session"],
     [

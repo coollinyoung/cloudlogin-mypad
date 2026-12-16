@@ -45,7 +45,7 @@ export function createProfile({ info, ip, host, row }) {
     !host.label ||
     !/^[a-z][a-z0-9-]{2,39}$/.test(host.id)
   )
-    throw Error("請核對已登記的教師主機與連線位址。");
+    throw Error("請核對目前的教師主機與連線位址。");
   const root = new X509Certificate(Buffer.from(info.der, "base64"));
   if (
     !root.ca ||

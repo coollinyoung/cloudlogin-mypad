@@ -568,8 +568,7 @@ input:not([type="radio"], [type="checkbox"]) {
   }
 }
 .row,
-.choice,
-.room {
+.choice {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -583,8 +582,7 @@ input:not([type="radio"], [type="checkbox"]) {
   min-width: 0;
   margin: 0;
 }
-.row button,
-.room button {
+.row button {
   flex-shrink: 0;
 }
 .choice input {
@@ -601,50 +599,18 @@ input:not([type="radio"], [type="checkbox"]) {
   border-radius: 12px;
   overflow-wrap: anywhere;
 }
-#adminBox,
 #batch {
   margin: 14px 0;
   padding: 14px 20px;
 }
-#admin > summary,
 #mode[open] > summary {
   font-weight: bold;
   font-size: 16px;
 }
-#campus,
-#pairing {
-  margin: 12px 0;
-  background: #eef5f7;
-  padding: 12px;
-  border-radius: 10px;
-}
-#controls .title {
-  margin-top: 18px;
-}
-.room {
-  border-top: 1px solid #d8e3ea;
-  padding-top: 10px;
-  justify-content: space-between;
-}
-.room span,
-.room small {
-  display: block;
-}
-.room small {
-  color: #526a79;
-}
 #school,
-#campus,
-.room span,
 #mdmHelp,
 #confirmBody {
   overflow-wrap: anywhere;
-}
-#issued {
-  font-family: Consolas, monospace;
-}
-#pagination {
-  justify-content: center;
 }
 dialog {
   border: 1px solid #d2e0e4;

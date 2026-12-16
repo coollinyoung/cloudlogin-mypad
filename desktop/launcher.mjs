@@ -66,7 +66,7 @@ export async function windowsTrust(info, add = false) {
     return stdout.trim() === "trusted";
   } catch {
     throw Error(
-      "Windows 未能確認憑證信任。請到「HTTPS 連線」核對憑證，或請資訊組協助。",
+      "Windows 未能確認憑證信任。請到「HTTPS 連線」核對憑證後再試。",
     );
   }
 }

@@ -23,8 +23,8 @@ export function campus(url = site, origin = school) {
     boardId: "",
     token: null,
   });
-  async function preview(r, claims = {}) {
-    const started = await f.cloud("/begin", form({ launch: r.launch }));
+  async function preview(r, claims = {}, origin = site) {
+    const started = await f.cloud("/begin", form({ launch: r.launch },{ Origin: origin }));
     assert.equal(started.status, 200);
     const flow = started.headers.get("set-cookie").split(";")[0].split("=")[1];
     const nonce = (await started.text()).match(/data-nonce="([^"]+)"/)[1];

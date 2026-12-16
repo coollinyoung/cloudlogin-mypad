@@ -18,6 +18,7 @@ import {
   version as releaseVersion,
   schoolDisplay,
   roomDisplay,
+  isLocalHost,
 } from "../pilot/product.mjs";
 import { Broker, proof } from "../pilot/broker.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
@@ -29,7 +30,8 @@ import {
   connected,
   selectedInterface,
 } from "./interfaces.mjs";
-import { registration } from "./registration.mjs";
+import { shareCertificate } from "./local-certificate.mjs";
+import { classroomHost } from "./registration.mjs";
 import { exportProfile } from "./profile.mjs";
 
 export const qr = (url) =>
@@ -89,7 +91,7 @@ export function vault(directory, crypto) {
     enrol(seed);
     if (read("host.bin")) unlinkSync(seed);
   }
-  return { read, write, enrol };
+  return { read, write };
 }
 export async function checkHealth(origin, ca) {
   return new Promise((resolve, reject) => {
@@ -123,17 +125,16 @@ export function controller({
   simulate = false,
 }) {
   const secret = vault(directory, crypto);
-  const registry = registration(secret);
   let active = null;
-  const host = () =>
-    simulate
+  const host = (create = false) =>
+    simulate && simulate !== "fresh"
       ? {
           id: "smoke-lab",
           key: randomBytes(32).toString("base64url"),
           school: "本機自動檢測",
           desktop: true,
         }
-      : secret.read("host.bin");
+      : classroomHost(secret, directory, create);
   const networks = (h) =>
     simulate
       ? {
@@ -147,10 +148,10 @@ export function controller({
           ],
           blocked: [],
         }
-      : discover(h && new Broker(h));
+      : discover(h && !isLocalHost(h.id) && new Broker(h));
   function dataDirectory(h = host()) {
     if (!h || !/^[a-z][a-z0-9-]{2,39}$/.test(h.id))
-      throw Error("尚未啟用這台電腦。");
+      throw Error("請先啟動看板。");
     return path.join(directory, "boards", h.id);
   }
   function inventory(h = host()) {
@@ -192,7 +193,7 @@ export function controller({
       registered: !!h,
       school: schoolDisplay(h?.school),
       label: roomDisplay(h?.label),
-      admin: registry.description(),
+      local: !h || isLocalHost(h.id),
       managed: settings?.managed === true,
       preferred: settings?.preferred,
       blocked,
@@ -204,13 +205,28 @@ export function controller({
     if (!a) return;
     active = null;
     clearInterval(a.watch);
+    a.download?.close();
     await a.app.close();
     if (a.ticket) await a.broker.revokeCA(a.ticket).catch(() => {});
   }
   async function renew() {
     const a = active;
     if (!a) throw Error("請先啟動看板。");
-    if (simulate) return {};
+    if (simulate && simulate !== "fresh") return {};
+    if (isLocalHost(a.host.id)) {
+      const entry = await shareCertificate(a.ip, a.allow, a.info.der);
+      try {
+        const certificate = await qr(entry.url);
+        if (a !== active || (!simulate && !connected(a.row)))
+          throw Error("連線已變更，請重新啟動看板。");
+        a.download?.close();
+        a.download = entry;
+        return { certificate, until: entry.until };
+      } catch (e) {
+        entry.close();
+        throw e;
+      }
+    }
     const published = await a.broker.publishCA(a.info.der);
     if (a !== active) {
       await a.broker.revokeCA(published.ticket).catch(() => {});
@@ -224,11 +240,10 @@ export function controller({
   }
   async function start(selection, ipad, managed = false) {
     if (active) throw Error("請先停止目前看板。");
-    const h = host();
-    if (!h) throw Error("請先匯入教師主機登記檔。");
-    const { rows, extraIP } = await networks(h);
+    const { rows, extraIP } = await networks(host());
     const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
+    const h = host(true);
     const origin = new URL(boardURL(ip)).origin;
     if (!simulate && !approved({ ...h, extraIP }, origin))
       throw Error("網路位址已變動，請重新偵測。");
@@ -308,8 +323,21 @@ export function controller({
         }
       }, 5000);
       info.ip = ip;
-      active = { app, info, broker, watch, certFile, ip, host: h, row, url };
+      active = {
+        app,
+        info,
+        broker,
+        watch,
+        certFile,
+        ip,
+        host: h,
+        row,
+        url,
+        allow: access.allow,
+      };
       Object.assign(result, inventory(h));
+      // A new classroom starts locally even when the login service is offline.
+      if (isLocalHost(h.id)) return { ...result, local: true };
       try {
         Object.assign(result, await renew());
       } catch {
@@ -358,8 +386,6 @@ export function controller({
     stop,
     renew,
     profile,
-    registry,
-    importFile: secret.enrol,
     certificate: () => active?.certFile,
   };
 }

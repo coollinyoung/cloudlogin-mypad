@@ -22,9 +22,9 @@ export function html(title, content, head = "") {
 export const info = {
   "/privacy": [
     "隱私權政策",
-    `<p>各校教師可使用自己的個人 Google 帳號或學校 Google Workspace 帳號，免事先邀請。學校帳號仍依該校管理政策使用。從本站首頁開始只驗證 Google 登入，不建立校內帳號。從學校看板開始時，本站會先顯示學校與帳號，確認後才把加密的 Google 識別碼、姓名與信箱交回該校教師主機，用於登入或連結校內帳號。主機會保存教學身分與參與紀錄。請聯絡校方管理員要求查詢或刪除。</p>
-    <p>本站不收密碼、不存 Google 權杖或使用者剖面、不讀取 Drive。臨時 Cookie 保存流程識別和加密結果，最長五分鐘。D1 中的登入請求包含主機代號、校內來源網址、臨時公鑰、隨機識別碼、雜湊、期限和狀態，五分鐘後失效，下一次建立同類請求時清理。</p>
-    <p>提供短效憑證下載時，D1 暫存公開根憑證和下載碼雜湊，連結十分鐘後失效，逾期紀錄在下次上傳時清理。主機登記另保存學校、教室名稱、代號、憑證雜湊、啟用及停用狀態，留存至維運人員依校方要求移除。請勿以個人姓名命名教室。網路服務商仍可能依各自政策處理連線資訊。</p>
+    `<p>各校教師可使用自己的個人 Google 帳號或學校 Google Workspace 帳號，免事先邀請。學校帳號仍依該校管理政策使用。從本站首頁開始只驗證 Google 登入，不建立校內帳號。從看板開始時，本站會先顯示教師電腦網址或學校名稱與帳號，確認後才把加密的 Google 識別碼、姓名與信箱交回該教師主機，用於登入或連結校內帳號。主機會保存教學身分與參與紀錄。如需查詢或刪除，請聯絡該看板的管理者。</p>
+    <p>本站不收密碼、不存 Google 權杖或使用者剖面、不讀取 Drive。臨時 Cookie 保存流程識別和加密結果，最長五分鐘。D1 中的登入請求包含主機代號、看板來源網址、臨時公鑰、隨機識別碼、雜湊、期限和狀態，五分鐘後失效，下一次建立同類請求時清理。</p>
+    <p>本機教室由電腦產生專屬識別碼，不需提供校名或集中登記。請核對教師電腦的網址，此類主機未經學校認證。舊主機提供短效憑證下載時，D1 暫存公開根憑證和下載碼雜湊，連結十分鐘後失效，逾期紀錄在下次上傳時清理。舊主機登記另保存學校、教室名稱、代號、憑證雜湊、啟用及停用狀態，留存至維運人員依校方要求移除。請勿以個人姓名命名教室。網路服務商仍可能依各自政策處理連線資訊。</p>
     <p>經核准使用公網 IP 的主機，共用登入服務另保存主機代號與指定的 IPv4，供偵測、啟動及運作期間核對。取消核准時由維運人員移除。核對授權時不會上傳整份網卡清單或指定的 iPad 位址。</p>`,
   ],
   "/terms": [
@@ -37,7 +37,7 @@ export const notice = `<aside>本頁只驗證帳號，不會開啟班級看板�
 // This is the public identifier already embedded in the Google sign-in button.
 // Only pass the configured, validated web client ID, never a login URL or token.
 export function workspaceHelp(clientId) {
-  return `<details id="workspace"><summary>學校帳號被擋？給資訊組的說明</summary>
+  return `<details id="workspace"><summary>學校帳號無法登入？</summary>
   <p>如果 Google 顯示 admin_policy_enforced 或 access_not_configured，請由學校的 Google Workspace 管理員依校方規定，核對教師能否用 Google 帳號登入 MyPad。</p>
   <p>請提供錯誤代碼與下方的公開用戶端 ID。只需基本登入，無須開放 Gmail、Drive 或其他應用程式。請勿傳送密碼、驗證碼或完整登入網址。</p>
   <code>${clientId}</code></details>`;

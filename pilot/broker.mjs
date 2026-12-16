@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { compactDecrypt, generateKeyPair, exportJWK } from "jose";
 import { publicIP } from "./address.mjs";
-import {schoolDisplay} from "./product.mjs";
+import {schoolDisplay, isLocalHost} from "./product.mjs";
 export const publicSite = "https://mypad-login-lab.pages.dev";
 export const digest = (s) => createHash("sha256").update(s).digest("base64url");
 export const random = () => randomBytes(32).toString("base64url");
@@ -58,6 +58,8 @@ export class Broker {
         body: new URLSearchParams(data),
       });
       if (res.ok) return await res.json();
+      if (res.status === 403 && isLocalHost(this.id))
+        deny("Google 登入服務暫時無法連接這台電腦。請稍後重試或使用新北市教育帳號。");
       if (res.status === 403)
         deny("這台教師主機尚未註冊或已停用，請聯絡管理者。");
       if (res.status === 410) deny();

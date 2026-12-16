@@ -145,8 +145,9 @@ async function begin(req, env, pilot) {
   if (fields.has("launch")) {
     const h = await pilot.launch(fields.get("launch"), flowHash);
     if (!h) return fail(410);
-    school =
-      "<aside><strong>" +
+    school = h.local
+      ? "<aside><strong>MyPad 本機教室</strong><br>請核對教師電腦的網址 " + safe(h.origin) + "。只在您信任的電腦上登入。</aside>"
+      : "<aside><strong>" +
       safe(schoolDisplay(h.school)) +
       "</strong> · " +
       safe(roomDisplay(h.label)) +
@@ -290,7 +291,7 @@ export function makeService(keys) {
             `<p>MyPad 讓教師與學員在同一面看板分享作品、提問與留言。各校教師可用個人 Google 帳號或學校 Google Workspace 帳號，<strong>免事先邀請</strong>。學校帳號仍依校方政策使用。</p>` +
               (configured
                 ? '<form action="/begin" method="post"><input type="hidden" name="mode" value="direct"><button>驗證 Google 帳號</button></form>'
-                : '<aside role="status"><strong>共用登入服務已連線</strong><br>Google 登入尚未啟用。請聯絡學校資訊組。</aside>') +
+                : '<aside role="status"><strong>共用登入服務已連線</strong><br>Google 登入尚未啟用。請稍後再試。</aside>') +
               notice + (configured ? workspaceHelp(env.GOOGLE_CLIENT_ID) : ""),
           );
         }

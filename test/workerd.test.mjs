@@ -11,7 +11,7 @@ import {
   makeID,
   makeInvitation,
   registration,
-} from "../desktop/registration.mjs";
+} from "../tools/legacy-registration.mjs";
 test("Worker runtime and D1 · synthetic signed callback, encryption, confirmation and one-use redemption", async (t) => {
   const f = campus();
   const code = await build({

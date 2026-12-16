@@ -69,6 +69,7 @@ for (const file of [
   "service.mjs",
   "tls.mjs",
   "registration.mjs",
+  "local-certificate.mjs",
   "profile.mjs",
 ])
   copy(path.join(root, "desktop", file), path.join(dest, "desktop", file));

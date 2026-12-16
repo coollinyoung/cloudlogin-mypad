@@ -107,6 +107,11 @@ export function schoolLogin({
         () => error(p, { message: "登入已逾時，請重新開始。" }),
         300000,
       );
+      // The login service checks the origin. Never include a board path or invitation.
+      const referrer = popup.document.createElement("meta");
+      referrer.name = "referrer";
+      referrer.content = "origin";
+      popup.document.head.append(referrer);
       const form = popup.document.createElement("form"),
         input = popup.document.createElement("input");
       form.method = "POST";
@@ -118,7 +123,7 @@ export function schoolLogin({
       popup.document.body.append(form);
       form.submit();
       status.textContent =
-        "請在新分頁核對學校和帳號。確認後若未自動返回，請按「接回登入」。";
+        "請在新分頁核對教師電腦和帳號。確認後若未自動返回，請按「接回登入」。";
       receive.hidden = false;
     } catch (e) {
       error(p, e);

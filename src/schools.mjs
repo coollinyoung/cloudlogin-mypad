@@ -1,7 +1,7 @@
 import { CompactEncrypt, importJWK } from "jose";
 import { approved, publicIP } from "../pilot/address.mjs";
 import { registeredDevice } from "./registry.mjs";
-import { schoolDisplay, roomDisplay } from "../pilot/product.mjs";
+import { schoolDisplay, roomDisplay, isLocalHost } from "../pilot/product.mjs";
 export const safe = (s) =>
   String(s).replace(
     /[<>"'&]/g,
@@ -48,10 +48,19 @@ export function schoolFlow({
   headers,
 }) {
   const db = env.DB;
-  // Registration is entirely server-side. A LAN host never supplies its own display label or a return URL.
+  // Local installs prove possession of a per-installation key. They cannot
+  // claim a school identity, an existing PC, a public IP or CA hosting.
   async function host(id) {
-    const h = JSON.parse(env.PILOT_HOSTS || "[]").find((x) => x.id === id)
-      ?? await registeredDevice(db, id);
+    const known = JSON.parse(env.PILOT_HOSTS || "[]").find((x) => x.id === id);
+    if (!known && isLocalHost(id))
+      return {
+        id,
+        school: "MyPad",
+        label: "本機教室",
+        desktop: true,
+        local: true,
+      };
+    const h = known ?? (await registeredDevice(db, id));
     if (
       !h ||
       h.enabled !== true ||
@@ -79,7 +88,19 @@ export function schoolFlow({
     const token = req.headers
       .get("authorization")
       ?.match(/^Bearer ([\w-]{43})$/)?.[1];
-    return h && token && (await digest(token)) === h.hash ? h : null;
+    if (!h || !token) return null;
+    if (h.local) {
+      const bytes = new Uint8Array(
+        await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token)),
+      );
+      const id =
+        "local-" +
+        Array.from(bytes.slice(0, 16), (b) =>
+          b.toString(16).padStart(2, "0"),
+        ).join("");
+      return id === h.id ? h : null;
+    }
+    return (await digest(token)) === h.hash ? h : null;
   };
   const missing = () => json({ error: "invalid_or_expired" }, 410);
   async function certificate(ticket) {
@@ -114,6 +135,7 @@ export function schoolFlow({
       return json({ extraIP: publicIP(h.extraIP) ? h.extraIP : null });
     }
     if (path === "/v2/cert") {
+      if (h.local) return json({ error: "host_denied" }, 403);
       if (h.desktop !== true) return json({ error: "host_denied" }, 403);
       const der = f.get("der");
       if (f.get("revoke") === "1") {
@@ -136,7 +158,7 @@ export function schoolFlow({
       if (
         bytes.slice(0, 2) !== "\x30\x82" ||
         bytes.charCodeAt(2) * 256 + bytes.charCodeAt(3) + 4 !== bytes.length ||
-        !(/MyPad (?:School|Pilot) CA [0-9A-F]{12}/.test(bytes))
+        !/MyPad (?:School|Pilot) CA [0-9A-F]{12}/.test(bytes)
       )
         return json({ error: "invalid_certificate" }, 400);
       const ticket = random(),
@@ -163,6 +185,7 @@ export function schoolFlow({
         y = f.get("y");
       if (
         !Object.hasOwn(purpose, mode) ||
+        (h.local && mode === "owner") ||
         !proof.test(binding) ||
         !proof.test(x) ||
         !proof.test(y) ||
@@ -176,6 +199,15 @@ export function schoolFlow({
         return json({ error: "invalid_key" }, 400);
       }
       await expire();
+      if (
+        h.local &&
+        (await find(
+          db,
+          "SELECT 1 AS full FROM pilot WHERE host=? LIMIT 1 OFFSET 255",
+          h.id,
+        ))
+      )
+        return json({ error: "busy" }, 429);
       const id = random(),
         launch = random(),
         claim = random(),
@@ -248,6 +280,7 @@ export function schoolFlow({
     const h = await registered(r);
     if (
       !h ||
+      (h.local && req.headers.get("origin") !== h.origin) ||
       !(await change(
         db,
         "UPDATE pilot SET flow=?,stage='started' WHERE id=? AND stage='new' AND expires>?",
@@ -306,10 +339,10 @@ export function schoolFlow({
     )
       return fail(410);
     return page(
-      "確認登入的學校與帳號",
+      h.local ? "確認教師電腦與帳號" : "確認登入的學校與帳號",
       `<p><strong>${safe(schoolDisplay(h.school))}</strong><br>${safe(roomDisplay(h.label))} · ${purpose[row.purpose]}</p>
    <p>${safe(name)}<br>${safe(email)}</p>
-   <aside>只有自己剛在這台裝置發起登入，且學校和帳號都正確時，才按確認。校內教師主機將收到帳號識別碼、姓名和電子郵件。不會授權 Google Drive。</aside>
+   <aside>${h.local ? "請確認是您剛開啟的本機看板，並核對教師電腦的網址 " + safe(h.origin) + "。此電腦未經學校認證。" : "只有自己剛在這台裝置發起登入，且學校和帳號都正確時，才按確認。"}確認後教師電腦將收到帳號識別碼、姓名和電子郵件。不會授權 Google Drive。</aside>
    <form method="post" action="/v2/confirm" style="margin-top:18px"><input type="hidden" name="csrf" value="${await digest("approve:" + flow)}">
    <button name="choice" value="yes">確認並回到我的看板</button><button name="choice" value="no" style="background:#536779">取消這次登入</button></form>`,
       200,
@@ -321,7 +354,7 @@ export function schoolFlow({
     if (!box || box.length > 3600)
       return page(
         "未找到可接回的登入",
-        "<p>請先完成 Google 登入並確認學校，或回到原分頁重新開始。</p>",
+        "<p>請先完成 Google 登入並確認帳號，或回到原分頁重新開始。</p>",
         410,
       );
     const row = await find(
@@ -368,7 +401,7 @@ export function schoolFlow({
     const nonce = random();
     const response = page(
       "已確認，請回到原分頁",
-      `<p>${safe(schoolDisplay(h.school))} · ${safe(roomDisplay(h.label))}</p><p>若分頁沒有自動關閉，請切回原本的校內看板，再按「接回登入」。不需複製網址或驗證碼。</p>
+      `<p>${safe(schoolDisplay(h.school))} · ${safe(roomDisplay(h.label))}</p><p>若分頁沒有自動關閉，請切回原本的看板，再按「接回登入」。不需複製網址或驗證碼。</p>
    <div id="delivery" hidden data-id="${row.id}" data-origin="${safe(h.origin)}" data-box="${safe(box)}"></div>
    <script nonce="${nonce}">const d=document.getElementById('delivery').dataset;
    if(window.opener){window.addEventListener('message',e=>{if(e.source===window.opener&&e.origin===d.origin&&e.data===d.id)window.close()});

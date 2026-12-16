@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { webkit, request } from "playwright";
 import {
   mkdtempSync,
+  rmSync,
   mkdirSync,
   readdirSync,
   writeFileSync,
@@ -477,4 +478,46 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.click("#mode summary");
   assert.ok(await page.isVisible("#ipad"));
   assert.ok(await page.isEnabled("#start"));
+});
+
+// Keep all tests binding the real HTTPS port in one file so they run sequentially.
+test("Fresh install starts HTTPS without any registration or cloud call and reopens the same classroom", async (t) => {
+  const directory = mkdtempSync(path.join(os.tmpdir(), "mypad-fresh-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const open = () =>
+    controller({
+      directory,
+      crypto: { isEncryptionAvailable: () => true, encryptString: s => Buffer.from(s), decryptString: b => b.toString() },
+      notify() {},
+      simulate: "fresh",
+      base: process.cwd(),
+    });
+  const host = open();
+  const initial = await host.scan();
+  assert.equal(initial.registered, false);
+  let first, folder;
+  try {
+    first = await host.start(initial.rows[0], "");
+    assert.equal(first.local, true);
+    assert.equal(first.firstTeacher, true);
+    assert.equal(first.boardCount, 1);
+    assert.ok((await host.renew()).certificate.startsWith("data:image/png"));
+    assert.ok((await host.renew()).certificate.startsWith("data:image/png"));
+    folder = host.dataDirectory();
+  } finally {
+    await host.stop();
+  }
+  const next = open();
+  try {
+    const state = await next.scan();
+    assert.equal(state.registered, true);
+    assert.equal(state.hasData, true);
+    const again = await next.start(state.rows[0], "");
+    assert.equal(next.dataDirectory(), folder);
+    assert.equal(again.fingerprint, first.fingerprint);
+    assert.equal(again.code, first.code);
+    assert.equal(again.url, first.url);
+  } finally {
+    await next.stop();
+  }
 });

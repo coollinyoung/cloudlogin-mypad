@@ -110,7 +110,12 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
     assert.ok(text.includes("MyPad登入"), file);
     assert.doesNotMatch(text, /共用(?:登入版|版登入)/, file);
   }
+  assert.ok(start.includes("v" + version + "　／　Windows x64"));
+  assert.ok(slides.includes("v" + version));
+  assert.doesNotMatch(start + slides, /資訊組管理|教室啟用碼|啟用這台電腦/);
   assert.ok(start.includes("MyPad-Workshop-" + version + ".pptx"));
+  assert.ok(slides.includes("免啟用碼"));
+  assert.ok(start.includes("免啟用碼"));
   for (const [, href] of start.matchAll(/href="([^"]+)"/g)) {
     if (!href.startsWith("https://")) assert.ok(readFileSync("docs/" + href).length);
   }

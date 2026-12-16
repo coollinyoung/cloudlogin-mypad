@@ -3,29 +3,20 @@ let snapshot,
   until,
   live = false,
   busy = false;
-let currentPage = 0,
-  more = false;
 let choice,
   copyTimer,
   hasData = false,
   initialized = false;
 const pages = {
-  Home: ["TEACHER WORKSHOP", "準備開始研習"],
+  Home: ["MY TEACHING SPACE", "啟動我的看板"],
   Roles: ["CLASSROOM ACCESS", "登入身分"],
   Https: ["SECURE CONNECTION", "HTTPS 連線"],
-  School: ["SCHOOL ADMINISTRATION", "資訊組管理"],
   Data: ["LOCAL STORAGE", "資料與版本"],
   Updates: ["SOFTWARE UPDATE", "軟體更新"],
   Help: ["QUICK START", "使用說明"],
 };
 function navigate(id) {
   if (!pages[id]) return;
-  if (id !== "School") {
-    $("admin").open = false;
-    clearInvitation();
-    $("newCode").value = $("itCode").value = "";
-  }
-  if (id !== "Home") $("classCode").value = "";
   for (const panel of document.querySelectorAll(".panel"))
     panel.hidden = panel.id !== id;
   for (const link of document.querySelectorAll("[data-panel]")) {
@@ -79,7 +70,7 @@ function showNetworks(data) {
   if (selectedRow()?.restricted) choice = undefined;
   const hint = $("selectionHint");
   const prompt =
-    "請選擇 iPad 能連到的網卡。內網會記住上次選擇，公網 IP 每次需手動選取。";
+    "在家備課可直接使用目前的網路。學生加入時，請選擇與學生裝置相同的網路。";
   hint.textContent =
     previous &&
     !selectedRow() &&
@@ -108,7 +99,7 @@ function showNetworks(data) {
         ? "已核准公網 IP · 全班掃碼"
         : row.hotspot
           ? "行動熱點"
-          : "校內網路",
+          : "區域網路",
       row.bits ? "網段 /" + row.bits : "",
       !row.restricted &&
       row.ip === data.preferred?.ip &&
@@ -136,11 +127,6 @@ function notice(message = "") {
   $("notice").hidden = !message;
   $("notice").textContent = message;
 }
-function clearInvitation() {
-  $("invitation").hidden = true;
-  $("issued").value = "";
-  $("copy").textContent = "複製";
-}
 const stamp = (n) => new Date(n).toLocaleTimeString("zh-TW", { hour12: false });
 function error(message) {
   $("error").hidden = !message;
@@ -160,15 +146,13 @@ function input() {
   $("ipad").disabled = busy || !local;
   $("mode").hidden = !local;
   $("managed").disabled = busy || !!selected?.restricted;
-  $("previous").disabled = busy || !currentPage;
-  $("next").disabled = busy || !more;
   $("launch").disabled = $("start").disabled =
-    live || busy || !snapshot?.registered || !selected;
+    live || busy || !selected;
   $("openData").disabled = busy || !hasData;
   $("scope").textContent = !selected
     ? ""
     : selected.restricted
-      ? "公網模式免填學生 IP。停止看板後連結失效。14 天憑證可由資訊組集中派送。"
+      ? "公網模式免填學生 IP。停止看板後連結失效。14 天憑證可集中派送。"
       : $("ipad").value.trim()
         ? "僅限教師主機與指定的 iPad。"
         : "全班共用同一個看板碼，限本機及相同子網，最多開放 /24。";
@@ -176,22 +160,17 @@ function input() {
 function setup(data) {
   snapshot = data;
   inventory(data);
-  $("school").textContent = data.registered
-    ? [data.school, data.label, "此電腦已登記"].filter(Boolean).join(" · ")
-    : "請向校方資訊組取得教室啟用碼。";
+  $("school").textContent = data.school && !data.local
+    ? [data.school, data.label].filter(Boolean).join(" · ")
+    : "選擇連線網路，啟動後用 Google 或新北市教育帳號登入。";
   if (!initialized) {
     $("managed").checked = !!data.managed;
     $("mode").open = !!data.managed;
     initialized = true;
   }
-  $("pairing").hidden = data.registered;
-  $("onboard").hidden = !!data.admin;
-  $("controls").hidden = !data.admin;
-  $("campus").textContent = data.admin?.school || "";
-  $("enrol").hidden = data.registered;
   showNetworks(data);
   $("offline").hidden = !!data.rows.length;
-  state(data.rows.length ? "等待啟動" : "等待校內網路");
+  state(data.rows.length ? "等待啟動" : "等待網路");
   input();
 }
 function firstTeacher(pending) {
@@ -202,11 +181,8 @@ function firstTeacher(pending) {
 }
 function view(on) {
   firstTeacher(false);
-  $("adminBox").hidden = on;
-  $("pauseAdmin").hidden = $("tlsLive").hidden = !on;
+  $("tlsLive").hidden = !on;
   $("needLive").hidden = on;
-  clearInvitation();
-  $("itCode").value = $("classCode").value = "";
   live = on;
   roles.view(on);
   updateButtons();
@@ -234,7 +210,8 @@ function tick() {
       " 分 " +
       String(n % 60).padStart(2, "0") +
       " 秒"
-    : "請更新下載碼或使用公開憑證檔";
+    : $("localCert").hidden ? "請更新下載碼或使用公開憑證檔" : "可按「產生下載碼」取得公開憑證";
+  $("refresh").textContent = n || $("localCert").hidden ? "更新下載碼" : "產生下載碼";
   $("cert").hidden = !n;
   $("certMissing").hidden = !!n;
 }
@@ -244,68 +221,8 @@ function applyCertificate(r) {
   tick();
   if (r.failed)
     error(
-      "憑證上傳未完成。請檢查網路後按「更新下載碼」，或透過「顯示憑證檔」由資訊組安裝。",
+      "暫時無法產生憑證下載碼。請按「更新下載碼」重試，或選「顯示憑證檔」。",
     );
-}
-function rooms(r) {
-  currentPage = r.page;
-  more = r.more;
-  $("pagination").hidden = !more && !currentPage;
-  $("page").textContent = "第 " + (currentPage + 1) + " 頁";
-  $("rooms").replaceChildren();
-  if (!r.items.length) $("rooms").textContent = "尚未核發教室啟用碼。";
-  for (const item of r.items) {
-    const row = document.createElement("div"),
-      label = document.createElement("span"),
-      status = document.createElement("small");
-    row.className = "room";
-    label.textContent = item.label;
-    const expired = !item.activated && item.expires <= r.now;
-    const stage = item.disabled
-      ? "已停用"
-      : item.activated
-        ? "已啟用"
-        : expired
-          ? "已過期"
-          : "待啟用";
-    status.textContent =
-      stage +
-      " · " +
-      item.id.slice(-8) +
-      " · " +
-      new Date(
-        (item.disabled || item.activated || item.expires) * 1000,
-      ).toLocaleString("zh-TW");
-    status.title = item.id;
-    label.append(status);
-    row.append(label);
-    if (!item.disabled && !expired) {
-      const b = document.createElement("button");
-      b.className = "secondary";
-      b.textContent = item.activated ? "停用主機" : "撤銷代碼";
-      b.onclick = () => {
-        const dialog = $("confirm");
-        $("confirmYes").textContent = b.textContent;
-        $("confirmTitle").textContent = b.textContent;
-        $("confirmBody").textContent =
-          item.label +
-          "（" +
-          item.id.slice(-8) +
-          "）" +
-          (item.activated
-            ? "將失去共用 Google 登入及憑證下載權限。"
-            : "將無法使用這組啟用碼。") +
-          "此操作無法復原。";
-        dialog.returnValue = "";
-        dialog.onclose = () => {
-          if (dialog.returnValue === "yes") execute("disable", item.id);
-        };
-        dialog.showModal();
-      };
-      row.append(b);
-    }
-    $("rooms").append(row);
-  }
 }
 async function execute(cmd, value) {
   if (busy) return;
@@ -363,56 +280,6 @@ async function execute(cmd, value) {
     };
     if (["openBoard", "trust", "checkTrust"].includes(cmd)) {
       await openOrTrust(cmd);
-      return;
-    }
-    if (["manager", "activate", "recover"].includes(cmd)) {
-      const field = $(
-        cmd === "recover"
-          ? "newCode"
-          : cmd === "manager"
-            ? "itCode"
-            : "classCode",
-      );
-      const result = await invoke(
-        cmd === "recover" ? "manager" : cmd,
-        field.value,
-      );
-      field.value = "";
-      $("recovery").open = false;
-      setup(await invoke("scan"));
-      notice(
-        result.school +
-          " · " +
-          (cmd !== "activate" ? "資訊組已啟用。" : "教室已啟用，可啟動看板。"),
-      );
-      if (cmd !== "activate") rooms(await invoke("list", 0));
-      return;
-    }
-    if (["list", "invite", "disable"].includes(cmd)) {
-      if (cmd === "invite") {
-        const result = await invoke(cmd, $("room").value);
-        clearInvitation();
-        $("issueLabel").textContent =
-          result.label +
-          " · 有效至 " +
-          new Date(result.expires * 1000).toLocaleString("zh-TW");
-        if ($("admin").open) {
-          $("issued").value = result.code;
-          $("invitation").hidden = false;
-          $("room").value = "";
-        }
-      }
-      if (cmd === "disable") {
-        await invoke(cmd, value);
-        clearInvitation();
-        notice("已停用指定教室或啟用碼。");
-      }
-      rooms(
-        await invoke(
-          "list",
-          cmd === "invite" ? 0 : cmd === "list" ? (value ?? 0) : currentPage,
-        ),
-      );
       return;
     }
     const row = selectedRow();
@@ -477,7 +344,7 @@ async function execute(cmd, value) {
         ? "全班掃碼登入"
         : r.limited
           ? "單台 iPad 連線"
-          : "校內看板已啟動";
+          : "看板已啟動";
       $("profile").textContent = r.classroom
         ? "匯出全班憑證描述檔"
         : "匯出 MDM 描述檔";
@@ -505,6 +372,7 @@ async function execute(cmd, value) {
           ? "　HTTPS 已驗證。連結限本次全班使用，請勿公開。重開看板後請掃新碼。"
           : "　HTTPS 已驗證，請保持視窗開啟");
       $("google").textContent = $("ntpc").textContent = "尚未登入";
+      $("localCert").hidden = !r.local;
       applyCertificate(r);
       if (openAfterStart) {
         state("開啟瀏覽器…");
@@ -521,7 +389,7 @@ async function execute(cmd, value) {
       b.disabled = false;
     input();
     state(
-      live ? "看板運作中" : snapshot?.rows.length ? "等待啟動" : "等待校內網路",
+      live ? "看板運作中" : snapshot?.rows.length ? "等待啟動" : "等待網路",
     );
   }
 }
@@ -579,7 +447,7 @@ async function update(cmd) {
       {
         current: "目前已是最新版本，無需更新。",
         empty:
-          "GitHub 尚無公開的 MyPad 安裝檔。可繼續使用目前版本，或向資訊組取得安裝檔。",
+          "GitHub 尚無公開的 MyPad 安裝檔。可繼續使用目前版本，或稍後重新檢查。",
         available:
           "有新版可下載，約 " +
           Math.ceil(r.size / 1048576) +
@@ -659,33 +527,10 @@ for (const cmd of [
   "stop",
   "refresh",
   "file",
-  "enrol",
+  "profile",
   "copyUrl",
 ])
   $(cmd).onclick = () => execute(cmd);
-for (const cmd of ["manager", "activate", "invite", "profile", "recover"])
-  $(cmd).onclick = () => execute(cmd);
-$("list").onclick = () => execute("list", 0);
-$("previous").onclick = () => execute("list", currentPage - 1);
-$("next").onclick = () => execute("list", currentPage + 1);
-$("forget").onclick = clearInvitation;
-$("copy").onclick = async () => {
-  const field = $("issued");
-  field.select();
-  try {
-    await navigator.clipboard.writeText(field.value);
-    $("copy").textContent = "已複製";
-  } catch {
-    notice("已選取代碼，請按 Ctrl+C 複製。");
-  }
-};
-$("admin").ontoggle = () => {
-  if (!$("admin").open) {
-    clearInvitation();
-    $("newCode").value = $("itCode").value = "";
-    $("rooms").replaceChildren();
-  } else if (snapshot?.admin) execute("list", 0);
-};
 $("present").onclick = () => {
   if (!live || busy || !$("firstTeacher").hidden) return;
   $("projectQR").src = $("board").src;

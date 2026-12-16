@@ -11,9 +11,10 @@ import {
   makeID,
   makeInvitation,
   registration,
-} from "../desktop/registration.mjs";
+} from "../tools/legacy-registration.mjs";
 import { campus } from "../test/campus.mjs";
 import { site, form } from "../test/harness.mjs";
+import { version } from "../pilot/product.mjs";
 import { Broker } from "../pilot/broker.mjs";
 import { createProfile, exportProfile } from "../desktop/profile.mjs";
 import { issue, inspect } from "../desktop/tls.mjs";
@@ -323,28 +324,43 @@ test("180-day per-room profile has one public trust anchor, Safari shortcut, sta
     createProfile({ ...context, info: { ...info, fingerprint: "wrong" } }),
   );
 });
-test("Windows UI issues a code, pairs a teacher, checks layout, exports and cancels or confirms a revocation", async (t) => {
+test("Fresh installation: teacher launches directly from the home IP and can manage HTTPS without codes", async (t) => {
   const browser = await webkit.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
-  page.setDefaultTimeout(4200);
-  const f = campus(),
-    it = create(f),
-    client = pc(f);
+  page.setDefaultTimeout(4800);
+  const calls = [];
+  const home = { name: "乙太網路 5", ip: "192.168.1.110", bits: 24 };
   await page.exposeFunction("bridge", async (action, value, ipad, managed) => {
+    calls.push(action);
     if (action === "scan")
       return {
-        registered: client.data.has("host.bin"),
-        school: "測試校",
-        admin: client.description(),
-        rows: [{ name: "校內網路", ip }],
+        registered: false,
+        local: true,
+        launcherVersion: version,
+        rows: [home],
       };
-    if (["activate", "manager"].includes(action))
-      return client.activate(value, action === "manager");
-    if (["invite", "list", "disable"].includes(action))
-      return client.manage(action, value);
-    if (action === "start")
-      return { ip, managed, canExport: true, expiry: Date.now() + 86400000 };
+    if (action === "start") {
+      assert.deepEqual(value, home);
+      return {
+        ip: home.ip,
+        local: true,
+        managed,
+        firstTeacher: true,
+        canExport: true,
+        name: "MyPad School CA 示範",
+        fingerprint: "請核對您自己電腦顯示的完整指紋",
+        expiry: Date.now() + 86400000,
+      };
+    }
+    if (action === "openBoard") return { trusted: true, opened: true };
+    if (action === "refresh")
+      return {
+        certificate:
+          "data:image/png;base64," +
+          readFileSync("desktop/host.png").toString("base64"),
+        until: Date.now() + 600000,
+      };
     if (action === "profile") return { file: "MyPad-iPad.mobileconfig" };
     return {};
   });
@@ -388,41 +404,52 @@ test("Windows UI issues a code, pairs a teacher, checks layout, exports and canc
       );
     }
   };
-  await page.click("#navSchool");
-  await page.click("#admin summary");
+
+  await page.waitForSelector("#launch:enabled");
+  assert.equal(
+    await page
+      .locator("#navSchool, #School, #classCode, #activate, #enrol, #manager")
+      .count(),
+    0,
+  );
+  assert.doesNotMatch(
+    await page.locator("body").textContent(),
+    /資訊組|啟用碼|匯入舊版登記檔/,
+  );
+  assert.ok(await page.locator("#ip input").isChecked());
+  assert.ok(await page.isEnabled("#start"));
   await check();
-  await page.fill("#itCode", it.code);
-  await page.click("#manager");
-  await page.fill("#room", "自然教室");
-  await page.click("#invite");
-  await page.waitForSelector("#issued");
+  await page.setViewportSize({ width: 1160, height: 840 });
+  await page.screenshot({ path: "results/launcher-fresh.png", fullPage: true });
+  await page
+    .locator("#setup")
+    .first()
+    .screenshot({ path: "results/launcher-selection.png" });
+  await page.click("#launch");
+  await page.waitForSelector("#openBoard:enabled");
+  assert.deepEqual(calls, ["scan", "start", "openBoard"]);
+  assert.ok(await page.isVisible("#firstTeacher"));
+  assert.ok(await page.isHidden("#shareQr"));
+  assert.ok(await page.isHidden("#shareLink"));
   await check();
-  await page.click("#recovery summary");
-  await check();
-  await page.click("#recovery summary");
-  const code = await page.inputValue("#issued");
-  await page.click("#forget");
-  await page.click("#navHome");
-  await page.fill("#classCode", code);
-  await page.click("#activate");
-  await page.waitForSelector("#start:enabled");
+  await page.click("#stop");
   await page.click("#mode summary");
   await page.check("#managed");
   await page.click("#start");
   await page.click("#navHttps");
   await page.waitForSelector("#profile");
+  assert.equal(await page.innerText("#refresh"), "產生下載碼");
+  await page
+    .locator("#tlsLive")
+    .screenshot({ path: "results/launcher-cert.png" });
+  await page.click("#refresh");
+  await page.waitForSelector("#cert");
+  assert.equal(await page.innerText("#refresh"), "更新下載碼");
   await check();
   assert.match(await page.innerText("#mdmHelp"), /180/);
   await page.click("#profile");
   await page.waitForSelector("#notice");
   assert.match(await page.innerText("#notice"), /mobileconfig/);
   await page.click("#stop");
-  await page.click("#navSchool");
-  await page.click("#admin summary");
-  await page.click("#list");
-  await page.click(".room button");
-  await page.click("dialog button[value=cancel]");
-  await page.click(".room button");
-  await page.click("#confirmYes");
-  await page.waitForSelector('.room small:has-text("已停用")');
+  await page.waitForSelector("#launch:enabled");
 });

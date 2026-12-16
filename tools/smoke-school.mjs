@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { X509Certificate } from "node:crypto";
 import { execute, provision } from "./school.mjs";
-import { registration } from "../desktop/registration.mjs";
+import { registration } from "../tools/legacy-registration.mjs";
 import { Broker, publicSite, random } from "../pilot/broker.mjs";
 import { inspect, issue } from "../desktop/tls.mjs";
 const device = () => {
