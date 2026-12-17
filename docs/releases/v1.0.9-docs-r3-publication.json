@@ -1,0 +1,472 @@
+{
+  "product": "MyPad 免啟用碼版",
+  "tag": "v1.0.9",
+  "documentationRevision": 3,
+  "utc": "2026-12-17T07:41:02.905Z",
+  "repository": "https://github.com/coollinyoung/cloudlogin-mypad",
+  "commit": "0e230f278671b1c0f3d6863e3328896ad82e26fb",
+  "scope": "雙配色單檔 HTML、研習首頁、安裝程式下載與 QR 碼、離線包及交接文件。保留應用程式版本、資料、原網址及歷史 Release 附件。",
+  "pages": {
+    "url": "https://coollinyoung.github.io/cloudlogin-mypad/",
+    "source": "main /docs",
+    "status": "built",
+    "course": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html",
+    "download": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download",
+    "blue": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html",
+    "forest": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html"
+  },
+  "release": {
+    "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.9",
+    "latest": true,
+    "releaseNotesMatch": "docs/releases/v1.0.9.md",
+    "priorAssetsUnchanged": 9,
+    "added": 6,
+    "installer": {
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+      "sha256": "401978e392273e795036a08bd033746c61822f8ec81d06763bfb0d4fe043c5e8",
+      "size": 152568251,
+      "utc": "2026-12-17T07:40:03.931Z"
+    },
+    "installerBytesUnchanged": true
+  },
+  "checks": {
+    "publicRepositoryFiles": 25,
+    "publicWebFiles": 12,
+    "publicReleaseDownloads": 7,
+    "totalUniqueUrls": 44,
+    "allSha256Match": true,
+    "postPublicationQrDecodes": 60,
+    "passed": true
+  },
+  "method": "透過公開網址取回檔案並以 SHA-256 比對。GitHub 原檔排除空白的 .nojekyll。三種方式解碼研習碼與程式下載碼，包含網頁畫面、放大投影及另存 PNG。發布後 QR 解碼計數涵蓋兩個瀏覽器引擎、首頁、兩套線上版和兩套實際下載的 HTML。",
+  "browsers": {
+    "pagesPerTheme": 53,
+    "presentationChecks": [
+      {
+        "stage": "local",
+        "engine": "chrome",
+        "checked": [
+          "START-HERE.html",
+          "MyPad-Workshop.html",
+          "MyPad-Workshop-forest.html"
+        ],
+        "widths": [
+          1440,
+          320,
+          375,
+          680,
+          681,
+          760,
+          761,
+          820,
+          921,
+          1024,
+          1121,
+          1280
+        ],
+        "decodes": 18,
+        "passed": true
+      },
+      {
+        "stage": "local",
+        "engine": "webkit",
+        "checked": [
+          "START-HERE.html",
+          "MyPad-Workshop.html",
+          "MyPad-Workshop-forest.html"
+        ],
+        "widths": [
+          1440,
+          320,
+          375,
+          680,
+          681,
+          760,
+          761,
+          820,
+          921,
+          1024,
+          1121,
+          1280
+        ],
+        "decodes": 18,
+        "passed": true
+      },
+      {
+        "stage": "online",
+        "engine": "chrome",
+        "checked": [
+          "START-HERE.html",
+          "MyPad-Workshop.html",
+          "MyPad-Workshop-forest.html"
+        ],
+        "decodes": 18,
+        "passed": true
+      },
+      {
+        "stage": "online",
+        "engine": "webkit",
+        "checked": [
+          "START-HERE.html",
+          "MyPad-Workshop.html",
+          "MyPad-Workshop-forest.html"
+        ],
+        "decodes": 18,
+        "passed": true
+      },
+      {
+        "stage": "release",
+        "engine": "chrome",
+        "checked": [
+          "MyPad-Workshop.html",
+          "MyPad-Workshop-forest.html"
+        ],
+        "decodes": 12,
+        "passed": true
+      },
+      {
+        "stage": "release",
+        "engine": "webkit",
+        "checked": [
+          "MyPad-Workshop.html",
+          "MyPad-Workshop-forest.html"
+        ],
+        "decodes": 12,
+        "passed": true
+      }
+    ],
+    "anchorViewports": [
+      {
+        "engine": "chrome",
+        "width": 375,
+        "inView": true,
+        "uncovered": true,
+        "overflow": false,
+        "installer": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "assetLinks": 6
+      },
+      {
+        "engine": "chrome",
+        "width": 820,
+        "inView": true,
+        "uncovered": true,
+        "overflow": false,
+        "installer": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "assetLinks": 6
+      },
+      {
+        "engine": "chrome",
+        "width": 1366,
+        "inView": true,
+        "uncovered": true,
+        "overflow": false,
+        "installer": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "assetLinks": 6
+      },
+      {
+        "engine": "webkit",
+        "width": 375,
+        "inView": true,
+        "uncovered": true,
+        "overflow": false,
+        "installer": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "assetLinks": 6
+      },
+      {
+        "engine": "webkit",
+        "width": 820,
+        "inView": true,
+        "uncovered": true,
+        "overflow": false,
+        "installer": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "assetLinks": 6
+      },
+      {
+        "engine": "webkit",
+        "width": 1366,
+        "inView": true,
+        "uncovered": true,
+        "overflow": false,
+        "installer": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "assetLinks": 6
+      }
+    ],
+    "tests": "本機離線檢查圖片與多種寬度按鈕防重疊。線上及下載檔檢查翻頁、安裝教學、配色、下載及複製或手動複製備援。以模擬視窗測試 #download 入口的按鈕可見性與連結。"
+  },
+  "packages": [
+    {
+      "name": "MyPad-School-Login-1.0.9-docs-r3.zip",
+      "sha256": "65ec4a86419e6db75dfa8c24c074eae7082127f6aacf35a98b2480d811566e32",
+      "verifiedEntries": 39,
+      "installerUnchanged": true
+    }
+  ],
+  "packageChecks": "封裝前核對前版 SHA-256，封裝後讀回全部清單項目，與 Git 內本次變動的文件逐檔比對。簡報 ZIP 內兩份 HTML 與獨立檔內容相同。公開下載的 ZIP 及獨立校驗檔雜湊均符合本機驗證結果。此紀錄獨立保存於包外。",
+  "limitations": "未執行安裝程式、線上更新或真人帳號登入。未進行學生真人跨裝置測試或實機 iPad 驗收。ilovecoollin 測試維持停止。海山版等候權限，雲端版未變動。",
+  "publicChecks": {
+    "repository": [
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/README.md",
+        "sha256": "cdf6144b08ae87fc306472f103a4838abaa2b1448f7b992f6aeda32bb701c073",
+        "size": 14904,
+        "utc": "2026-12-17T07:37:44.079Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/ACCEPTANCE.md",
+        "sha256": "53ac7432a24c1ec2b8fe6cc24113107102e89c6ac320baa65d01513334754976",
+        "size": 17731,
+        "utc": "2026-12-17T07:37:44.090Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/FINAL-DELIVERY-ALL.md",
+        "sha256": "91a6bad3959b1fb609a4f0790e20a181697d3296ed2358145407eb2db5a23ebc",
+        "size": 18453,
+        "utc": "2026-12-17T07:37:44.393Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/START-HERE.html",
+        "sha256": "94d56499f642a6f3f842530199da5f4960a71e14b1fbe314cbde5bd9bc690795",
+        "size": 54504,
+        "utc": "2026-12-17T07:37:44.726Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/WINDOWS-PILOT.md",
+        "sha256": "e6b4fc0e8e3fb2b544014c080f09b629564056170b84a46bafc787da0d728075",
+        "size": 19725,
+        "utc": "2026-12-17T07:37:45.039Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/MyPad-Workshop.html",
+        "sha256": "3dba281bc3cbb3e2972bc031dc16efd39821ac91e94a078907f3bd5b2955c8fe",
+        "size": 3981707,
+        "utc": "2026-12-17T07:37:45.294Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/MyPad-Workshop-forest.html",
+        "sha256": "378fb5536ec38a07c8e1e12b577133dd7d06a7678627b8e0a42ce2015f058ccb",
+        "size": 3981709,
+        "utc": "2026-12-17T07:37:45.333Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/WORKSHOP.md",
+        "sha256": "f139c124c2ef62795966a799ded1c51569de7b3ff5699bb59f67200802d3ca4c",
+        "size": 10196,
+        "utc": "2026-12-17T07:37:45.350Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.html",
+        "sha256": "650361f2eb1ecd5fab604ea7e4e39d1efabe4a88a2bba94c8007b886cb3e1028",
+        "size": 84193,
+        "utc": "2026-12-17T07:37:45.632Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.txt",
+        "sha256": "db71f1bc6858148100b71a77d030782ead005e09a0353384edd07f2f087e407b",
+        "size": 18083,
+        "utc": "2026-12-17T07:37:45.667Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.pdf",
+        "sha256": "a19f0599856fea4f58fc4ac4245cd221709d4bb28d54e2fde88d2a5987fe58be",
+        "size": 1618949,
+        "utc": "2026-12-17T07:37:45.960Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/index.html",
+        "sha256": "99142ef53d79238e84f6531dc4caf358c6546a6688badf4614b481d1679dd1e6",
+        "size": 84965,
+        "utc": "2026-12-17T07:37:45.980Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.zip",
+        "sha256": "03ce27eebff4a0d12f06fe4bea9b9c4e358a0af4740036204657c1e945860805",
+        "size": 1077802,
+        "utc": "2026-12-17T07:37:46.114Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/index.html",
+        "sha256": "5c44365cd7b295a3264325e8b4607e4f28637b2e0073f23ac193cb98e4d01145",
+        "size": 315,
+        "utc": "2026-12-17T07:37:46.283Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/qr-course.png",
+        "sha256": "18a1bb78b0bfd1075ede1e2f3ff84853514c4057bd2998dfeee41c61e2915d9f",
+        "size": 9859,
+        "utc": "2026-12-17T07:37:46.294Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/qr-install.png",
+        "sha256": "6ad4653b7e9dee38c6fc5bb98076fbddfd94ff6d4ada157d83f515df3afee02d",
+        "size": 10361,
+        "utc": "2026-12-17T07:37:46.447Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/releases/v1.0.9.md",
+        "sha256": "bbec165809c937c2a0a4a9fe56681ba1ae6ab3a409ea5d853e0bf1312894e11e",
+        "size": 7747,
+        "utc": "2026-12-17T07:37:46.600Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/config.json",
+        "sha256": "8bfb68769527ba21dc955ca02fdd6032bd4033b453dad851e9bec7c99531d6d0",
+        "size": 754,
+        "utc": "2026-12-17T07:37:46.607Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/controls.js",
+        "sha256": "06ff6805fdc5ea41cf5041481c5e197bb06ecfbdb32519bd2bc0d3ffaae21b69",
+        "size": 3055,
+        "utc": "2026-12-17T07:37:46.759Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/home.html",
+        "sha256": "986b54113fc040f7422f89b05b46f9df3cd11034b1a9fd25b0aab1941f74dec3",
+        "size": 9509,
+        "utc": "2026-12-17T07:37:46.920Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/edition.css",
+        "sha256": "cb5cc7390a886b99d342752eddddcb1fd346db5e4b84e3d21d372c3d51a59f17",
+        "size": 2186,
+        "utc": "2026-12-17T07:37:46.949Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/render.mjs",
+        "sha256": "97d6e8131daf924f493bce47a8dfc324b9af350ea94c21e6b08e3f5351bd8c23",
+        "size": 6349,
+        "utc": "2026-12-17T07:37:47.226Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/ui.css",
+        "sha256": "2229b71ec212f11ec07d2863125e689a0d68be0c82186ff22874b81e57b1e2ed",
+        "size": 7823,
+        "utc": "2026-12-17T07:37:47.274Z"
+      },
+      {
+        "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/tools/workshop/lesson.html",
+        "sha256": "ade81dc4b0248fc61395e3c4c22b6040691646ec902272f40a32937fbefabc2b",
+        "size": 3937269,
+        "utc": "2026-12-17T07:37:48.247Z"
+      }
+    ],
+    "website": [
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/",
+        "sha256": "5c44365cd7b295a3264325e8b4607e4f28637b2e0073f23ac193cb98e4d01145",
+        "size": 315,
+        "utc": "2026-12-17T07:38:15.778Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html",
+        "sha256": "94d56499f642a6f3f842530199da5f4960a71e14b1fbe314cbde5bd9bc690795",
+        "size": 54504,
+        "utc": "2026-12-17T07:38:15.815Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/qr-install.png",
+        "sha256": "6ad4653b7e9dee38c6fc5bb98076fbddfd94ff6d4ada157d83f515df3afee02d",
+        "size": 10361,
+        "utc": "2026-12-17T07:38:16.596Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/qr-course.png",
+        "sha256": "18a1bb78b0bfd1075ede1e2f3ff84853514c4057bd2998dfeee41c61e2915d9f",
+        "size": 9859,
+        "utc": "2026-12-17T07:38:17.178Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/delivery/",
+        "sha256": "99142ef53d79238e84f6531dc4caf358c6546a6688badf4614b481d1679dd1e6",
+        "size": 84965,
+        "utc": "2026-12-17T07:38:17.498Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/delivery/MyPad-20261216.html",
+        "sha256": "650361f2eb1ecd5fab604ea7e4e39d1efabe4a88a2bba94c8007b886cb3e1028",
+        "size": 84193,
+        "utc": "2026-12-17T07:38:17.812Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/delivery/MyPad-20261216.pdf",
+        "sha256": "a19f0599856fea4f58fc4ac4245cd221709d4bb28d54e2fde88d2a5987fe58be",
+        "size": 1618949,
+        "utc": "2026-12-17T07:38:18.391Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/delivery/MyPad-20261216.txt",
+        "sha256": "db71f1bc6858148100b71a77d030782ead005e09a0353384edd07f2f087e407b",
+        "size": 18083,
+        "utc": "2026-12-17T07:38:18.692Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/delivery/MyPad-20261216.zip",
+        "sha256": "03ce27eebff4a0d12f06fe4bea9b9c4e358a0af4740036204657c1e945860805",
+        "size": 1077802,
+        "utc": "2026-12-17T07:38:19.186Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-1.0.9.pptx",
+        "sha256": "2087983a904fbb90a16e0215abed3352489fb1278051977d7050ca10f887a1f7",
+        "size": 675790,
+        "utc": "2026-12-17T07:38:19.553Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html",
+        "sha256": "378fb5536ec38a07c8e1e12b577133dd7d06a7678627b8e0a42ce2015f058ccb",
+        "size": 3981709,
+        "utc": "2026-12-17T07:38:21.316Z"
+      },
+      {
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html",
+        "sha256": "3dba281bc3cbb3e2972bc031dc16efd39821ac91e94a078907f3bd5b2955c8fe",
+        "size": 3981707,
+        "utc": "2026-12-17T07:38:21.620Z"
+      }
+    ],
+    "downloads": [
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-Workshop-blue-docs-r3.html",
+        "sha256": "3dba281bc3cbb3e2972bc031dc16efd39821ac91e94a078907f3bd5b2955c8fe",
+        "size": 3981707,
+        "utc": "2026-12-17T07:36:58.877Z"
+      },
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-Workshop-forest-docs-r3.html",
+        "sha256": "378fb5536ec38a07c8e1e12b577133dd7d06a7678627b8e0a42ce2015f058ccb",
+        "size": 3981709,
+        "utc": "2026-12-17T07:37:07.395Z"
+      },
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Workshop-v1.0.9-docs-r3.zip",
+        "sha256": "fb5f3bbd3db330e3167d5e3584ef36da5e21dd8b055518668cac345312735d00",
+        "size": 5847875,
+        "utc": "2026-12-17T07:37:18.466Z"
+      },
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Workshop-v1.0.9-docs-r3.zip.sha256",
+        "sha256": "fd415b590c07fd01e99e0a7ad01c6e9a86ac68ce2400fd10ce7f9a664719f337",
+        "size": 113,
+        "utc": "2026-12-17T07:37:18.959Z"
+      },
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r3.zip",
+        "sha256": "65ec4a86419e6db75dfa8c24c074eae7082127f6aacf35a98b2480d811566e32",
+        "size": 161514296,
+        "utc": "2026-12-17T07:39:54.373Z"
+      },
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r3.sha256.txt",
+        "sha256": "1d1659585fe27ac03d99bd68942d1dc3c91e7c1bc7002bf417536ce21e6cdba2",
+        "size": 103,
+        "utc": "2026-12-17T07:39:55.088Z"
+      },
+      {
+        "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe",
+        "sha256": "401978e392273e795036a08bd033746c61822f8ec81d06763bfb0d4fe043c5e8",
+        "size": 152568251,
+        "utc": "2026-12-17T07:40:03.931Z"
+      }
+    ]
+  }
+}
