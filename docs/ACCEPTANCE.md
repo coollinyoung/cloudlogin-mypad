@@ -2,6 +2,22 @@
 
 [專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.10) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Setup-1.0.10-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r2.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r2.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip.sha256) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json)
 
+## 2026 年 12 月 17 日程式註解與維護交接
+
+[搜尋免啟用碼版程式註解](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-source-index.html?edition=F) · [四版維護導讀](MyPad-maintenance.md) · [1,577 項測試紀錄](maintenance/annotations-20261217.json)
+
+本版 [原始碼提交](https://github.com/coollinyoung/cloudlogin-mypad/commit/097756ed5c3bafafd280204020816172e2423ec8) 共在 42 個檔案維護註解，新增 102 處。[主機啟動](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/desktop/service.mjs) · [首次登入與角色](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/pilot/roles.mjs) · [登入站](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/src/worker.mjs) · [看板補丁](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/tools/patch-board.mjs)
+
+四版在 508 個檔案維護繁體中文註解。索引列出 501 個檔案的 999 處新增註解，另 7 個檔案只修訂既有檔頭。免啟用碼版的看板由固定提交與補丁建置，請先讀 tools/prepare-board.mjs 及 tools/patch-board.mjs，避免只改建置副本。
+
+雲端工具 0.1.32 的 cloud-installer/README.md 與 GUIDE.html 已對齊文件修訂 2，兩個 Release 的離線部署包及校驗檔下載比對相符。保留原本的安裝程式、更新通道與既有發行附件。
+
+本次重測 1,577 項全數通過。免啟用碼版 92 項、雲端看板 819 項、雲端工具 106 項、本機版 278 項、板橋國小版 282 項。免啟用碼版桌面測試曾停住，整組重跑通過，未重複計數。詳見各版 docs/maintenance/annotations-20261217.json。先前 Release 的下載與公開回讀數字仍屬原驗收紀錄。
+
+新增或修改流程時，同步維護權限、重試與資料保存的註解，核對索引中的程式位置，並檢查不同畫面寬度下按鈕及文字有無重疊。
+
+保留原網址、既有帳號、課程、附件及各版獨立資料目錄。海山版等待校方補齊權限，學生真人跨裝置測試維持略過，ilovecoollin 測試維持停止。
+
 ## 便利貼多人共貼與分組權限
 
 老師在「功能表 → 功能開關 → 教學活動」開啟「多人共貼便利貼」。新增或打開一篇便利貼白板，確認「這篇開放多人共貼」已勾選。請同組學生各自打開同一篇白板，輸入想法並按「保存便利貼」。
