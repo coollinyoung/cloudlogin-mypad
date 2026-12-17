@@ -1,6 +1,6 @@
-# MyPad 免啟用碼版 v1.0.10 · 文件修訂 1｜操作說明與驗收
+# MyPad 免啟用碼版 v1.0.10 · 文件修訂 2｜操作說明與驗收
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.10) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Setup-1.0.10-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip.sha256) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.10) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Setup-1.0.10-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r2.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r2.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip.sha256) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json)
 
 ## 便利貼多人共貼與分組權限
 
@@ -18,9 +18,33 @@
 
 ## 驗收方式與範圍
 
-免啟用碼版 共用登入 16 項、看板 33 項、Windows 43 項，雲端版 Apps Script 模擬 819 項、Windows 雲端工具 106 項，本機版 本機版 278 項，板橋國小版 板橋國小版 282 項，共 1577 項通過。四版均以 Chrome、WebKit 的教師、兩名同組學生及一名他組學生模擬工作階段檢查權限。雲端共貼使用模擬 Google 服務，未以真人學生或實體 iPad 驗收。
+免啟用碼版 共用登入 16 項、看板 33 項、Windows 43 項，雲端版 Apps Script 模擬 819 項、Windows 雲端工具 106 項，本機版 278 項，板橋國小版 282 項，共 1577 項通過。四版均以 Chrome、WebKit 的教師、兩名同組學生及一名他組學生模擬工作階段檢查權限。雲端共貼使用模擬 Google 服務，未以真人學生或實體 iPad 驗收。
 
 保留原網址與資料。海山版等待校方補齊權限，學生真人跨裝置測試維持略過，ilovecoollin 測試維持停止。[公開下載、QR Code 與更新驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json)獨立保存在離線包之外。
+
+## 正式發布後公開下載與線上更新驗收
+
+文件修訂 2 補齊正式發布後的驗收結果。程式版號、Windows 安裝檔、簡報下載附件、原網址及資料維持不變。下列數字來自 2026 年 12 月 17 日文件修訂 1 的五個正式 Release。後續驗收須另行記錄。
+
+四版共通過 1,577 項自動化測試、269 項公開回讀（GitHub 221 項、研習網站 48 項）及 60 個 Release 附件下載驗收。67 筆 SHA-256 校驗紀錄相符。另有 8 項驗收紀錄回讀，未計入 269 項。
+
+| 版本與原始紀錄 | 自動測試 | GitHub | 研習網站 | 下載附件 | 校驗項目 | 發布／驗收提交 |
+|---|---:|---:|---:|---:|---:|---|
+| [免啟用碼版 v1.0.10](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json) | 92 | 45 | 10 | 11 | 12 | 1818d6c／c2c00b0 |
+| [雲端版 v0.2.100](https://github.com/coollinyoung/mypad/blob/main/docs/releases/v0.2.100-docs-r1-publication.json) | 925 | 76 | 18 | 23 | 25 | d42056b／3932ad9 |
+| [本機版 v1.0.48](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.48-docs-r1-publication.json) | 278 | 50 | 10 | 13 | 15 | b949022／cc624cd |
+| [板橋國小版 v1.0.30](https://github.com/coollinyoung/pcps-mypad-standalone/blob/main/docs/releases/v1.0.30-docs-r1-publication.json) | 282 | 50 | 10 | 13 | 15 | ea53cbc／49b0da6 |
+| 合計 | 1,577 | 221 | 48 | 60 | 67 | 五個 Release |
+
+免啟用碼版 1.0.9 → 1.0.10、本機版 1.0.47 → 1.0.48、板橋國小版 1.0.29 → 1.0.30 均通過更新下載、快取及隔離環境資料保留檢查。四版安裝程式解包後程式內容相符，未在使用中主機覆蓋安裝，未附 Windows Authenticode 簽章。
+
+雲端看板 0.2.99 → 0.2.100、Windows 工具 0.1.31 → 0.1.32 的更新簽章、下載、快取與最新版不重複提示通過。原 Apps Script 部署由第 38 版更新至 39 版，上傳中斷後核對並接續，原網址、存取權限、授權範圍及 9 個課程檔案不變。原網址 HTTP 回應 200，公開程式與樣式核對一致。
+
+八份雙配色 HTML 研習簡報均以 Chrome 及 WebKit 檢查，QR Code 解碼通過。多人共貼使用模擬教師、同組兩名學生與他組一名學生，雲端共貼使用模擬 Google 服務。學生真人跨裝置測試維持略過。
+
+多人共貼保留同時新增的便利貼，重送不會重複建立。每次寫入均由伺服器核對當下權限。重新分組、移除學生或關閉共貼後，舊畫面不得繼續以原權限操作。
+
+[本版文件修訂 2 同步紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r2-publication.json)列出本次文件及封裝核對結果。校驗時請下載與檔名一致的獨立 SHA-256 檔，勿沿用前一修訂的數值。
 
 ## 維護與回歸測試
 
