@@ -51,6 +51,7 @@ export function schoolFlow({
   // Local installs prove possession of a per-installation key. They cannot
   // claim a school identity, an existing PC, a public IP or CA hosting.
   async function host(id) {
+    // 本機免碼主機與既有登記主機共用登入流程，但核對依據不同。相容舊資料時不能要求本機版先登記。
     const known = JSON.parse(env.PILOT_HOSTS || "[]").find((x) => x.id === id);
     if (!known && isLocalHost(id))
       return {
@@ -84,6 +85,7 @@ export function schoolFlow({
   const expire = () =>
     db.prepare("DELETE FROM pilot WHERE expires <= ?").bind(stamp()).run();
   const verifyHost = async () => {
+    // 主機呼叫與使用者回呼各有憑據。完成 Google 驗證並不等於有權替任意主機兌換結果。
     const h = await host(req.headers.get("X-MyPad-Host"));
     const token = req.headers
       .get("authorization")
@@ -126,6 +128,7 @@ export function schoolFlow({
     );
   }
   async function api(path) {
+    // 驗證主機只完成第一層檢查。網路查詢和憑證派送各有適用的主機類型，新增端點時需個別限制可用範圍。
     const h = await verifyHost();
     if (!h) return json({ error: "host_denied" }, 403);
     const f = await form(req);
@@ -270,6 +273,7 @@ export function schoolFlow({
     return approved(h, origin) ? { ...h, origin } : null;
   }
   async function launch(code, flow) {
+    // 把一次性啟動請求綁到瀏覽器流程。兩個分頁同時開啟時，只能由成功轉換狀態的一方繼續。
     if (!proof.test(code)) return null;
     const r = await find(
       db,
@@ -300,6 +304,7 @@ export function schoolFlow({
       stamp(),
     );
   async function preview(row, payload, flow) {
+    // 將待確認資訊交給瀏覽器核對，回傳給教師主機的身分內容以本次登入的公鑰保護。
     const h = await registered(row);
     if (!h || !/^[\x21-\x7e]{1,255}$/.test(payload.sub)) return fail(403);
     const email =
@@ -350,6 +355,7 @@ export function schoolFlow({
     );
   }
   async function finish(path, flow) {
+    // 依目前流程與狀態處理確認或取消。瀏覽器按上一頁時，不能重新核准已被取走的結果。
     const box = cookie(req, cookieKey);
     if (!box || box.length > 3600)
       return page(

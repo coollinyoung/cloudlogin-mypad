@@ -11,6 +11,7 @@ const provider = (identity) =>
   identity.authProvider === "ntpc" ? "新北市教育帳號" : "Google";
 
 export function completeLogin(store, identity, now = Date.now()) {
+  // 在建立工作階段的交易裡一併移交預設看板。首次認領須核對暫存擁有者與看板所有者，成功後才清除待認領標記。
   const from = store.setting(timeKey);
   const studentOnly = from !== null && now >= from;
   // Called after successful verification, in the same transaction as the session write.
@@ -53,6 +54,7 @@ export function completeLogin(store, identity, now = Date.now()) {
 // Symbols survive object spreads (including the display name layer), but
 // never become permanent attributes in exported membership or linked profiles.
 export function sessionRole(store, session) {
+  // studentOnly 在登入當時決定。教師事後解除限制不會自動提升既有學生工作階段的權限。
   const identity = session.identity;
   const role = session.studentOnly
     ? "student"
@@ -76,6 +78,7 @@ export function roleLabel(boards, identity) {
 }
 
 function knownAccounts(store) {
+  // 帳號用 sub 區分。名單中的姓名與登入方式供核對，不可以名稱相同為由合併兩筆身分。
   const accounts = new Map();
   for (const { value } of store.db
     .prepare("SELECT value FROM settings WHERE key GLOB 'schoolRole:*'")
@@ -170,6 +173,7 @@ export function loginManager(store, boards) {
     };
   }
   function schedule(mode, at) {
+    // 這個時間只影響往後建立的工作階段。永久角色設定由 assign 另外保存。
     if (pending() && mode !== "off")
       throw Error("請先在教師電腦登入授課教師帳號。");
     const now = Date.now();
@@ -186,6 +190,7 @@ export function loginManager(store, boards) {
     );
     return status();
   }
+  // 同時處理主機角色和可協同管理的看板。調整時要分清原本持有的看板與被指派的協作範圍。
   function assign({ sub, role, boardIds } = {}) {
     if (
       typeof sub !== "string" ||

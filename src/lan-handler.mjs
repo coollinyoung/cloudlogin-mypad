@@ -30,6 +30,7 @@ window.addEventListener('pageshow',checkStatus);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkStatus()});
 `;
 export function localHandler(origin, service, key, request = fetch) {
+  // 本機分頁與登入站各有自己的來源。轉交登入狀態時要核對這一次配對，不能用最後一位登入者代替。
   if (
     new URL(origin).origin !== origin ||
     !origin.startsWith("https://") ||

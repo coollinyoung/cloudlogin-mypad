@@ -134,6 +134,7 @@ async function relay(req, env, path) {
     : json({ status: "expired" }, 410);
 }
 async function begin(req, env, pilot) {
+  // 同一登入站可驗證瀏覽器本身，也能代教師主機處理登入。launch 指向主機流程，不能和一般驗證結果混用。
   const db = env.DB,
     now = currentTime(),
     flow = random(),
@@ -191,6 +192,7 @@ async function begin(req, env, pilot) {
   );
 }
 async function callback(req, env, keys, pilot) {
+  // 先核對回呼來自原瀏覽器，再驗證簽發者、用戶端及本次流程的 nonce。成功後才交由對應流程消耗紀錄。
   const fields = await form(req),
     csrf = cookie(req, "g_csrf_token"),
     flow = cookie(req, cookieName);
@@ -232,6 +234,7 @@ async function callback(req, env, keys, pilot) {
   } catch {
     return fail(403);
   }
+  // 主機登入還需在預覽頁確認帳號與目的地。一般驗證成功頁不會自行建立本機課程工作階段。
   if (registration) return pilot.preview(registration, payload, flow);
   const result = await run(
     db,
@@ -253,6 +256,7 @@ async function callback(req, env, keys, pilot) {
 }
 // Tests inject an ephemeral signing key here. The deployed entry point always uses Google's JWKS.
 export function makeService(keys) {
+  // 路由同時服務一般登入和教師主機。新增端點時請核對 HTTP 方法、來源限制和過期資料清理。
   return {
     async fetch(req, env) {
       try {

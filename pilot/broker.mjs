@@ -84,6 +84,7 @@ export class Broker {
       if (p.expires <= now()) this.#attempts.delete(id);
   }
   async begin(context, mode) {
+    // 每次登入有獨立金鑰對，送往共用服務的是公開部分。私鑰與兌換憑據留在主機的暫存紀錄。
     this.prune();
     if (
       !this.origin ||
@@ -117,6 +118,7 @@ export class Broker {
     return { id, launch, expires };
   }
   async finish(context, id, box) {
+    // 先核對這次登入的分頁與時效，再取走待辦。取消同樣消耗紀錄，避免舊回呼誤套用到下一次登入。
     const p = this.#attempts.get(id);
     if (!p || p.expires <= now() || bindingFor(context, p.salt) !== p.binding)
       deny();
@@ -129,6 +131,7 @@ export class Broker {
       await this.#api("cancel", fields).catch(() => {});
       return { cancelled: true };
     }
+    // 先用密文摘要確認服務端確實核准這份回覆。解密後還要比對主機、流程及有效時間。
     const receipt = digest(box);
     if ((await this.#api("redeem", { ...fields, receipt })).verified !== true)
       deny();

@@ -8,6 +8,7 @@ const run = promisify(execFile);
 const virtual =
   /vEthernet|VirtualBox|VMware|Loopback|Hyper-V|WSL|Docker|VPN|TAP-Windows|WireGuard|Tailscale|ZeroTier|Bluetooth|虛擬交換器/i;
 export function selectInterfaces(rows, physical, extraIP, blocked = []) {
+  // 先整理能實際連線的 IPv4 介面。公網授權只比對教師主機位址，不能拿來當個別學生的位址清單。
   const list = [];
   for (const [name, items] of Object.entries(rows)) {
     if (virtual.test(name)) continue;
@@ -70,6 +71,7 @@ export function selectedInterface(rows, selected) {
   return row;
 }
 export async function authorizedInterfaces(rows, physical, broker) {
+  // 先列出內網候選。外部核對失敗時，仍要保留能在內網使用的選項。
   const blocked = [];
   const local = selectInterfaces(rows, physical, null, blocked);
   // No address inventory is uploaded. Only the registered host can read its grant.
@@ -114,6 +116,7 @@ export async function discover(broker) {
   );
 }
 export function restrict(row, ipad = "") {
+  // 限制套用在連入端。把選用的單台平板位址留空時，應走班級共用的網段規則。
   const { ip, bits } = row;
   if (row.restricted || publicIP(ip)) throw Error("公網主機請使用班級入口。");
   if (ipad && (!isIPv4(ipad) || ip === ipad || !privateIP(ipad)))

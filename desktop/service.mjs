@@ -51,6 +51,7 @@ export function copyConnectionURL(host, clipboard) {
   }
 }
 export function vault(directory, crypto) {
+  // 主機身分與憑證都需要跨啟動保存。讀取失敗與尚未建立要分開處理，前者不能直接產生新身分。
   mkdirSync(directory, { recursive: true });
   if (!crypto.isEncryptionAvailable())
     throw Error("無法使用 Windows 使用者加密，未啟動看板服務。");
@@ -124,6 +125,7 @@ export function controller({
   base,
   simulate = false,
 }) {
+  // 控制器的生命週期跟著桌面程式，active 只代表本次執行的教室。停止服務不等於刪除教室資料。
   const secret = vault(directory, crypto);
   let active = null;
   const host = (create = false) =>
@@ -150,6 +152,7 @@ export function controller({
         }
       : discover(h && !isLocalHost(h.id) && new Broker(h));
   function dataDirectory(h = host()) {
+    // 教室資料跟著主機識別碼，IP 只決定這次監聽的介面。換網卡應能看到同一批課程。
     if (!h || !/^[a-z][a-z0-9-]{2,39}$/.test(h.id))
       throw Error("請先啟動看板。");
     return path.join(directory, "boards", h.id);
@@ -210,6 +213,7 @@ export function controller({
     if (a.ticket) await a.broker.revokeCA(a.ticket).catch(() => {});
   }
   async function renew() {
+    // 更新下載入口和重新簽發憑證是兩件事。更換短期下載碼時，已信任的憑證不應因此失效。
     const a = active;
     if (!a) throw Error("請先啟動看板。");
     if (simulate && simulate !== "fresh") return {};
@@ -239,6 +243,7 @@ export function controller({
     };
   }
   async function start(selection, ipad, managed = false) {
+    // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
     if (active) throw Error("請先停止目前看板。");
     const { rows, extraIP } = await networks(host());
     const row = selectedInterface(rows, selection);
@@ -247,12 +252,14 @@ export function controller({
     const origin = new URL(boardURL(ip)).origin;
     if (!simulate && !approved({ ...h, extraIP }, origin))
       throw Error("網路位址已變動，請重新偵測。");
+    // 公網以班級邀請進入，內網才套用子網或單機限制。全班共用邀請，各瀏覽器仍須各自登入。
     const classroom = row.restricted ? createClassroom(origin) : null;
     const url = classroom?.url ?? boardURL(ip);
     const access = classroom ? { classroom } : { allow: restrict(row, ipad) };
     const broker = new Broker({ ...h, origin });
     if (managed && (row.restricted || simulate))
       throw Error("180 天憑證只適用固定內網 IP。");
+    // 同一 IP 的集中管理憑證與一般憑證分開保存，避免切換模式後沿用不同有效期的憑證。
     const file = (managed ? "mdm-tls-" : "tls-") + ip + ".bin";
     let material = secret.read(file),
       info;
@@ -283,6 +290,7 @@ export function controller({
       },
     });
     try {
+      // 監聽成功不代表能連線。用本次簽發的 CA 檢查實際 HTTPS 服務，再把網址與 QR 碼交給介面。
       const version = await checkHealth(origin, material.ca);
       const result = {
         origin,
@@ -305,6 +313,7 @@ export function controller({
       if (!simulate && !row.restricted)
         secret.write("mode.bin", { managed, preferred: { name, ip, bits } });
       let recheckAt = Date.now() + 120000;
+      // 非同步檢查可能在重新啟動後才返回。停止前要確認 active.app 仍是當時檢查的實例。
       const watch = setInterval(async () => {
         let offline =
           (!simulate && !connected(row)) || Date.now() >= info.expiry;

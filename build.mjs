@@ -1,3 +1,4 @@
+// 建置共用登入服務。教師端的看板與 Windows 程式另由 prepare-board.mjs 及 build-pilot.mjs 處理。
 import { build } from "esbuild";
 import { mkdir, writeFile } from "node:fs/promises";
 await mkdir("out", { recursive: true });

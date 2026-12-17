@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS attempts (
   done INTEGER NOT NULL DEFAULT 0 CHECK (done IN (0,1))
 );
 CREATE INDEX IF NOT EXISTS attempts_expiry ON attempts(expires);
+-- 單次主機登入流程由 new 進到 started、confirm、approved。以條件更新限制每次轉換，避免同一請求被領取兩次。
 CREATE TABLE IF NOT EXISTS pilot (
  id TEXT PRIMARY KEY NOT NULL, host TEXT NOT NULL, registration TEXT NOT NULL,
  launch TEXT NOT NULL UNIQUE, claim TEXT NOT NULL, binding TEXT NOT NULL,
@@ -14,6 +15,7 @@ CREATE TABLE IF NOT EXISTS pilot (
  CHECK(stage IN ('new','started','confirm','approved'))
 );
 CREATE INDEX IF NOT EXISTS pilot_expiry ON pilot(expires);
+-- 僅保存供下載的公開憑證和有效期限。下載入口、登入工作階段及主機私鑰分開管理。
 CREATE TABLE IF NOT EXISTS pilot_ca (
  host TEXT PRIMARY KEY NOT NULL,
  token TEXT NOT NULL UNIQUE,
@@ -21,6 +23,7 @@ CREATE TABLE IF NOT EXISTS pilot_ca (
  der TEXT NOT NULL,
  expires INTEGER NOT NULL
 );
+-- 保留既有學校與裝置的登記關係。一般本機免碼教室啟動不依賴這兩張表的新增紀錄。
 CREATE TABLE IF NOT EXISTS pilot_campuses (
  id TEXT PRIMARY KEY NOT NULL, school TEXT NOT NULL,
  setup_hash TEXT UNIQUE NOT NULL, expires INTEGER NOT NULL,

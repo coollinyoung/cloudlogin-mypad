@@ -37,6 +37,7 @@ function xml(v) {
   );
 }
 import { schoolDisplay, roomDisplay } from "../pilot/product.mjs";
+// 這是提供管理端匯入的設定描述檔。裝置端只需公開信任資料，不需教師端的簽發私鑰。
 export function createProfile({ info, ip, host, row }) {
   const certOnly = row?.restricted === true && row.ip === ip && publicIP(ip);
   if (

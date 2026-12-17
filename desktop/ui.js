@@ -1,3 +1,4 @@
+// 看板服務與啟動器各自有狀態。切換左側頁面不代表停止主機，操作結果須以主程序回覆為準。
 const $ = (id) => document.getElementById(id);
 let snapshot,
   until,
@@ -59,6 +60,7 @@ const selectedRow = () =>
       r.ip === choice?.ip && r.name === choice.name && r.bits === choice.bits,
   );
 function showNetworks(data) {
+  // 重新偵測可能使上次選項失效。畫面選中項目必須對應實際可用的網卡，不能只比清單位置。
   const container = $("ip");
   container.replaceChildren();
   const previous = choice || data.preferred;
@@ -174,6 +176,7 @@ function setup(data) {
   input();
 }
 function firstTeacher(pending) {
+  // 全新教室會把授課權交給首位成功登入者。提醒教師先登入再分享入口，避免學生先取得授課權。
   $("firstTeacher").hidden = !pending;
   $("shareQr").hidden = $("shareLink").hidden = !!pending;
   $("roleFirst").hidden = !pending;
@@ -225,6 +228,7 @@ function applyCertificate(r) {
     );
 }
 async function execute(cmd, value) {
+  // 集中處理等待中的操作與錯誤復原。新增早退分支時要確認按鈕在失敗後仍可操作。
   if (busy) return;
   busy = true;
   const openAfterStart = cmd === "launch";
@@ -261,6 +265,7 @@ async function execute(cmd, value) {
       return;
     }
     const openOrTrust = async (action) => {
+      // 開啟瀏覽器與安裝信任是兩個步驟。教師取消信任時要保留目前主機狀態。
       $("trustState").textContent = "正在核對 Windows 信任狀態…";
       try {
         const result = await invoke(action);
@@ -396,6 +401,7 @@ async function execute(cmd, value) {
 let updating = "",
   updateState = "idle";
 function updateButtons() {
+  // 下載、安裝及啟動看板會互相影響。新增更新狀態時要同步檢查每一個可點擊的動作。
   const pending = !!updating,
     ready = updateState === "ready";
   $("dataCheck").disabled = busy || pending;

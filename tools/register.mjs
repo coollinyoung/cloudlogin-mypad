@@ -1,3 +1,4 @@
+// 維護既有主機登記表。這裡用主機代號區隔不同部署，修改前先核對設定檔的服務及來源網址，避免影響其他教室。
 import path from "node:path";
 import { isIPv4 } from "node:net";
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";

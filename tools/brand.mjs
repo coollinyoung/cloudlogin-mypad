@@ -3,6 +3,7 @@ import { chromium } from "playwright";
 import { writeFileSync, readFileSync } from "node:fs";
 const asset = (name) => new URL("../desktop/" + name, import.meta.url);
 const svg = readFileSync(asset("brand.svg"), "utf8");
+// 桌面捷徑、檔案總管和高解析度螢幕會取用不同尺寸。更換圖案時要從同一份向量來源重新生成整組圖示。
 const sizes = [16, 20, 24, 32, 40, 48, 64, 96, 128, 256];
 const browser = await chromium.launch({ channel: "chrome" });
 try {

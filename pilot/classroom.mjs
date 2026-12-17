@@ -9,6 +9,7 @@ const matches = (a, b) =>
 // The invitation stays in the fragment until a same-origin request exchanges it.
 // A separate, non-persistent signing key makes all passes invalid on restart.
 export function createClassroom(origin) {
+  // 同一邀請可以給全班掃描。每個瀏覽器換得獨立通行證，重啟即失效，通行證本身不授予看板角色。
   const target = new URL(origin);
   if (target.origin !== origin || target.protocol !== "https:")
     throw Error("班級入口需要 HTTPS。");

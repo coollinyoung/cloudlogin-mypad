@@ -57,6 +57,7 @@ export function schoolLogin({
     } else button.textContent = "使用 Google 帳號登入";
   }
   async function start(link) {
+    // 使用者需回到發起登入的原分頁。取消、逾時或晚到的舊結果都必須與下一次嘗試隔離。
     const token = link ? sessionToken() : null,
       service = providers().service;
     if (
@@ -97,6 +98,7 @@ export function schoolLogin({
         link ? "link" : owner ? "owner" : "login",
         owner || null,
       );
+      // 開始登入的請求可能晚於使用者取消。若伺服器剛建立流程，就把收到的識別碼送回去取消，避免留下孤立的請求。
       if (current !== p) {
         api("cancelSchoolLogin", p.tab, token, r.id).catch(() => {});
         return;
@@ -129,6 +131,7 @@ export function schoolLogin({
       error(p, e);
     }
   }
+  // 同時核對登入站、彈出視窗和本次流程識別碼。舊視窗延遲送出的結果不可用來完成新一次登入。
   window.addEventListener("message", async (e) => {
     const p = current,
       d = e.data;
@@ -154,6 +157,7 @@ export function schoolLogin({
       let r = await api("finishSchoolLogin", p.tab, p.token, p.id, d.box);
       if (current !== p || p.token !== (sessionToken() || null))
         return end(p, false);
+      // 連結另一種登入方式要由使用者確認兩個帳號。處理完成便返回，避免繼續走一般登入分支替換現有身分。
       if (r.confirmLink) {
         const yes = window.confirm(
           "要將 Google 帳號「" +

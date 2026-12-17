@@ -4,6 +4,7 @@ import path from "node:path";
 import { version, productName } from "../pilot/product.mjs";
 import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
+// 固定提交是後續四份補丁的共同起點。直接改相鄰本機版的工作目錄，並不會改變這裡匯出的看板。
 const base = "b5221d0f25d1870ea582b7836764e3da7f9fa992";
 const dir = path.join(root, ".local/board"),
   cache = path.join(root, ".local/upstream.git");
@@ -72,6 +73,8 @@ writeFileSync(
     2,
   ),
 );
+// 順序有相依性：先分組，再加測試學生與移除還原，最後共貼。修改長期行為請改補丁或 pilot 來源，
+// 不要只修改 .local/board，下次解出基準檔時會被取代。
 if (!process.argv.includes("--extract")) {
   // 將本版分組修正套用至固定版本的獨立副本，無須改動來源儲存庫。
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-groups.patch"], {
@@ -81,6 +84,7 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-students.patch"], {
     cwd: root, stdio: "inherit",
   });
+  // 名單補丁會接續處理測試學生、移除和還原。同步上游時需同時檢查分組選單與伺服器對已移除成員的判斷。
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-rosters.patch"], {
     cwd: root, stdio: "inherit",
   });
@@ -88,6 +92,7 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sticky-sharing.patch"], {
     cwd: root, stdio: "inherit",
   });
+  // 這兩份模組以 pilot 目錄為準。若補丁和這裡同時包含相同檔案，最後寫入的是此處的版本。
   for (const name of ["student-lab.js", "student-lab-client.js"])
     writeFileSync(path.join(dir, "src/web", name), readFileSync(path.join(root, "pilot", name)));
   const { patch } = await import("./patch-board.mjs");

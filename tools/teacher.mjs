@@ -1,3 +1,4 @@
+// 這個命令修改指定主機的建課名單。既有看板的擁有者與協同名單另存於看板，變更建課資格時要分開核對。
 import { DatabaseSync } from "node:sqlite";
 const [id, action, sub] = process.argv.slice(2);
 if (

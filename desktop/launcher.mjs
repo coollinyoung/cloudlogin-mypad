@@ -31,6 +31,7 @@ try {
 } finally { $store.Close(); $cert.Dispose() }
 `;
 export async function windowsTrust(info, add = false) {
+  // 信任操作只針對選定教室憑證。與瀏覽器開啟分開處理，以便教師辨認及取消系統提示。
   const cert = new X509Certificate(Buffer.from(info.der, "base64"));
   if (
     !cert.ca ||
@@ -76,6 +77,7 @@ export async function launchBoard(
   { trust = windowsTrust, confirm, open },
   onlyTrust = false,
 ) {
+  // 啟動瀏覽器前須確認這次取得的連線仍有效，避免老師停止後又被舊操作開啟過期網址。
   const info = host.activeCertificate();
   if (!isIPv4(info.ip)) throw Error("無法核對教師主機 IP。");
   const url = host.connectionURL();

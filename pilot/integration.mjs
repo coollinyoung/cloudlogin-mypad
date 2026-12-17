@@ -9,6 +9,7 @@ export function createPilot({ broker, auth, store }) {
     owner = { key: random(), expires: Date.now() + 600000 };
     return broker.origin + "/?view=home#pilotOwner=" + owner.key;
   };
+  // 採用教師主機的來源、瀏覽器及分頁識別共同綁定登入。連結帳號還必須保留原登入者的工作階段。
   async function rpc(name, { boardId, browser, origin, args }) {
     if (
       origin !== broker.origin ||
@@ -46,6 +47,7 @@ export function createPilot({ broker, auth, store }) {
     if (name === "cancelSchoolLogin")
       return broker.finish(context, command, null);
     if (name !== "finishSchoolLogin" || !param) deny();
+    // 從共用服務等候期間，原帳號可能登出或已連結完成。兌換後須重查認領與連結條件。
     const { mode, profile } = await broker.finish(context, command, param);
     const linking = mode === "link";
     if (
@@ -61,6 +63,7 @@ export function createPilot({ broker, auth, store }) {
     )
       deny();
     // Identity is local to the pilot host. Never match courses or staff by email.
+    // 以主機與供應者識別碼共同建立身分。相同 Google 帳號在不同老師主機上的課程各自獨立。
     const subject = "google:" + hash(JSON.stringify([broker.id, profile.sub]));
     const display = {
       email: profile.email,

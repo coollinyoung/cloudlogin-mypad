@@ -14,6 +14,7 @@ aside{font-size:15px;line-height:1.65;padding:14px 16px;border-radius:12px;backg
 details{font-size:15px;color:#344e64;margin-top:16px}summary{cursor:pointer;min-height:44px;padding:10px 0;color:#125770;font-weight:600}details p{margin:6px 0 10px}details code{display:block;background:#edf5f6;padding:10px;border-radius:8px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}.g_id_signin{min-height:48px}strong{color:#096456}output{display:block;margin-top:14px}
 `;
 export function html(title, content, head = "") {
+  // 此頁由登入服務產生，最終的看板角色由教師主機決定。插入文字與插入腳本資料應各自處理跳脫。
   return `<!doctype html><html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
  <title>${title} · MyPad</title><style>${css}</style>${head}</head>
  <body><main><header><span class="mark" aria-hidden="true">M</span><b>MyPad</b><small>帳號登入</small></header>

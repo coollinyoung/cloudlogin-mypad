@@ -50,6 +50,7 @@ export function execute(sql) {
   return result[0];
 }
 export function provision(name, existing) {
+  // 這條路徑保留給集中管理的既有學校。調整管理設定時也要檢查一般教師的免碼啟動路徑仍可獨立工作。
   const school = name?.trim();
   if (existing && !/^sch-[a-f0-9]{24}$/.test(existing))
     throw Error("無效的學校代號。");

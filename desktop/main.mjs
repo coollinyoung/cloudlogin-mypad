@@ -1,3 +1,4 @@
+// Electron 主程序掌管主機、憑證和更新。畫面從 preload.cjs 呼叫，實際服務生命週期由 service.mjs 管理。
 import {
   app,
   BrowserWindow,
@@ -60,6 +61,7 @@ app.on("before-quit", (e) => {
   }
 });
 const safeMessage = (e) => {
+  // 錯誤會跨程序送到教師畫面。保留可操作的說明，避免把本機檔案路徑和底層憑證內容送出。
   if (e.code === "EADDRINUSE")
     return "8943 連接埠使用中。請先確認是否已啟動其他 MyPad 看板。";
   if (/^[\u3400-\u9fff]/.test(e.message || "")) return e.message;
@@ -147,6 +149,7 @@ async function run() {
     },
   });
   app.once("before-quit", () => updates.cancel());
+  // 上課中關閉啟動器也會中斷學生連線。保留教師取消關閉的機會，已確認結束時則避免重複詢問。
   win.on("close", (event) => {
     if (quitting || smoke || !host.running()) return;
     const choice = dialog.showMessageBoxSync(win, {
@@ -172,6 +175,7 @@ async function run() {
   session.defaultSession.setPermissionRequestHandler((_w, _permission, reply) =>
     reply(false),
   );
+  // 這是桌面操作的集中入口。擴充指令時需檢查呼叫來源、允許的狀態，以及能否與啟停或更新同時執行。
   ipcMain.handle("pilot", async (e, cmd, ip, ipad, managed) => {
     if (
       e.sender !== win.webContents ||
@@ -185,6 +189,7 @@ async function run() {
       return {};
     }
     if (busy) return { error: "正在處理，請稍候。" };
+    // 檢查和下載更新可在授課時進行。安裝會關閉啟動器，需由另一條路徑檢查服務狀態及取得確認。
     if (cmd === "updateCheck" || cmd === "updateDownload") {
       try {
         return await updates.run(cmd);

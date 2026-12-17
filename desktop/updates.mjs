@@ -11,6 +11,7 @@ const badFile = "安裝檔的大小或 SHA-256 不符。已停止更新，請重
 const versionPattern = /^(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})\.(0|[1-9]\d{0,7})$/;
 
 export function selectRelease(release, current) {
+  // 依正式標籤選定同版本的 Windows 安裝檔。文件修訂或同名 ZIP 更新不代表桌面程式需要升級。
   const tag = release?.tag_name;
   const version = typeof tag === "string" ? tag.replace(/^v/, "") : "";
   if (
@@ -67,6 +68,7 @@ async function latest(request, current, signal) {
 }
 
 async function verify(file, target) {
+  // 串流計算檔案大小與雜湊，不必把整份安裝檔放進記憶體。使用已下載檔時也要核對。
   const sha = createHash("sha256");
   let bytes = 0;
   for await (const chunk of createReadStream(file)) {
@@ -92,6 +94,7 @@ export function desktopUpdates({
   const cachePath = (release) =>
     path.join(directory, release.sha, release.name);
   async function download(signal) {
+    // 接收途中與驗證完成的檔案要分開，避免中斷時留下看似可執行的半份安裝程式。
     const res = await request(target.url, {
       headers,
       signal,

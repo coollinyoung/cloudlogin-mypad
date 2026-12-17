@@ -44,6 +44,7 @@ export function registration(vault, request = fetch, site = publicSite) {
     return reply.json();
   }
   async function activate(value, admin = false) {
+    // 僅供舊登記流程使用。管理者和教室要分開保存待完成的金鑰，重試時才能接續原請求。新安裝入口見 desktop/registration.mjs。
     const file = admin ? "manager.bin" : "host.bin";
     const existing = vault.read(file);
     if (existing && !admin) throw Error("本機已有登記，無法覆蓋既有設定。");

@@ -10,6 +10,7 @@ const pair = () =>
   );
 const serial = () => "01" + randomBytes(16).toString("hex");
 export async function issue(ip, managed = false) {
+  // 根憑證供裝置信任，伺服器憑證對應所選 IP。只交付公開憑證，私鑰必須留在教師主機。
   if (!isIPv4(ip)) throw Error("需要有效的 IPv4 位址。");
   const [signer, server] = await Promise.all([pair(), pair()]);
   const name = "MyPad School CA " + randomBytes(6).toString("hex").toUpperCase();
@@ -66,6 +67,7 @@ export async function issue(ip, managed = false) {
   };
 }
 export function inspect(data, ip) {
+  // 重用前再次核對位址與有效性。網卡換址後，即使檔案可讀也不能直接沿用先前的身分。
   const ca = new X509Certificate(data.ca),
     leaf = new X509Certificate(data.cert);
   if (

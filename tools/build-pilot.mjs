@@ -1,3 +1,4 @@
+// 封裝使用準備好的獨立看板副本。檢查建置內容時要分清桌面資源、看板程式，以及禁止隨包發布的本機資料。
 import path from "node:path";
 import { version, productName } from "../pilot/product.mjs";
 import { execFileSync } from "node:child_process";

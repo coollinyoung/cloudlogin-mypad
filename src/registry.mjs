@@ -36,6 +36,7 @@ export async function registeredDevice(db, id) {
   };
 }
 
+// 保留已登記學校及裝置的管理路徑。新安裝的本機免碼教室走獨立身分規則。
 export async function registry({ req, db, form, json, digest, path }) {
   const reject = () => json({ error: "registration_denied" }, 403);
   const invalid = () => json({ error: "fields" }, 400);

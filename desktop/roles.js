@@ -66,6 +66,7 @@ function createRolePanel($, execute, error) {
       !selected() || (role === "assistant" && !ids().length);
   }
   function choose(next) {
+    // 選擇只改待套用的角色。按下套用前仍可更改，不能在這裡提前寫入主機。
     role = next;
     for (const button of $("roleChoices").children)
       button.setAttribute("aria-pressed", String(button.dataset.role === role));
@@ -75,6 +76,7 @@ function createRolePanel($, execute, error) {
     controls();
   }
   function edit() {
+    // 帳號本身擁有的看板不列入協同清單，取消協同管理不能用來轉移看板所有權。
     const a = selected();
     $("roleEditor").hidden = !a;
     if (!a) return;

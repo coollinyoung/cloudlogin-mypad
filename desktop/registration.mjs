@@ -10,6 +10,8 @@ export const localHostID = (key) =>
 // The classroom path and provider subjects depend on this ID. Never rotate
 // a previous host because of a network failure, logout or application update.
 export function classroomHost(secret, directory, create = false) {
+  // 免碼主機首次啟動才建立身分。若 boards 已有資料但找不到 host.bin，必須先找回原設定。
+  // 建立新金鑰會讓原教室與帳號對應看似消失，即使資料檔還在。
   const existing = secret.read("host.bin");
   if (existing !== null) {
     if (

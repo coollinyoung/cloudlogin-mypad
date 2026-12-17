@@ -1,3 +1,4 @@
+// 這是命令列啟動入口。平日桌面啟動會走 desktop/service.mjs，修改網路規則時要核對兩條路徑。
 import { readFileSync } from "node:fs";
 import { X509Certificate } from "node:crypto";
 import { isIPv4 } from "node:net";

@@ -1,6 +1,7 @@
 import { isIPv4, BlockList } from "node:net";
 // The host listens on a single private interface. Limit incoming peers separately.
 export function allowedClients(ip, cidrs = "") {
+  // 從教師網卡推算可連線範圍。指定單一平板是額外限制，不能當成整班使用的必要設定。
   const addresses = new BlockList();
   addresses.addAddress(ip);
   if (ip !== "127.0.0.1") {

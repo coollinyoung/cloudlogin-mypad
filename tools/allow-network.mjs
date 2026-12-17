@@ -1,3 +1,4 @@
+// 這裡調整的是共用登入服務允許的主機來源。桌面啟動時選擇哪一張網卡，則由 desktop/interfaces.mjs 處理。
 import { readFileSync, writeFileSync, renameSync } from "node:fs";
 import { publicSite } from "../pilot/broker.mjs";
 import { publicIP } from "../pilot/address.mjs";

@@ -5,6 +5,7 @@ import { privateIP } from "../pilot/address.mjs";
 // No cloud uploads from self-created hosts. Serve only the public DER, on
 // demand, to the same LAN ACL as the board. Verify the fingerprint in person.
 export async function shareCertificate(ip, allow, der) {
+  // 本機分享只供取得公開 CA。結束時務必關閉這個暫時端點，不連帶停止 HTTPS 看板。
   if ((!privateIP(ip) && ip !== "127.0.0.1") || typeof allow !== "function")
     throw Error("請選擇區域網路。");
   const token = randomBytes(32).toString("base64url");

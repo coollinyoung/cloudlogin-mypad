@@ -7,6 +7,7 @@ export function patch(dir) {
   )
     throw Error("Unexpected build path");
   function edit(file, changes) {
+    // 這些比對以補丁套用後的文字為準。更新基底或移動註解前先檢查每個替換位置，並重新準備看板驗證。
     const dest = path.join(dir, "src", file);
     let text = readFileSync(dest, "utf8").replaceAll("\r\n", "\n");
     for (const [anchor, body] of changes) {
@@ -86,6 +87,7 @@ export function patch(dir) {
     const maintenance = maintenanceGate(app,`,
     ],
   ]);
+  // 登入工作階段必須帶入該次身分限制，網頁提供的名稱或角色不能直接成為教師權限。
   edit("server/auth.mjs", [
     [
       'import { createHash } from "node:crypto";',
@@ -113,6 +115,7 @@ export function patch(dir) {
       "'v' + this.metadata.version",
     ],
   ]);
+  // 連結另一種登入方式只讓帳號取回原作品。電子郵件比對牽涉協同教師授權，不能順便替換成另一個帳號的權限。
   edit("server/identity-links.mjs", [
     ['emailVerified: provider === "google"', "emailVerified: false"],
     [
@@ -128,6 +131,7 @@ export function patch(dir) {
       'this.store.setting("schoolRole:" + base)?.role || this.store.setting("pilotTeachers",[]).includes(base) || this.store.setting("owner")?.sub === base ||',
     ],
   ]);
+  // 新教室建置時先記下暫時擁有者，等首次登入才由 pilot/roles.mjs 完成移交。既有教室不得重新進入首次認領流程。
   edit("server/boards.mjs", [
     ["initialize(identity) {", "initialize(identity, firstTeacher = false) {"],
     [
@@ -173,6 +177,7 @@ export function patch(dir) {
           fail("FORBIDDEN","請先在教師主機的「登入身分」調整此帳號。");`,
     ],
   ]);
+  // 擁有者以學生或協同教師身分登入時，也要受本次身分限制。這段和伺服器授權檢查必須一起維護。
   edit("web/core.js", [
     [
       "return !!identity?.sub && identity.sub === b.ownerSub;",
@@ -183,6 +188,7 @@ export function patch(dir) {
       'export function isTeacher(b, identity) {\n  if(identity?.[Symbol.for("mypad.loginRole")] === "student")return false;',
     ],
   ]);
+  // 主機擁有者也可能暫時使用學生身分。授權備份前同時查核原始帳號及這次登入的建課能力。
   edit("server/teacher-drive.mjs", [
     [
       'if (this.store.setting("owner")?.sub !== identity.sub)',
@@ -237,6 +243,7 @@ export function patch(dir) {
       "if (!canCreate && ['owned', 'trash'].includes(filter))",
     ],
   ]);
+  // 在基底的新北帳號流程旁接入共用登入站。彈出視窗、回傳來源與逾時取消的實作集中在 pilot/client.js。
   edit("web/login-client.js", [
     [
       "export function setupLogin({",
@@ -259,6 +266,7 @@ export function patch(dir) {
       "    hasPilotSetup:school.owner,\n    hasOwnerSetup:",
     ],
   ]);
+  // 接通本機 Google 登入與既有看板控制器。修改登入完成後的導向時要保留原分頁的工作階段。
   edit("web/client.js", [
     [
       "選擇自己的登入方式，即可查看您管理或已加入的所有看板。",

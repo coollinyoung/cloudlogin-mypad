@@ -51,6 +51,7 @@ writeFileSync(conf + ".tmp", JSON.stringify(w, null, 2) + "\n", {
 renameSync(conf + ".tmp", conf);
 const folder = path.join(process.env.LOCALAPPDATA, "MyPadLoginPilot");
 mkdirSync(folder, { recursive: true });
+// 舊電腦登記檔只在尚未登記時建立，保留原 host.bin 與資料目錄的對應。這個檔案包含私密資料，不可打包。
 const destination = path.join(folder, "enrol.json");
 if (!existsSync(destination) && !existsSync(path.join(folder, "host.bin")))
   writeFileSync(destination, JSON.stringify({ key, ...record }), {
