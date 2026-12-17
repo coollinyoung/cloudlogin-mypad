@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyPad｜學校部署操作單</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f8;color:#15354d;font:16px/1.75 "Microsoft JhengHei","PingFang TC",sans-serif}
+main{max-width:990px;margin:auto;padding:34px 26px}header{border-bottom:1px solid #c3d3da;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;padding-bottom:13px}header b{font:750 26px Arial}header span,footer,small{color:#456073;font-size:14px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3.5vw,35px);line-height:1.4;margin:25px 0 8px}h2{font-size:19px;margin:0 0 12px}h3{font-size:17px;margin:8px 0}
+.grid{display:grid;gap:16px;grid-template-columns:1fr 1fr;margin:22px 0 16px}
+article,section{background:white;border:1px solid #ccdbe2;border-radius:17px;padding:20px 22px}
+label{display:flex;align-items:flex-start;gap:9px;padding:7px 0}
+input{width:18px;height:18px;flex:none;accent-color:#087465;margin:5px 0 0}label:has(input:checked){color:#026859}
+strong{color:#04665a}h2 span{font:700 14px Arial;display:inline-block;background:#d7f3e9;border-radius:20px;padding:7px 11px;color:#005e50;margin-right:8px}
+aside{margin:16px 0;padding:12px 20px;border-left:5px solid #d8922d;background:#fff5e3}
+footer{padding-top:12px}a{color:#005877}code{overflow-wrap:anywhere;font-size:14px}
+@media(max-width:740px){main{padding:18px 14px}.grid{grid-template-columns:1fr}article,section{padding:15px}}
+@media print{body{background:white;font-size:10.5pt}main{padding:0}h1{font-size:22pt}.grid{grid-template-columns:1fr 1fr}article,section{padding:10px}aside{background:white}}
+footer{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center}footer a{display:inline-block;white-space:nowrap}
+.slides{display:inline-block;background:#174ec7;color:white;font-weight:700;padding:11px 19px;border-radius:8px;text-decoration:none;margin:8px 0 15px}.slides:hover,.slides:focus-visible{background:#0b2c67}
+.four-files{margin:16px 0;padding:14px 16px;border:1px solid #b9d6e6;border-radius:12px;background:#fff}.four-files .delivery-formats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:6px 0 0;font-size:15px}.four-files a{display:inline-block;color:#135a85;text-decoration:underline;text-underline-offset:3px;padding:4px 0;overflow-wrap:anywhere}.four-files a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+</style></head>
+<body><main>
+<header><b>MyPad</b><span>v1.0.9　／　Windows x64</span></header>
+<!--WORKSHOP-->
+<h2>跨校教師研習</h2>
+<div class="four-files"><strong><a href="https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/FINAL-DELIVERY-ALL.md">四版本最終交付清單</a></strong><div class="delivery-formats" role="group" aria-label="四版本最終交付清單"><span>保存清單</span><a href="https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.pdf">PDF 列印版</a><a href="https://coollinyoung.github.io/cloudlogin-mypad/delivery/MyPad-20261216.html">HTML 網頁版</a><a href="https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.txt" download>TXT 純文字版</a><a href="https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.zip" download title="內含交付清單 PDF、HTML 及 TXT">ZIP 三檔合集</a><a href="https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/delivery/MyPad-20261216.html">HTML 原檔</a><a href="https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md">測試學生分組、移除與還原</a></div></div>
+<p class="ws-manual">文件修訂 3　<a href="ACCEPTANCE.md">驗收紀錄</a> · <a href="https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r3.sha256.txt">整包 SHA-256</a></p><p>按「測試學生」再選「測試學生分組」，獨立的 12 位測試學生可手動、依序或亂數分組。按「選擇測試學生」試用，再按「返回授課教師」。練習只留在目前分頁。教師可從「班級與資料」的學生總表按「移除」並確認，取消該生在此看板的資格與分組，保留帳號、作品及其他看板。在「已移除的學生」按「還原」後請重新分組。</p>
+<p><a class="slides" href="MyPad-Workshop.html">開啟 53 頁 HTML 功能教學</a></p>
+<p>免安裝即可用瀏覽器離線閱讀。按方向鍵翻頁、點圖放大，或從「目錄與搜尋」找功能。第 19 頁可切換五種版面。完整離線包內含 Windows x64 安裝程式。請先核對整包的校驗檔，解壓縮後可再用 SHA256.txt 驗證內容。</p>
+<p>在家備課或到校上課，都免啟用碼。老師可選用個人 Google、學校 Google Workspace 或新北市教育帳號，不用申請主機授權或自行設定 OAuth。登入需要網際網路，學校帳號仍須符合校方政策。</p>
+<aside><strong>全新教室的首位登入者會成為授課教師</strong>　請講師本人先在 Windows 主機完成 Google 或新北市教育帳號登入，即可管理預設看板。此時才開放看板碼與複製網址。舊教室保留原身分。</aside>
+<div class="grid">
+<article><h2><span>01</span>安裝 MyPad</h2>
+<label><input type="checkbox"><span>在自己的 Windows 電腦安裝 MyPad。升級時先停止看板、備份資料、關閉程式，以原 Windows 帳戶覆蓋安裝。</span></label>
+<label><input type="checkbox"><span>點兩下桌面的藍色 MyPad 圖示，確認標題是「MyPad登入」。</span></label>
+<label><input type="checkbox"><span>在家備課可使用目前的網路。使用平板時，讓兩台裝置連上相同的區域網路。</span></label></article>
+<article><h2><span>02</span>登入我的看板</h2>
+<label><input type="checkbox"><span>到「教學空間」選擇 IP。只有一個內網位址時會自動選取。</span></label>
+<label><input type="checkbox"><span>按「啟動並開啟我的看板」，核對 HTTPS 憑證後再確認信任。選擇 Google 或新北市教育帳號，登入後確認身分。</span></label></article>
+</div>
+<aside><strong>使用平板時</strong>　新主機可在「HTTPS 連線」按「產生下載碼」。公開憑證僅在區域網路提供 10 分鐘。安裝前請以教師電腦核對名稱及完整 SHA-256 指紋，無法核對時請取消。看板使用 HTTPS。已核准的公網主機沿用原班級連線方式。</aside>
+<section><h2><span>iPad</span>先測一台，再派送到教室群組</h2>
+<label><input type="checkbox"><span>前往「HTTPS 連線」，核對電腦顯示的完整 SHA-256 指紋與部署檔。用學校 MDM 或 Apple Configurator 匯入 <code>MyPad-iPad.mobileconfig</code>，公網全班模式只含公開根憑證，內網另含看板捷徑。沒有集中管理時，請依 「iPad 手動安裝」的下載碼說明手動安裝並核對信任。</span></label>
+<label><input type="checkbox"><span>回到「教學空間」掃描當次看板碼或開啟內網捷徑，確認沒有憑證警告。測試 Google 帳號，登出 MyPad 後再測新北市教育帳號，兩次均應進入「我的看板」。</span></label>
+<label><input type="checkbox"><span>確認 IP、使用範圍和校方政策再派送。更換 IP、切換模式或到期時更新描述檔。停止使用本服務請登出、停用主機並移除裝置信任與捷徑。</span></label></section>
+<p><strong>登入身分</strong>　先讓教師登入。到 Windows 啟動器選「登入身分 → 重新整理名單」，核對帳號，指定授課教師、協同教師或學生，按「套用身分」。協同教師必須勾選看板。</p>
+<section><h2>學生分組</h2>
+<p>在「班級與資料」開啟「學生分組與欄位投稿權限」。確認學生已加入看板，輸入組數，選「順序分組」或「亂數分組」，按「自動分組」。</p>
+<p>例如 36 人分 6 組，每組 6 人。姓名旁會顯示組別，也能手動調整。預設會補齊各組專屬欄位，學生只在自己組和全班共用欄位看到「＋」。</p></section>
+<p><strong>全班掃碼前</strong>　按「從現在起」或指定臺北時間。時間到後，所有新登入者都會是學生，包括重新登入的老師。先前登入者不受影響。下課按「解除限制」，受限者登出再登入才會恢復。重啟仍保留設定。</p>
+<p><strong>軟體更新</strong>　v1.0.0 與更早版本請先覆蓋安裝。新版啟動器左側選「軟體更新 → 檢查更新」。課後停止看板並備份，再確認安裝。「更新下載碼」只會換發憑證下載連結。</p>
+<aside>請勿略過 HTTPS 警告。安裝程式與描述檔未簽章，須遵守裝置管理政策。請勿公開班級代碼或教室憑證。</aside>
+<footer><a href="https://mypad-login-lab.pages.dev/">研習前驗證 Google 帳號</a><span>核對項目僅供當次使用。</span><a href="MyPad-Workshop-1.0.9.pptx">15 頁 PowerPoint 快速導覽（v1.0.9）</a><a href="WORKSHOP.md">30 分鐘教案</a><a href="WINDOWS-PILOT.md">主機操作說明</a><a href="SCHOOL-ROLLOUT.md">完整部署手冊</a><a href="https://support.apple.com/zh-tw/102390">Apple 憑證說明</a><a href="ACCEPTANCE.md">驗收紀錄</a></footer>
+</main></body></html>

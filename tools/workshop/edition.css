@@ -1,0 +1,38 @@
+
+html[data-theme="forest"]{--ink:#153f36;--accent:#10634e;background:#e8eee8;color:#173c33}
+html[data-theme="forest"] .slide{background:#fffdf6;color:#163d34}
+html[data-theme="forest"] :is(.tag,.slide h2,.slide h1,.slide .lead,.slide h3,nav){color:#164f42}
+html[data-theme="forest"] :is(.slide b,.tag strong){color:#87601c}
+html[data-theme="forest"] :is(nav,button[data-mode],.modalhead){background:#f5f5e9}
+html[data-theme="forest"] :is(nav #next,button[data-mode][aria-pressed="true"]){background:#125342;color:white}
+html[data-theme="forest"] .slide .ws h1{color:var(--ws-ink)}
+html[data-theme="forest"] .ws .ws-qr strong{color:#fff}
+#deck .slide.cover.ws-cover:not([hidden]){display:block;overflow:auto}
+#deck .slide.cover.ws-cover .ws-split{min-height:100%;height:auto}
+#deck .ws-cover .ws-block{padding:clamp(20px,3vw,64px)}
+#deck .ws-cover .ws-split h1{font-size:clamp(33px,3.7vw,70px)}
+#deck .ws-cover .ws-links{margin-top:0}
+#deck .ws-cover .ws-block small{color:var(--ws-detail)}
+body[data-workshop] .ws{font-family:"Microsoft JhengHei","Segoe UI",sans-serif}
+body[data-workshop] .ws-dialog img{height:auto}
+body[data-workshop] main:has(.ws-home){padding:24px;max-width:1180px}
+body[data-workshop] main:has(.ws-home)>header{margin:0 0 20px}
+body[data-workshop] .ws-home,body[data-workshop] .ws-download{padding:0}
+@media screen and (max-aspect-ratio:7/6),screen and (max-width:767px),screen and (max-height:470px){
+ #deck .slide.cover.ws-cover{width:100%;height:auto;min-height:0;padding:0;overflow:visible}
+ #deck .slide.cover.ws-cover .ws-split{min-height:0}
+}
+@media(max-width:610px){
+ nav #print,nav #full{display:none}
+ body[data-workshop] nav{justify-content:space-between;gap:2px}
+ body[data-workshop] nav button{min-width:32px;padding:0 6px;font-size:14px}
+ body[data-workshop] nav .spacer{display:none}
+ body[data-workshop] #count{min-width:45px;font-size:13px}
+ body[data-workshop] main:has(.ws-home){padding:14px}
+}
+@media(max-height:690px) and (min-aspect-ratio:7/6){
+ #deck .ws-block{gap:8px}
+}
+
+.ws-manual a{display:inline-block;line-height:1.6;padding-block:4px}
+@media(max-width:480px){.ws-manual{display:grid;gap:4px;font-size:0}.ws-manual a{font-size:15px}}
