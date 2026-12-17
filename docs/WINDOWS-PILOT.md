@@ -6,7 +6,7 @@
 
 Windows x64 1.0.9　·　在家或在校可直接開啟教室
 
-[下載安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r1.zip) · [獨立 SHA-256 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r1.sha256.txt)
+[下載安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-Setup-1.0.9-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r2.zip) · [獨立 SHA-256 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.9/MyPad-School-Login-1.0.9-docs-r2.sha256.txt)
 
 **免啟用碼**　使用家中或校內路由器分配的內網 IPv4 即可開課。舊版若卡在啟用畫面，請直接使用相同 Windows 帳戶安裝 v1.0.9，無須先啟用或移除舊版。若只看到未核准的公網 IP，請連上家用路由器或學校內網，按「重新偵測」。虛擬網卡與 VPN 不列入選項。
 
