@@ -1,2 +1,3 @@
 tools/board-groups.patch text eol=lf whitespace=-blank-at-eol
 tools/board-rosters.patch text eol=lf whitespace=-blank-at-eol
+tools/board-sticky-sharing.patch text eol=lf whitespace=-blank-at-eol

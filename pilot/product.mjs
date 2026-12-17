@@ -1,6 +1,6 @@
 export const isLocalHost = id => typeof id === "string" && /^local-[a-f0-9]{32}$/.test(id);
 
-export const version = "1.0.9";
+export const version = "1.0.10";
 export const productName = "MyPad";
 
 // Only translate the two original factory defaults at presentation time.

@@ -1,0 +1,37 @@
+{
+  "product": "免啟用碼版",
+  "version": "1.0.10",
+  "date": "2026-12-17",
+  "revision": 1,
+  "feature": "便利貼多人共貼與分組權限",
+  "tests": {
+    "共用登入": 16,
+    "看板": 33,
+    "Windows": 43
+  },
+  "failed": 0,
+  "installer": {
+    "name": "MyPad-School-Login-Setup-1.0.10-x64.exe",
+    "bytes": 152580871,
+    "sha256": "18d2864ab6562996669f5b012fcfec8f4d9f23397903c801a334779ea8481f14",
+    "extractedAsarMatched": true,
+    "nsisExecutedOnUserHost": false
+  },
+  "sessions": {
+    "browsers": [
+      "Chrome",
+      "WebKit"
+    ],
+    "roles": [
+      "teacher",
+      "same-group-1",
+      "same-group-2",
+      "other-group"
+    ],
+    "sameGroupConcurrentNotes": true,
+    "permissionChecks": true,
+    "liveStudent": false
+  },
+  "limits": "保留原網址與資料。海山版等待校方補齊權限，學生真人跨裝置測試維持略過，ilovecoollin 測試維持停止。",
+  "publication": "https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json"
+}

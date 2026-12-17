@@ -140,7 +140,7 @@ move|置頂公告，移動或推薦作品|把全班要看的內容放到容易�
 viewer|放大作品，帶全班一起看|用同一則作品練習提問與回應|按貼文上方的放大圖示，讓作品在投影幕上單獨呈現。|用左右切換鍵查看前後作品。有附件時，選取要看的照片、文件或影片。|請一位學員說明證據，再關閉放大視窗回到原看板。|示範提問「這張照片能證明樹下比較涼嗎？還需要測量什麼？」請學員區分看到的現象與想驗證的假設。
 response|把問題留在同學的貼文下方|請另一組提出一個能用實驗回答的問題|展開貼文的留言區，寫下「如果改在早上測量，結果會一樣嗎？」再送出留言。|原作者用「回覆」接續討論。也可以按貼文或留言旁的表情表示回應。|授課教師可在不適當的貼文、留言或回覆旁按刪除，核對內容再確認。|留言會直接顯示。若想先停止討論，可以關閉「留言與回覆」。請用示範內容操作刪除，不要拿真實的學生作品練習。
 poll|用單選投票收集全班預測|先投票，再比較實際測量結果|新增貼文，以「哪一處最涼快？」為主題，按「投票」。|輸入 2 至 6 個不同選項，例如「大榕樹下」和「操場旁的走廊」，再按「發布」。|學員每人投一票，開放期間可以改選。公布結果後請兩方各自說出理由。|提醒大家，得票最多的地點代表多數人的預測。實際溫度仍要由測量確認。
-stickydemo|把各組想法整理成便利貼|每張便利貼只寫一個觀察或問題|在新增貼文中按「便利貼白板」，選顏色後輸入文字或連結，按「保存便利貼」。|移動便利貼，將相近的觀察排在一起。用上方縮放選單調整視野。|按「返回貼文」，再發布原貼文。之後從貼文縮圖就能回到這面白板。|指定藍色記錄觀察、黃色寫推測、綠色提問題。活動結束可從「功能開關」把白板改為唯讀。
+stickydemo|讓同組在同一篇白板一起貼|各自保存想法，分組權限照常生效|在「功能開關 → 教學活動」開啟「多人共貼便利貼」。|在指定組別的欄位新增便利貼白板，勾選「這篇開放多人共貼」後發布。|同組各自開啟貼文，寫下想法並保存。學生只能移動或修改自己的便利貼。|取消勾選後，只有教師和仍有投稿權的原作者可貼。看板開關關閉時，全部貼文都會停止共貼。
 clouddemo|用文字雲找出大家注意到的線索|請每位學員用一到三個詞描述感受|在「看板工具」開啟「文字雲活動」，輸入題目並按「建立活動」。|開啟「QR 碼／分享」。學員進入活動，填入「涼快」「有風」等詞，按「送出答案」。|講師放大展示文字雲，追問哪個詞能用儀器測量。收齊後按「結束填答」。|每人可填 1 至 3 個詞，每詞最多 20 字。同一人重複輸入同一個詞只計一次。若要下一班重新作答，建議另開活動。
 lotterydemo|用抽籤決定分享順序|準備發表名單，讓輪流分享更公平|在「看板工具」開啟「老師抽籤」，帶入已加入的學生，也能手動輸入或產生座號。|勾選「排除本輪已抽中的人」，按「儲存名單並開始新一輪」。|選擇圓盤轉盤或方塊圈圈，開始抽籤。需要投影時按「放大展示」。|保存名單會讓所有人重新參加，舊紀錄仍保留。研習時可只使用座號，避免投影完整姓名。
 peer|指定作品，讓同學互相回饋|先讓各組發布作品，再建立互評任務|從「看板工具」開啟「指定同儕互評」，按「建立互評活動」，選個人或小組方式。|寫下引導語，勾選互評者與已發布作品，確認作者能否閱讀回饋。|按「建立互評任務」。請學員完成指定回饋，老師再查看進度或下載完成情況 CSV。|示範引導語「指出作品裡的一條證據，再提一個能驗證的建議」。小組任務依建立當下的組員分派，請先完成分組。
@@ -244,7 +244,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.9</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.10</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance';
@@ -285,7 +285,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.9 的示範教室。以下參考文件需連網開啟。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.10 的示範教室。以下參考文件需連網開啟。</p>';
  const url='https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/';
  const refs=[['教師操作手冊',url+'WINDOWS-PILOT.md'],['校方部署指南',url+'SCHOOL-ROLLOUT.md'],['研習教案',url+'WORKSHOP.md']];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);

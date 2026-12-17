@@ -1,0 +1,10 @@
+18d2864ab6562996669f5b012fcfec8f4d9f23397903c801a334779ea8481f14  MyPad-School-Login-Setup-1.0.10-x64.exe
+aa871c37e54886ba0476b0035a291f2ea1477639a21ec09236f9afd4d68b1718  MyPad-Workshop-blue-docs-r1.html
+5eb484624186a7b5ad12bb47978196cbc7cf610ebc32168c31d0a91d3c7d1b69  MyPad-Workshop-forest-docs-r1.html
+f62460097335849bcce9fe7b256297ccbf504b302af385eda1a4b81eb221e449  MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip
+e41ab0d6033616e0d5fb837e267945138c1b2b7183964ebfcc1ac4f80d7361b8  MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip.sha256
+cb0d8c1acaee5efa0252e7f87ded38f7ec86063422c7d42aa213654c06c0b6d0  MyPad-School-Login-1.0.10-docs-r1.zip
+80cc94b5b9dbeab726e32fce058953f3f7f0f27f95b5f96956e7c37bb8ab58d6  MyPad-School-Login-1.0.10-docs-r1.sha256.txt
+4f39ee973d89fb26f47d1ae2ac28e6426eb5138f7c7e88bb8c4131e6518df1bb  MyPad-Workshop-1.0.10.pptx
+aa871c37e54886ba0476b0035a291f2ea1477639a21ec09236f9afd4d68b1718  MyPad-Workshop.html
+5eb484624186a7b5ad12bb47978196cbc7cf610ebc32168c31d0a91d3c7d1b69  MyPad-Workshop-forest.html

@@ -84,6 +84,10 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-rosters.patch"], {
     cwd: root, stdio: "inherit",
   });
+  // 承接分組與名單規則，加入共貼權限和多人同時新增的排版。
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sticky-sharing.patch"], {
+    cwd: root, stdio: "inherit",
+  });
   for (const name of ["student-lab.js", "student-lab-client.js"])
     writeFileSync(path.join(dir, "src/web", name), readFileSync(path.join(root, "pilot", name)));
   const { patch } = await import("./patch-board.mjs");

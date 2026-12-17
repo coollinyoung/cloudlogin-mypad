@@ -114,10 +114,18 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
   assert.ok(slides.includes("v" + version));
   assert.doesNotMatch(start + slides, /資訊組管理|教室啟用碼|啟用這台電腦/);
   assert.ok(start.includes("MyPad-Workshop-" + version + ".pptx"));
+  for (const deck of [slides, read("docs/MyPad-Workshop-forest.html")]) {
+    assert.ok(deck.includes("這篇開放多人共貼"));
+    assert.ok(deck.includes("MyPad-School-Login-Setup-" + version + "-x64.exe"));
+  }
   assert.ok(slides.includes("免啟用碼"));
   assert.ok(start.includes("免啟用碼"));
   for (const [, href] of start.matchAll(/href="([^"]+)"/g)) {
-    if (!href.startsWith("https://")) assert.ok(readFileSync("docs/" + href).length);
+    if (href.startsWith("#")) {
+      assert.ok(href.length > 1 && start.includes('id="' + href.slice(1) + '"'), href);
+    } else if (!href.startsWith("https://")) {
+      assert.ok(readFileSync("docs/" + href).length);
+    }
   }
   for (const file of ["docs/dual-login.png", "desktop/host.png"]) {
     assert.ok(slides.includes(readFileSync(file).toString("base64")), file);
