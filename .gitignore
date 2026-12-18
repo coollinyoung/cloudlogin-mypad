@@ -4,6 +4,7 @@ out/
 .dev.vars*
 .env*
 .local/
+**/drive-desktop.json
 *.pem
 *.pfx
 *.key

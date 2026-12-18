@@ -151,7 +151,7 @@ for (const engine of [
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
         firstTeacher: true,
-        version: "1.0.11",
+        version: "1.0.12",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -178,10 +178,26 @@ for (const engine of [
         ],
         from: null,
       };
+      const driveState = {available:true,ownerName:"測試教師",email:""};
       let updateResult = { state: "empty" };
       let trusted = false;
       await page.exposeFunction("bridge", async (cmd, row, ipad, managed) => {
         calls.push(cmd);
+        if (cmd === "driveStatus") return driveState;
+        if (cmd === "driveAuthorize") {
+          driveState.pending = {status:"waiting"};
+          return {};
+        }
+        if (cmd === "driveCancel") {
+          driveState.pending = null;
+          return {};
+        }
+        if (cmd === "driveList") return {files:[{name:"MyPad-20261218-1.zip",fileId:"backup",checksum:"e".repeat(64)}]};
+        if (cmd === "driveBackup") {
+          assert.equal(row,driveState.email);
+          driveState.backup={status:"done",message:"已保存本機與雲端備份",hasFolder:true};
+          return {};
+        }
         if (cmd === "roleList") return roleData;
         if (cmd === "roleSchedule") {
           roleData.from =
@@ -200,7 +216,7 @@ for (const engine of [
         }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.11",
+            launcherVersion: "1.0.12",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -395,11 +411,24 @@ for (const engine of [
       await page.click("#navData");
       await page.waitForSelector("#openData:enabled");
       assert.match(await page.innerText("#count"), /4 個/);
+      await page.click("#driveAuthorize");
+      await page.click("#driveCancel");
+      await page.waitForSelector("#driveAuthorize:enabled");
+      driveState.email="test-teacher@example.test";
+      await page.waitForSelector("#driveBackup:visible");
+      page.once("dialog",dialog=>dialog.accept());
+      await page.click("#driveBackup");
+      await page.waitForSelector("#driveFolder:visible");
+      await page.click("#driveList");
+      await page.waitForSelector(".driveRow");
+      await layout();
+      assert.ok(await page.isVisible("#driveLocal"));
+      assert.match(await page.innerText("#driveMessage"),/已保存本機/);
       await page.click("#openData");
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
       assert.match(await page.innerText("#updateStatus"), /尚無公開/);
-      assert.equal(await page.innerText("#installedVersion"), "v1.0.11");
+      assert.equal(await page.innerText("#installedVersion"), "v1.0.12");
       assert.ok(await page.isHidden("#updateDownload"));
       await layout();
       if (engine === "webkit")

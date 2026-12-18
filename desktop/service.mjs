@@ -32,6 +32,7 @@ import {
 } from "./interfaces.mjs";
 import { shareCertificate } from "./local-certificate.mjs";
 import { classroomHost } from "./registration.mjs";
+import { driveSettings, desktopActions, restoreClassroom } from "./drive.mjs";
 import { exportProfile } from "./profile.mjs";
 
 export const qr = (url) =>
@@ -122,12 +123,13 @@ export function controller({
   crypto,
   notify,
   openUpdates,
+  driveUI,
   base,
   simulate = false,
 }) {
   // 控制器的生命週期跟著桌面程式，active 只代表本次執行的教室。停止服務不等於刪除教室資料。
   const secret = vault(directory, crypto);
-  let active = null;
+  let active = null, restoring = false;
   const host = (create = false) =>
     simulate && simulate !== "fresh"
       ? {
@@ -244,6 +246,7 @@ export function controller({
   }
   async function start(selection, ipad, managed = false) {
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
+    if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
     const { rows, extraIP } = await networks(host());
     const row = selectedInterface(rows, selection);
@@ -275,7 +278,25 @@ export function controller({
     writeFileSync(certFile, new X509Certificate(material.ca).raw);
     if (!simulate && !connected(row)) throw Error("位址已變動，請重新偵測。");
     const root = dataDirectory(h);
+    const drive = driveUI ? driveSettings(driveUI.resources, crypto) : {};
+    if (driveUI) drive.driveOptions.restoreBackup = async input => {
+      if (restoring || active?.app !== app) throw Error("教室已切換。");
+      restoring = true;
+      let stopped = false, restored = false;
+      try {
+        restored = await restoreClassroom(app, input, driveUI.confirm, async () => {
+          if (active?.app !== app) throw Error("教室已切換。");
+          await stop();
+          stopped = true;
+        });
+        return restored;
+      } finally {
+        restoring = false;
+        if (stopped) notify({ driveRestored: restored });
+      }
+    };
     const app = await startServer({
+      ...drive,
       directory: root,
       openUpdates,
       dist: path.join(base, ".local/board/dist"),
@@ -334,6 +355,7 @@ export function controller({
       info.ip = ip;
       active = {
         app,
+        driveActions: driveUI && desktopActions(app, driveUI.shell),
         info,
         broker,
         watch,
@@ -375,6 +397,11 @@ export function controller({
   }
   return {
     connectionURL,
+    async drive(command, email, arg, checksum) {
+      if (!active?.driveActions) throw Error("請先啟動看板，再連接 Google Drive。");
+      if (restoring && command !== "driveStatus") throw Error("正在還原，請稍候。");
+      return (await active.driveActions(command, email, arg, checksum)) ?? {};
+    },
     roles(command, data) {
       if (!active) throw Error("請先啟動看板，再管理登入身分。");
       const roles = active.app.pilot.roles;
@@ -383,7 +410,7 @@ export function controller({
       if (command === "roleSchedule") return roles.schedule(data.mode, data.at);
       throw Error("無法使用此功能。");
     },
-    running: () => !!active,
+    running: () => !!active || restoring,
     activeCertificate() {
       connectionURL();
       return active.info;

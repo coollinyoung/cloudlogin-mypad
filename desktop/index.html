@@ -10,6 +10,7 @@
     <title>MyPad登入</title>
     <link rel="stylesheet" href="style.css" />
     <script defer src="roles.js"></script>
+    <script defer src="drive-ui.js"></script>
     <script defer src="ui.js"></script>
   </head>
   <body>
@@ -220,8 +221,9 @@
           </section>
         </div>
         <div class="footLine">
-          <span id="saved">教室資料保存在本機</span
-          ><button class="link" data-go="Https">設定 HTTPS 與 iPad →</button>
+          <span id="saved">教室資料保存在本機</span>
+          <button class="link" data-go="Data">Google Drive 備份 →</button>
+          <button class="link" data-go="Https">設定 HTTPS 與 iPad →</button>
         </div>
       </div>
       <div id="Https" class="panel" hidden>
@@ -360,6 +362,30 @@
         </div>
       </div>
       <div id="Data" class="panel" hidden>
+        <section id="drivePanel" aria-labelledby="driveHeading">
+          <div class="title">
+            <h2 id="driveHeading">Google Drive 備份</h2>
+            <span id="driveBadge">尚未授權</span>
+          </div>
+          <p id="driveAccount">請先啟動看板並登入授課教師帳號。</p>
+          <div class="driveButtons">
+            <button id="driveAuthorize" disabled>授權 Google Drive ↗</button>
+            <button id="driveCancel" class="secondary" hidden>取消授權</button>
+            <button id="driveBackup" hidden>備份 ZIP 到本機與 Google Drive</button>
+            <button id="driveList" class="secondary" hidden>從 Google Drive 匯入備份 ZIP</button>
+            <button id="drivePick" class="secondary" hidden>在 Drive 選取其他 ZIP ↗</button>
+            <button id="driveLocal" class="secondary" hidden>開啟本機備份資料夾 ↗</button>
+            <button id="driveFolder" class="secondary" hidden>開啟 Drive 資料夾 ↗</button>
+            <button id="driveDisconnect" class="secondary" hidden>中斷連接</button>
+          </div>
+          <p id="driveMessage" role="status" aria-live="polite"></p>
+          <div id="driveFiles" hidden>
+            <h3>選擇要還原的備份</h3>
+            <div id="driveRows"></div>
+            <button id="driveMore" class="secondary small" hidden>更多備份</button>
+          </div>
+          <p>匯出全部看板、貼文與附件到教師電腦及「我的雲端硬碟 → MyPad」。依臺灣日期從 MyPad-YYYYMMDD-1.zip 開始編號，每次新增一份。</p>
+        </section>
         <section>
           <div class="title">
             <h2>教室資料</h2>
@@ -367,7 +393,7 @@
           </div>
           <p id="count"></p>
           <p>
-            MyPad 的資料獨立存放在這台電腦。備份前請先停止看板，將完整教室資料夾複製到校方指定的安全位置。請勿直接修改資料庫或公開分享。
+            MyPad 的資料獨立存放在這台電腦。若要另外複製整個教室資料夾，請先停止看板。請勿直接修改資料庫或公開分享。
           </p>
           <button id="openData" disabled>開啟教室資料夾 ↗</button>
         </section>
@@ -449,7 +475,9 @@
             Safari
             一般分頁登入，若未自動返回，回原分頁按「接回登入」。請保留啟動器，可最小化。
           </p>
-          <h3>4　結束授課</h3>
+          <h3>4　備份教材</h3>
+          <p>若要備份，請在停止看板前進入「資料與版本」。由教室擁有者按「授權 Google Drive」，確認 Google 帳號後按「備份 ZIP 到本機與 Google Drive」。等到畫面顯示校驗一致，才停止看板。若上傳未完成，可按「開啟本機備份資料夾」查看已保留的 ZIP。</p>
+          <h3>5　結束授課</h3>
           <p>
             請從 MyPad
             登出並停止看板。公網邀請連結隨即失效。停用主機時請依學校規範移除

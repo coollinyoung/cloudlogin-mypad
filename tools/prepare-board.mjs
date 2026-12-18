@@ -36,6 +36,7 @@ git(
   archive,
   base,
   "resources/icon.ico",
+  "src/desktop/backup-worker.mjs",
   "src/server",
   "src/web",
   "src/hosted-entry",

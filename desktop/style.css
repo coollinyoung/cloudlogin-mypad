@@ -816,3 +816,12 @@ dialog::backdrop {
 #updateStatus[data-result="current"] {
   color: #076354;
 }
+
+#drivePanel { min-width: 0; overflow-wrap: anywhere; }
+#driveBadge { background: #edf2f9; border-radius: 2em; padding: 6px 12px; color: #38577b; }
+.driveButtons, .driveRow { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+#drivePanel button { max-width: 100%; white-space: normal; }
+#driveMessage { color: #215887; font-weight: 600; }
+#driveMessage:empty { display: none; }
+.driveRow { padding: 12px 0; border-top: 1px solid #dce5f1; justify-content: space-between; }
+.driveRow span { min-width: 0; }

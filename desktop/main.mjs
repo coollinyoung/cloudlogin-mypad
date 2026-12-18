@@ -64,7 +64,7 @@ const safeMessage = (e) => {
   // 錯誤會跨程序送到教師畫面。保留可操作的說明，避免把本機檔案路徑和底層憑證內容送出。
   if (e.code === "EADDRINUSE")
     return "8943 連接埠使用中。請先確認是否已啟動其他 MyPad 看板。";
-  if (/^[\u3400-\u9fff]/.test(e.message || "")) return e.message;
+  if (/^[\u3400-\u9fff]/.test(e.message || "") || /^DRIVE_/.test(e.code || "")) return e.message;
   return "操作未完成。請重新偵測網路，並確認 Windows 使用者能讀取主機設定。";
 };
 async function run() {
@@ -74,6 +74,23 @@ async function run() {
   host = controller({
     directory,
     crypto: safeStorage,
+    driveUI: {
+      resources: app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(),"resources"),
+      shell,
+      async confirm(summary) {
+        if (quitting || win.isDestroyed()) return false;
+        if (win.isMinimized()) win.restore();
+        win.show();
+        win.focus();
+        const choice = await dialog.showMessageBox(win, {
+          type:"warning", title:"MyPad · 還原完整教材",
+          message:"確定停止看板並還原這份 ZIP？",
+          detail: "備份包含 " + summary.boards + " 個看板、" + summary.posts + " 篇貼文、" + summary.files + " 份附件與背景。請先結束授課。原教室將另外保留，還原後須重新登入及授權。",
+          buttons:["取消","停止並還原"], cancelId:0, defaultId:0,
+        });
+        return choice.response === 1 && !quitting;
+      },
+    },
     base: path.dirname(here),
     simulate: classSmoke ? "classroom" : smoke ? "fresh" : false,
     openUpdates: () => {
@@ -187,6 +204,14 @@ async function run() {
     if (cmd === "updateCancel") {
       if (!busy) updates.cancel();
       return {};
+    }
+    if (typeof cmd === "string" && cmd.startsWith("drive")) {
+      try {
+        if (busy && cmd !== "driveStatus") return {error:"啟動器正在處理其他操作，請稍後重試。"};
+        return await host.drive(cmd, ip, ipad, managed);
+      } catch (e) {
+        return { error: safeMessage(e) };
+      }
     }
     if (busy) return { error: "正在處理，請稍候。" };
     // 檢查和下載更新可在授課時進行。安裝會關閉啟動器，需由另一條路徑檢查服務狀態及取得確認。

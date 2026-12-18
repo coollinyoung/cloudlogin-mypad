@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { patchDrive } from "./patch-drive.mjs";
 // Apply only to the disposable source archive, never to another checkout.
 export function patch(dir) {
   if (
@@ -17,6 +18,7 @@ export function patch(dir) {
     }
     writeFileSync(dest, text);
   }
+  patchDrive(edit);
   edit("server/server.mjs", [
     [
       "const app = express();",
@@ -61,7 +63,7 @@ export function patch(dir) {
    const browser=loginBrowserCookie(listenPort,!!tls).read(req.headers.cookie);
    value=await pilot.rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
    if(value.token)rememberSession(res,value.token);
- }else if(name==="beginTeacherDrive")fail("PILOT","MyPad 不含 Google Drive 備份。");
+ }
  else if(name==="openSoftwareUpdate"&&req.get("Origin")!==req.mypadOrigin)fail("ORIGIN","請從原看板開啟軟體更新。");
  else if (name === "getPublicInfo") {`,
     ],
@@ -450,7 +452,6 @@ export function patch(dir) {
  #schoolLink {margin:16px 0;min-height:46px}
  #loginPanel .login-options,#schoolWait .login-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
  .login-options button {min-height:48px;white-space:normal;overflow-wrap:anywhere}
- #homeTeacherDrive,#teacherDriveButton {display:none!important}
  #schoolError {color:#9e2626}
  .login-options {`,
     ],

@@ -8,6 +8,7 @@ let choice,
   copyTimer,
   hasData = false,
   initialized = false;
+const driveUI = createDrivePanel();
 const pages = {
   Home: ["MY TEACHING SPACE", "啟動我的看板"],
   Roles: ["CLASSROOM ACCESS", "登入身分"],
@@ -27,6 +28,7 @@ function navigate(id) {
   $("eyebrow").textContent = pages[id][0];
   $("headline").textContent =
     id === "Home" && live ? "我的教學空間" : pages[id][1];
+  driveUI.view(id === "Data", live);
   window.scrollTo(0, 0);
 }
 for (const link of document.querySelectorAll("[data-panel],[data-go]"))
@@ -246,7 +248,7 @@ async function execute(cmd, value) {
       trust: "確認信任…",
     }[cmd] || "處理中…",
   );
-  for (const b of document.querySelectorAll("button,input,select"))
+  for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select"))
     b.disabled = true;
   try {
     const invoke = async (action, parameter) => {
@@ -390,7 +392,7 @@ async function execute(cmd, value) {
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
     busy = false;
-    for (const b of document.querySelectorAll("button,input,select"))
+    for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select"))
       b.disabled = false;
     input();
     state(
@@ -484,6 +486,15 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
   $(cmd).onclick = () => update(cmd);
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
+  if (typeof m.driveRestored === "boolean") {
+    view(false);
+    state("等待啟動");
+    execute("scan").then(() => {
+      if (m.driveRestored) notice("已還原教材，原教室另存保留。請啟動看板並重新登入。");
+      else error("還原失敗，請檢查原教室資料夾。");
+    });
+    return;
+  }
   if (m.openUpdates) return showUpdates();
   if (typeof m.updateProgress === "number" && updating === "updateDownload") {
     $("updateBar").value = m.updateProgress;

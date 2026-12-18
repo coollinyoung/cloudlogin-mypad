@@ -1316,3 +1316,64 @@ test("12 位測試學生切換、投稿、返回教師與窄螢幕排版", async
   const real = await visit(a);
   assert.equal(await real.isVisible('#testStudentButton'),false);
 });
+test("教師 Windows 桌面與我的看板共用 Google Drive，學生看不到入口", async t => {
+  const { enter, origin, app } = await setup(t, false, false, false, true);
+  const owner = await enter("drive-owner");
+  const student = await enter("drive-student");
+  const { desktopActions } = await import("../desktop/drive.mjs");
+  const run = desktopActions(app, {});
+  app.drive.clientId = "fixture.apps.googleusercontent.com";
+  app.drive.vault = {encrypt:s=>Buffer.from(s).toString("base64"),decrypt:s=>Buffer.from(s,"base64").toString()};
+  app.drive.restoreBackup = async () => false;
+  assert.equal((await run("driveStatus")).available, true);
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({ignoreHTTPSErrors:true});
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(7000);
+  await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+  async function home(user) {
+    await ctx.addCookies([{name:"mypad_pilot_session", value:user.token, url:origin, httpOnly:true,secure:true,sameSite:"Strict"}]);
+    await page.goto(origin+"/");
+    await page.waitForSelector("#homeJoin:visible:enabled");
+    assert.equal(await page.innerText("#homeLoginRole"), user === owner ? "授課教師" : "學生");
+  }
+  await home(owner);
+  await page.waitForSelector("#homeDriveAuthorize:visible:enabled");
+  assert.ok(await page.isVisible("#homeTeacherDrive"));
+  assert.ok(await page.isHidden("#homeDriveExport"));
+  const email = "drive-backup@example.test";
+  app.drive.save(owner.identity.sub, {clientId:app.drive.clientId,profile:{name:"教室備份",email,accountId:"mock"},connectionId:"drive1"});
+  assert.equal((await run("driveStatus")).email,email);
+  await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+  await page.waitForSelector("#homeDriveExport:visible:enabled");
+  assert.ok(await page.isEnabled("#homeDriveImport"));
+  assert.equal(await page.innerText("#homeDriveAccount"),email);
+  for (const width of [390,768,1366]) {
+    await page.setViewportSize({width,height:810});
+    assert.ok(await page.evaluate(()=>{
+      const rects=["homeDriveExport","homeDriveImport"].map(id=>document.getElementById(id).getBoundingClientRect());
+      const [a,b]=rects;
+      return rects.every(r=>r.left>=0 && r.right<=innerWidth+1) &&
+        (a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top);
+    }),"兩個備份按鈕應完整且不重疊，寬度 "+width);
+  }
+  await page.setViewportSize({width:1200,height:840});
+  page.once("dialog",d=>d.dismiss());
+  await page.click("#homeDriveExport");
+  await page.waitForSelector("#teacherDriveBackup:visible:enabled");
+  assert.ok(await page.isVisible("#teacherDriveImport"));
+  assert.equal(app.drive.jobs.size,0);
+  await page.click("#teacherDriveClose");
+  await page.goto(origin+"/?view=board");
+  await page.click("#menuButton");
+  await page.waitForSelector("#teacherDriveButton");
+  // 先走正式登出流程，單改 Cookie 不會清除同分頁已保存的登入狀態。
+  await page.goto(origin+"/?view=home");
+  await page.click("#homeLogout");
+  await page.waitForSelector("#loginPanel");
+  await home(student);
+  assert.ok(await page.isHidden("#homeDriveAuthorize"));
+  assert.ok(await page.isHidden("#homeTeacherDrive"));
+  assert.ok(await page.isHidden("#homeDriveExport"));
+});

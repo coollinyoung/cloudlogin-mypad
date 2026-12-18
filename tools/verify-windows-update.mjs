@@ -18,9 +18,9 @@ const checks = JSON.parse(
 ).installer;
 const sha = (f) =>
   createHash("sha256").update(fs.readFileSync(f)).digest("hex");
-const previous = "1.0.10",
+const previous = "1.0.11",
   previousHash =
-    "18d2864ab6562996669f5b012fcfec8f4d9f23397903c801a334779ea8481f14";
+    "a18ae0e8c8615d4b6cb716171241d121cd0d8fa2fae2847e1364385c18a397a0";
 const previousName = "MyPad-School-Login-Setup-" + previous + "-x64.exe";
 const previousFile = path.join(q, previousName);
 const url =

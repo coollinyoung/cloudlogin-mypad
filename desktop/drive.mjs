@@ -1,0 +1,131 @@
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { Worker } from "node:worker_threads";
+import { DesktopDrive } from "../.local/board/src/server/desktop-drive.mjs";
+import { loadDriveClient } from "../.local/board/src/server/drive-client.mjs";
+import {
+  activateBackup,
+  discardStage,
+  preserveLocalConfiguration,
+} from "../.local/board/src/server/backup-archive.mjs";
+import { backupFolder } from "../pilot/local-backup.mjs";
+
+export function driveSettings(resources, crypto) {
+  // 教師權杖只用 Windows 目前使用者的加密服務，與共用登入服務、網頁分開。
+  return {
+    vault: {
+      encrypt(value) {
+        if (!crypto.isEncryptionAvailable())
+          throw Error("Windows 無法保護授權。");
+        return crypto.encryptString(value).toString("base64");
+      },
+      decrypt: (value) => crypto.decryptString(Buffer.from(value, "base64")),
+    },
+    driveOptions: loadDriveClient(resources),
+  };
+}
+
+export function desktopActions(app, shell) {
+  const manager = new DesktopDrive(app.drive, (url) => shell.openExternal(url));
+  return async (cmd, email, arg, checksum) => {
+    switch (cmd) {
+      case "driveStatus":
+        return manager.status();
+      case "driveAuthorize":
+        return manager.authorize(email);
+      case "driveCancel":
+        return manager.cancel();
+      case "driveDisconnect":
+        return manager.disconnect(email);
+      case "driveBackup":
+        return manager.backup(email);
+      case "driveFolder":
+        return manager.openFolder(email);
+      case "driveLocal": {
+        manager.ownerFor(app.drive);
+        const location = backupFolder(app.store.directory);
+        mkdirSync(location, { recursive: true });
+        if (await shell.openPath(location))
+          throw Error("無法開啟本機備份資料夾。");
+        return;
+      }
+      case "driveList":
+        return manager.list(email, arg);
+      case "drivePick":
+        return manager.authorize(email, true);
+      case "driveRestore":
+        return manager.restore(email, arg, checksum);
+      default:
+        throw Error("未知的備份操作。");
+    }
+  };
+}
+
+function prepare(source, parent, report) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(
+      new URL("../.local/board/src/desktop/backup-worker.mjs", import.meta.url),
+      { workerData: { action: "prepare", source, parent } },
+    );
+    let result;
+    worker.on("message", (msg) => {
+      if (msg.progress) report(msg.progress);
+      if (msg.result) result = msg.result;
+    });
+    worker.on("error", reject);
+    worker.on("exit", (code) =>
+      code || !result ? reject(Error("備份檔檢查失敗。")) : resolve(result),
+    );
+  });
+}
+
+export async function restoreClassroom(app, input, confirm, shutdown) {
+  const directory = app.store.directory,
+    parent = path.dirname(directory);
+  let prepared,
+    drained = false;
+  try {
+    prepared = await prepare(input.source, parent, input.report);
+    input.discard();
+    input.check();
+    // Google 登入識別碼與主機綁定，切勿以顯示名稱或同名 Email 授權整機覆寫。
+    const db = new DatabaseSync(path.join(prepared.stage, "mypad.sqlite"), {
+      readOnly: true,
+    });
+    try {
+      db.exec("PRAGMA trusted_schema=OFF");
+      const owner = JSON.parse(
+        db.prepare("SELECT value FROM settings WHERE key='owner'").get()
+          ?.value || "null",
+      );
+      if (!owner?.sub || owner.sub !== app.store.setting("owner")?.sub)
+        throw Object.assign(
+          Error("僅能還原原教室擁有者的完整備份。跨主機請用教師課程 ZIP。"),
+          { code: "DRIVE_OWNER" },
+        );
+    } finally {
+      db.close();
+    }
+    input.report("ZIP 已驗證，請回教師主機確認還原。");
+    if (!(await confirm(prepared))) return false;
+    input.check();
+    await app.prepareUpdate();
+    drained = true;
+    input.check();
+    preserveLocalConfiguration(
+      prepared.stage,
+      { shareOrigin: app.store.setting("shareOrigin") },
+      null,
+      prepared.ownerEmail,
+    );
+    await shutdown();
+    drained = false;
+    activateBackup(prepared.stage, directory);
+    prepared = null;
+    return true;
+  } finally {
+    if (drained) app.cancelUpdate();
+    if (prepared) discardStage(prepared.stage, parent);
+  }
+}

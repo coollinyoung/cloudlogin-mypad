@@ -33,6 +33,7 @@ if (
 )
   throw Error("請先執行 npm run prepare:board 更新班級入口。");
 for (const file of [
+  "src/desktop/backup-worker.mjs",
   "src/server",
   "src/web",
   "src/hosted-entry",
@@ -48,6 +49,7 @@ json(path.join(base, "package.json"), {
   releaseLabel: productName + " v" + version,
 });
 for (const file of [
+  "local-backup.mjs",
   "broker.mjs",
   "product.mjs",
   "integration.mjs",
@@ -67,6 +69,8 @@ for (const file of [
   "roles.js",
   "style.css",
   "interfaces.mjs",
+  "drive.mjs",
+  "drive-ui.js",
   "service.mjs",
   "tls.mjs",
   "registration.mjs",
@@ -74,6 +78,15 @@ for (const file of [
   "profile.mjs",
 ])
   copy(path.join(root, "desktop", file), path.join(dest, "desktop", file));
+const driveSource = path.join(dest,"desktop/drive.mjs");
+writeFileSync(driveSource, read(driveSource).replaceAll(".local/board", "base/board"));
+// 僅接受 MyPad 通用版的電腦版應用程式，不得帶入學校專用設定或 Google 登入服務金鑰。
+const resources = path.join(root, "resources");
+const driveConfig = path.join(resources, "drive-desktop.json");
+const {loadDriveClient} = await import("../.local/board/src/server/drive-client.mjs");
+const client = loadDriveClient(resources);
+if (!client.clientId || !client.clientSecret || JSON.parse(read(driveConfig)).installed.project_id !== "magnetic-alloy-517217-k7")
+  throw Error("缺少 MyPad 通用版 Drive 桌面用戶端，停止封裝。");
 const service = path.join(dest, "desktop/service.mjs");
 writeFileSync(service, read(service).replaceAll(".local/board", "base/board"));
 const jsonFile = path.join(dest, "package.json");
@@ -94,9 +107,10 @@ const pkg = {
     asar: true,
     npmRebuild: false,
     compression: "normal",
-    directories: { output: path.join(root, "results/windows") },
+    directories: { output: path.join(root, process.argv.includes("--drive-check") ? "results/drive-check" : "results/windows") },
     files: ["desktop/**/*", "pilot/**/*", "base/**/*", "package.json"],
     extraResources: [
+      { from: driveConfig, to: "drive-desktop.json" },
       { from: "pilot.ico", to: "school-blue.ico" },
       { from: "workshop.html", to: "MyPad-Workshop.html" },
     ],

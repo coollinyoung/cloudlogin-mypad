@@ -1,0 +1,303 @@
+// Google 用本機測試替身。OAuth loopback、SQLite、ZIP worker、還原與校驗走正式程式。
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Store, hash, randomId } from "../.local/board/src/server/database.mjs";
+import { BoardService } from "../.local/board/src/server/boards.mjs";
+import {
+  TeacherDrive,
+  DRIVE_SCOPE,
+} from "../.local/board/src/server/teacher-drive.mjs";
+import { backupDatePrefix } from "../.local/board/src/server/drive-backups.mjs";
+import {
+  desktopActions,
+  driveSettings,
+  restoreClassroom,
+} from "../desktop/drive.mjs";
+import { backupFolder, keepLocal } from "../pilot/local-backup.mjs";
+
+const email = "backup@example.test";
+function fixture(t, authProvider = "google") {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mypad-zip-test-"));
+  const store = new Store(path.join(root, "classroom")),
+    boards = new BoardService(store);
+  const owner = {
+    sub: "owner1",
+    name: "測試教師",
+    email: "teacher@example.test",
+    authProvider,
+  };
+  boards.initialize(owner);
+  const auth = {
+    session: (token) => ({
+      identity: token === "owner" ? owner : { sub: token },
+    }),
+  };
+  const local = backupFolder(store.directory);
+  const remote = { files: [], opened: [], grant: true };
+  const fetcher = async (url, options) => {
+    const u = new URL(url);
+    if (remote.offline) throw Error("offline");
+    if (u.hostname === "oauth2.googleapis.com")
+      return Response.json({
+        access_token: "test-access",
+        refresh_token: "test-refresh",
+        scope: remote.grant ? DRIVE_SCOPE : "",
+        expires_in: 3600,
+      });
+    if (u.pathname.endsWith("/about"))
+      return Response.json({
+        user: {
+          permissionId: "fixture",
+          emailAddress: email,
+          displayName: "教材",
+        },
+      });
+    if (u.pathname === "/drive/v3/files") {
+      if (options.method === "POST") {
+        remote.folder = {
+          ...JSON.parse(options.body),
+          id: "private",
+          ownedByMe: true,
+          capabilities: { canAddChildren: true },
+        };
+        return Response.json(remote.folder);
+      }
+      return Response.json({
+        files: u.searchParams.get("q").includes("mypadRole")
+          ? [remote.folder].filter(Boolean)
+          : remote.files,
+      });
+    }
+    if (u.pathname === "/upload/drive/v3/files") {
+      if (options.method === "POST") {
+        remote.meta = JSON.parse(options.body);
+        remote.hasLocalBeforeUpload = fs.existsSync(
+          path.join(local, remote.meta.name),
+        );
+        return Response.json(
+          {},
+          {
+            headers: {
+              location:
+                "https://www.googleapis.com/upload/drive/v3/files?upload_id=fixture",
+            },
+          },
+        );
+      }
+      remote.content = Buffer.from(options.body);
+      const file = {
+        ...remote.meta,
+        id: "backup" + remote.files.length,
+        ownedByMe: true,
+        size: String(remote.content.length),
+        sha256Checksum: remote.bad ? "0".repeat(64) : hash(remote.content),
+      };
+      remote.files.push(file);
+      return Response.json({ id: file.id });
+    }
+    if (u.searchParams.get("alt") === "media")
+      return new Response(remote.content);
+    const file = remote.files.find((f) => u.pathname.endsWith("/" + f.id));
+    if (file) return Response.json(file);
+    throw Error("未預期的 Google API");
+  };
+  const { vault } = driveSettings(root, {
+    isEncryptionAvailable: () => true,
+    encryptString: (v) => Buffer.from(v),
+    decryptString: (b) => b.toString(),
+  });
+  const drive = new TeacherDrive(store, boards, auth, vault, {
+    clientId: "test.apps.googleusercontent.com",
+    fetcher,
+    restoreBackup: (input) =>
+      restoreClassroom(
+        app,
+        input,
+        async (summary) => {
+          remote.summary = summary;
+          return !!remote.confirm;
+        },
+        shutdown,
+      ),
+  });
+  const app = {
+    drive,
+    store,
+    prepareUpdate: async () => {},
+    cancelUpdate: () => {},
+  };
+  async function shutdown() {
+    await drive.close();
+    store.close();
+    remote.closed = true;
+  }
+  const run = desktopActions(app, {
+    openExternal: (url) => remote.opened.push(url),
+    openPath: (folder) => {
+      remote.openFolder = folder;
+      return "";
+    },
+  });
+  t.after(async () => {
+    if (!remote.closed) await shutdown();
+    if (
+      path.dirname(root) === path.resolve(os.tmpdir()) &&
+      path.basename(root).startsWith("mypad-zip-test-")
+    )
+      fs.rmSync(root, { recursive: true, force: true });
+  });
+  async function connect() {
+    await run("driveAuthorize", "");
+    const params = new URL(remote.opened.at(-1)).searchParams;
+    assert.equal(
+      params.get("scope"),
+      "https://www.googleapis.com/auth/drive.file",
+    );
+    assert.equal(params.get("code_challenge_method"), "S256");
+    const callback = new URL(params.get("redirect_uri"));
+    assert.equal(callback.hostname, "127.0.0.1");
+    callback.searchParams.set("state", params.get("state"));
+    callback.searchParams.set("code", "fake");
+    await (await fetch(callback, { redirect: "error" })).text();
+    return run("driveStatus");
+  }
+  async function backup() {
+    await run("driveBackup", email);
+    await drive.jobs.get(owner.sub);
+    return (await run("driveStatus")).backup;
+  }
+  return { run, drive, local, remote, store, connect, backup, root };
+}
+
+test("桌面與我的看板共用 Drive 連接，備份兩端同名且逐位元相同，保留既有 ZIP", async (t) => {
+  const { run, drive, local, remote, connect, backup } = fixture(t);
+  assert.equal((await connect()).email, email);
+  assert.equal(drive.status("owner", true).account.email, email);
+  assert.equal(remote.files.length, 0);
+  await assert.rejects(run("driveBackup", "other@example.test"), /變更/);
+  const prefix = backupDatePrefix();
+  const result = await backup();
+  assert.equal(result.status, "done", result.message);
+  assert.equal(remote.folder.name, "MyPad");
+  assert.deepEqual(remote.folder.parents, ["root"]);
+  assert.deepEqual(remote.meta.parents, ["private"]);
+  assert.ok(remote.hasLocalBeforeUpload);
+  assert.equal(remote.meta.name, prefix + "-1.zip");
+  const first = remote.content;
+  assert.deepEqual(fs.readFileSync(path.join(local, remote.meta.name)), first);
+  await assert.rejects(
+    drive.startBackup("owner", randomId(), "stale@example.test"),
+    /備份帳號已變更/,
+  );
+  await drive.startBackup("owner", randomId(), email);
+  await drive.jobs.get("owner1");
+  assert.equal(remote.meta.name, prefix + "-2.zip");
+  assert.deepEqual(
+    fs.readFileSync(path.join(local, remote.meta.name)),
+    remote.content,
+  );
+  remote.files.push({ name: prefix + "-8.zip" });
+  assert.equal((await backup()).localName, prefix + "-9.zip");
+  fs.writeFileSync(path.join(local, prefix + "-12.zip"), "old");
+  assert.equal((await backup()).localName, prefix + "-13.zip");
+  assert.deepEqual(fs.readFileSync(path.join(local, prefix + "-1.zip")), first);
+  await run("driveLocal");
+  assert.equal(remote.openFolder, local);
+  await run("driveDisconnect", email);
+  assert.equal((await run("driveStatus")).email, "");
+  assert.ok(fs.existsSync(path.join(local, prefix + "-1.zip")));
+});
+test("新北登入後可選用 Drive，離線或遠端校驗不符時保留本機 ZIP", async (t) => {
+  const { connect, backup, remote, local, drive } = fixture(t, "ntpc");
+  assert.equal((await connect()).email, email);
+  drive.save("owner1", { ...drive.grant("owner1"), expiresAt: 0 });
+  remote.offline = true;
+  const saved = await backup();
+  assert.equal(saved.status, "error");
+  assert.match(saved.message, /保留本機/);
+  assert.ok(fs.statSync(path.join(local, saved.localName)).size > 0);
+  remote.offline = false;
+  remote.bad = true;
+  const bad = await backup();
+  assert.equal(bad.status, "error");
+  assert.match(bad.message, /保留本機/);
+  assert.deepEqual(
+    fs.readFileSync(path.join(local, bad.localName)),
+    remote.content,
+  );
+});
+test("授權可取消、拒絕或重試，學生及非擁有者無法匯出全部看板", async (t) => {
+  const { run, connect, remote, drive, store } = fixture(t);
+  store.setSetting("workshopFirstTeacher", "pending");
+  await assert.rejects(run("driveAuthorize", ""), /教師/);
+  store.setSetting("workshopFirstTeacher", null);
+  await run("driveAuthorize", "");
+  await run("driveCancel");
+  assert.equal((await run("driveStatus")).pending, null);
+  remote.grant = false;
+  assert.equal((await connect()).pending.status, "error");
+  remote.grant = true;
+  assert.equal((await connect()).email, email);
+  assert.throws(() => drive.status("student", true), /教師/);
+  await assert.rejects(drive.begin("owner", { local: false }), /老師電腦/);
+  store.setSetting("schoolRole:second", { role: "teacher" });
+  await assert.rejects(
+    drive.startBackup("second", randomId(), email),
+    /擁有者/,
+  );
+  await assert.rejects(
+    drive.startBackup("student", randomId(), email),
+    /擁有者/,
+  );
+  assert.equal(remote.files.length, 0);
+});
+test("本機 ZIP 校驗不符只清除未通過的新檔，不能覆寫舊備份", async (t) => {
+  const { local, store, root } = fixture(t);
+  const source = path.join(root, "fixture.zip");
+  fs.writeFileSync(source, "test");
+  fs.mkdirSync(local, { recursive: true });
+  const prefix = backupDatePrefix(),
+    old = prefix + "-1.zip";
+  fs.writeFileSync(path.join(local, old), "previous");
+  await assert.rejects(
+    keepLocal(store.directory, source, prefix, "0".repeat(64)),
+    /校驗失敗/,
+  );
+  assert.deepEqual(fs.readdirSync(local), [old]);
+  assert.equal(fs.readFileSync(path.join(local, old), "utf8"), "previous");
+});
+test("Drive 匯入先檢查 ZIP，取消保留原資料，確認後還原並另存原教室", async (t) => {
+  const { run, connect, remote, drive, store, backup, local, root } =
+    fixture(t);
+  await connect();
+  const saved = await backup();
+  assert.equal(saved.status, "done", saved.message);
+  const {
+    files: [file],
+  } = await run("driveList", email);
+  store.setSetting("afterBackup", "kept");
+  await run("driveRestore", email, file.fileId, file.checksum);
+  await drive.restoreTask;
+  assert.equal(drive.restore.status, "cancelled", drive.restore.message);
+  assert.equal(store.setting("afterBackup"), "kept");
+  assert.equal(remote.summary.boards, 1);
+  remote.confirm = true;
+  await run("driveRestore", email, file.fileId, file.checksum);
+  await drive.restoreTask;
+  assert.equal(drive.restore.status, "done", drive.restore.message);
+  assert.ok(
+    fs.readdirSync(root).some((s) => s.startsWith("classroom-before-restore-")),
+  );
+  const restored = new Store(store.directory);
+  try {
+    assert.equal(restored.setting("owner").sub, "owner1");
+    assert.equal(restored.setting("afterBackup", null), null);
+    assert.equal(restored.record("teacher-drive-grant", hash("owner1")), null);
+    assert.ok(fs.existsSync(path.join(local, saved.localName)));
+  } finally {
+    restored.close();
+  }
+});
