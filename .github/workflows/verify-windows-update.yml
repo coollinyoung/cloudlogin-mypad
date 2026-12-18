@@ -1,0 +1,20 @@
+name: Windows 公開更新驗收
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  update:
+    if: github.repository == 'coollinyoung/cloudlogin-mypad' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 安裝鎖定版本的測試工具
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: 從上一版檢查及下載正式更新，核對資料與版權宣告
+        run: node tools/verify-windows-update.mjs
