@@ -1,0 +1,88 @@
+{
+  "repo": "coollinyoung/cloudlogin-mypad",
+  "version": "v1.0.11",
+  "revision": 1,
+  "measuredUTC": "2026-12-18T06:17:25.846Z",
+  "installer": {
+    "version": "v1.0.11",
+    "exe": "MyPad-School-Login-Setup-1.0.11-x64.exe",
+    "bytes": 152599374,
+    "sha256": "a18ae0e8c8615d4b6cb716171241d121cd0d8fa2fae2847e1364385c18a397a0",
+    "appAsar": "12ccd8f16e4b182126a90d815651ae4823c0bd0d555003aca95b7b80f12a26f1",
+    "embeddedDeck": "7a705f905fc6f95481185c8596a0d0f25f980f27393875cf218b11cbe8235bb9",
+    "credits": 3
+  },
+  "tests": {
+    "total": 96,
+    "pass": 96,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "command": "PILOT_CHROME=1 node --test --test-concurrency=3 --test-reporter=spec test/*.test.mjs pilot-test/*.test.mjs desktop-test/*.test.mjs"
+  },
+  "smoke": [
+    {
+      "ok": true,
+      "version": "1.0.11",
+      "board": "1.0.11",
+      "https": "verified",
+      "qr": true,
+      "launcher": true,
+      "classroom": false
+    },
+    {
+      "ok": true,
+      "version": "1.0.11",
+      "board": "1.0.11",
+      "https": "verified",
+      "qr": true,
+      "launcher": true,
+      "classroom": true
+    }
+  ],
+  "workshop": {
+    "cases": 1060,
+    "qr": [
+      {
+        "file": "START-HERE.html",
+        "type": "course",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html"
+      },
+      {
+        "file": "START-HERE.html",
+        "type": "install",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download"
+      },
+      {
+        "file": "MyPad-Workshop.html",
+        "type": "course",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html"
+      },
+      {
+        "file": "MyPad-Workshop.html",
+        "type": "install",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download"
+      },
+      {
+        "file": "MyPad-Workshop-forest.html",
+        "type": "course",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html"
+      },
+      {
+        "file": "MyPad-Workshop-forest.html",
+        "type": "install",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download"
+      }
+    ],
+    "slides": 53,
+    "themes": [
+      "MyPad-Workshop.html",
+      "MyPad-Workshop-forest.html"
+    ],
+    "engines": [
+      "Chrome",
+      "WebKit"
+    ]
+  },
+  "limits": "只用隔離與模擬資料。沒有真人學生跨裝置測試、正式主機覆蓋安裝或登入服務部署。"
+}

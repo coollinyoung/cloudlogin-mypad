@@ -189,6 +189,28 @@ aside svg {
   font-size: 13px;
   color: #aac0da;
 }
+.maker-credit {
+  display: grid;
+  gap: 2px;
+  margin: 12px 0 0 10px;
+  padding: 10px 0 0 5px;
+  border-top: 1px solid #33506f;
+  color: #d6e4f4;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.maker-credit strong {
+  color: white;
+}
+.maker-credit a {
+  color: #badaff;
+  text-underline-offset: 3px;
+}
+.maker-credit a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
 main {
   margin-left: var(--nav);
   padding: 36px clamp(25px, 3.4vw, 60px) 24px;
@@ -493,7 +515,14 @@ input:not([type="radio"], [type="checkbox"]) {
     --nav: 186px;
   }
   aside {
-    padding: 26px 11px 16px;
+    padding: 26px 7px 16px;
+  }
+  .maker-credit, #state {
+    margin-inline: 0;
+    padding-left: 2px;
+  }
+  .version {
+    padding-inline: 2px;
   }
   .brand {
     gap: 9px;
@@ -745,6 +774,10 @@ dialog::backdrop {
     margin-block: 3px;
   }
   .sideFoot {
+    padding-top: 6px;
+  }
+  .maker-credit {
+    margin-top: 6px;
     padding-top: 6px;
   }
 }

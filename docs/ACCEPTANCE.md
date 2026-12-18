@@ -1,12 +1,34 @@
-# MyPad 免啟用碼版 v1.0.10 · 文件修訂 3｜操作說明與驗收
+# MyPad 免啟用碼版 v1.0.11 · 文件修訂 1｜操作說明與驗收
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.10) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Setup-1.0.10-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r3.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-1.0.10-docs-r3.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-School-Login-Workshop-v1.0.10-docs-r1.zip.sha256) · [PowerPoint](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.10-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.11) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-Setup-1.0.11-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-1.0.11-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-1.0.11-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-Workshop-v1.0.11-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-Workshop-v1.0.11-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.11-docs-r1-publication.json)
+
+## 在哪裡可以看到版權宣告
+
+- **Windows 啟動器**　開啟「MyPad登入」，查看左下角版本號下方。視窗較矮時可向下捲動。
+- **我的看板**　登入後往下捲到側欄底部，在帳號操作下方查看。
+- **功能與設定**　進入看板後開啟功能表。電腦版署名位於左側選單下方，窄螢幕則位於設定視窗底部。
+
+三處均顯示「© 2026 MyPad」、「MyPad由板橋國小 楊凱文製作」與 [coollinyoung@gmail.com](mailto:coollinyoung@gmail.com)。點選信箱可開啟預設郵件程式。若未設定郵件程式，可複製地址使用。寄信時請勿附上學生個資、班級連結或登入憑證。
+
+## 2026 年 12 月 18 日更新與回歸驗收
+
+在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後停止看板，從「資料與版本」開啟資料夾並另存完整備份，再按「安裝更新」。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.11、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
+
+[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.11-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.11-docs-r1-publication.json)
+
+桌面、網頁看板與設定選單共用 desktop/index.html 署名。tools/patch-board.mjs 建置時匯入署名。desktop/ui.js 與 desktop/main.mjs 將桌面聯絡動作限定於製作者信箱。測試時核對短視窗與平板、手機直橫向，確定捲動到底仍可操作最後一個按鈕，版權宣告不遮住帳號或設定。
+
+Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載、SHA-256、快取、取消與確認交給安裝程式的路徑。攔截系統啟動安裝程式與退出的呼叫，再解出該次下載檔的新版程式，用同一測試目錄重開，核對兩筆看板、附件及主機登記。此流程不會覆蓋授課中的正式主機。
 
 ## 看板背景圖片授權查核
 
 [背景照片與插畫商用授權查核報告](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-background-licenses.html) · [HTML 原檔](MyPad-background-licenses.html) · [授權紀錄與新增範本](BACKGROUND-LICENSES.md)
 
 新增或替換內建背景圖片前，逐張核對商用、修改、署名與隨安裝程式及離線包散布的條件。依範本登錄作者、來源、取得及查核日期、授權證據與檔案 SHA-256，保留歷次紀錄。發布前核對成品與署名，權利未釐清的圖片不得收錄。
+
+## 以下為 v1.0.10 及更早版本的歷史紀錄
+
+舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.11 的驗收檔為準。
 
 ## 文件修訂 3｜四版維護與追加驗收
 

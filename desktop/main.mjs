@@ -238,6 +238,15 @@ async function run() {
         return { trusted: await windowsTrust(host.activeCertificate()) };
       if (cmd === "inventory")
         return { ...host.inventory(), launcherVersion: app.getVersion() };
+      if (cmd === "contactAuthor") {
+        // 僅開啟製作者的固定信箱，不讓網頁指定外部網址或郵件內容。
+        try {
+          await shell.openExternal("mailto:coollinyoung@gmail.com");
+        } catch {
+          return { error: "無法開啟郵件程式，請複製側欄的電子郵件地址。" };
+        }
+        return {};
+      }
       if (cmd === "openWorkshop") {
         const deck = app.isPackaged
           ? path.join(process.resourcesPath, "MyPad-Workshop.html")

@@ -297,7 +297,26 @@ export function patch(dir) {
       'result.identity.authProvider==="google"?"Google 帳號":"新北市教育帳號", result.identity.loginRole, result.linked.length>1?"已連結兩種登入方式":""',
     ],
   ]);
+  // 看板是每次從上游重新解出的副本。共用啟動器的靜態署名，避免兩個入口的內容不同步。
+  const launcher = readFileSync(
+    path.join(import.meta.dirname, "../desktop/index.html"), "utf8",
+  ).replaceAll("\r\n", "\n");
+  const credit = launcher.match(
+    /<footer class="maker-credit"[^>]*>[\s\S]*?<\/footer>/,
+  )?.[0];
+  if (!credit) throw Error("找不到 MyPad 製作者署名，請檢查 desktop/index.html。");
   edit("web/Index.html", [
+    [
+      '      </aside>\n      <div class="home-content">',
+      `        ${credit}
+      </aside>
+      <div class="home-content">`,
+    ],
+    [
+      '<div class="drawer-body" tabindex="0"',
+      `${credit}
+        <div class="drawer-body" tabindex="0"`,
+    ],
     [
       '<p id="homeEmail" class="home-email"></p>',
       '<p id="homeEmail" class="home-email"></p><p id="homeLoginRole" aria-label="登入身分"></p>',
@@ -361,6 +380,67 @@ export function patch(dir) {
     ],
   ]);
   edit("web/styles.css", [
+    [
+      ".settings-nav-note {\n  font-size:",
+      `.maker-credit {
+  display: grid;
+  gap: 2px;
+  color: #465870;
+  font-family: "Segoe UI", Arial, "Microsoft JhengHei", sans-serif;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+.maker-credit a {
+  color: #15548d;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.maker-credit a:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.home-sidebar > .maker-credit {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid #dfe7e1;
+}
+/* 署名獨占一列，清單可捲動到最後一個按鈕，右側內容維持全高。 */
+.settings-shell { grid-template-rows: minmax(0, 1fr) auto; }
+.settings-shell > .maker-credit {
+  grid-row: 2;
+  padding: 10px 12px;
+  border-top: 1px solid #dfe5ec;
+  border-right: 1px solid #dfe5ec;
+  background: #edf0f5;
+}
+.settings-shell > .drawer-body { grid-area: 1 / 2 / -1 / 3; }
+@media (min-width: 681px) and (max-height: 900px) {
+  .settings-nav { padding-block: 10px; }
+  .settings-nav button { padding-block: 9px; min-height: 44px; }
+  .settings-nav .settings-nav-note { margin: 10px 14px 0; }
+}
+.settings-nav-note {
+  font-size:`,
+    ],
+    [
+      `.settings-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }`,
+      `.settings-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .settings-shell > .drawer-body { grid-area: auto; }
+  .settings-shell > .maker-credit {
+    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 12px;
+    padding: 8px 12px;
+    border-right: none;
+  }`,
+    ],
     [
       ".login-options {",
       `#schoolIdentifier,#schoolName { overflow-wrap:anywhere }

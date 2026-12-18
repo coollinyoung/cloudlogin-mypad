@@ -883,6 +883,10 @@ for (const model of [
         main.locator("#homeDisplayName"),
       );
       await gap(main.locator("#homeDisplayName"), main.locator("#homeLogout"));
+      const credit = main.locator(".home-sidebar .maker-credit");
+      assert.equal(await credit.locator("span").innerText(), "MyPad由板橋國小 楊凱文製作");
+      assert.equal(await credit.locator("a").getAttribute("href"), "mailto:coollinyoung@gmail.com");
+      await gap(main.locator("#homeLogout"), credit);
       assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM pilot").get().n, 0);
       await main.reload();
       await greetingFor("王小明");
@@ -1104,6 +1108,48 @@ test("WebKit 教師從班級與資料自動分組，學生看不到他組投稿�
 });
 
 // 測試學生名單：獨立分頁副本
+test("功能與設定的版權宣告在捲動、窄螢幕及平板橫向時仍可閱讀與操作", async t => {
+  const { enter, origin } = await setup(t, false, false, false, true);
+  const teacher = await enter("credit-teacher");
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+  await ctx.addCookies([{ name: "mypad_pilot_session", value: teacher.token, url: origin,
+    httpOnly: true, secure: true, sameSite: "Strict" }]);
+  await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(10000);
+  await page.goto(origin + "/?view=board");
+  await page.click("#menuButton");
+  const credit = page.locator("#functionDrawer .maker-credit");
+  assert.equal(await credit.locator("strong").innerText(), "© 2026 MyPad");
+  assert.equal(await credit.locator("span").innerText(), "MyPad由板橋國小 楊凱文製作");
+  const email = credit.locator("a");
+  assert.equal(await email.innerText(), "Email:coollinyoung@gmail.com");
+  assert.equal(await email.getAttribute("href"), "mailto:coollinyoung@gmail.com");
+  for (const [width, height] of [[1280, 800], [768, 1024], [844, 390], [681, 640], [680, 640], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await page.locator(".settings-nav").evaluate(nav => {
+      nav.scrollLeft = nav.scrollWidth;
+      nav.scrollTop = nav.scrollHeight;
+    });
+    await email.click({ trial: true });
+    assert.ok(await credit.evaluate(el => {
+      const a = el.getBoundingClientRect();
+      return a.left >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&
+        el.scrollWidth <= el.clientWidth &&
+        el.querySelector("a").offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1 &&
+        [...el.parentElement.querySelectorAll(".settings-nav, .drawer-body")].every(other => {
+          const b = other.getBoundingClientRect();
+          return a.top >= b.bottom - 1 || a.right <= b.left + 1;
+        });
+    }), "版權區超出範圍、折行或覆蓋操作區 " + width);
+  }
+  await page.click('[data-settings-page="account"]');
+  assert.ok(await credit.isVisible());
+  await page.click("#closeDrawer");
+});
+
 test("12 位測試學生切換、投稿、返回教師與窄螢幕排版", async t => {
 
   const { store, auth, enter, boards, origin, pilot } = await setup(t, false, false, false, true);

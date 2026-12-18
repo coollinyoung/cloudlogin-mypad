@@ -113,9 +113,18 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
   assert.ok(start.includes("v" + version + "　／　Windows x64"));
   assert.ok(slides.includes("v" + version));
   assert.doesNotMatch(start + slides, /資訊組管理|教室啟用碼|啟用這台電腦/);
-  assert.ok(start.includes("MyPad-Workshop-" + version + ".pptx"));
+  // PowerPoint 保留原版，兩份現行 HTML 與下載檔以同一份設定為準。
+  const workshop = JSON.parse(read("tools/workshop/config.json"));
+  assert.equal(workshop.version, "v" + version);
+  for (const name of [workshop.blue, workshop.green, workshop.exe, workshop.zip, workshop.sum])
+    assert.ok(start.includes(name), name);
+  assert.ok(start.includes("MyPad-Workshop-1.0.10.pptx"));
+  assert.ok(start.includes("前版 v1.0.10"));
+  assert.ok(start.includes("© 2026 MyPad"));
   for (const deck of [slides, read("docs/MyPad-Workshop-forest.html")]) {
     assert.ok(deck.includes("這篇開放多人共貼"));
+    for (const text of ["© 2026 MyPad", "MyPad由板橋國小 楊凱文製作", "coollinyoung@gmail.com"])
+      assert.ok(deck.includes(text), text);
     assert.ok(deck.includes("MyPad-School-Login-Setup-" + version + "-x64.exe"));
   }
   assert.ok(slides.includes("免啟用碼"));

@@ -254,7 +254,7 @@ async function execute(cmd, value) {
       if (reply.error) throw Error(reply.error);
       return reply;
     };
-    if (cmd === "openWorkshop") return await invoke(cmd);
+    if (cmd === "openWorkshop" || cmd === "contactAuthor") return await invoke(cmd);
     if (cmd === "inventory") {
       inventory(await invoke("inventory"));
       return;
@@ -537,6 +537,10 @@ for (const cmd of [
   "copyUrl",
 ])
   $(cmd).onclick = () => execute(cmd);
+document.querySelector(".maker-credit a").onclick = (event) => {
+  event.preventDefault();
+  execute("contactAuthor");
+};
 $("present").onclick = () => {
   if (!live || busy || !$("firstTeacher").hidden) return;
   $("projectQR").src = $("board").src;

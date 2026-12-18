@@ -151,7 +151,7 @@ for (const engine of [
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
         firstTeacher: true,
-        version: "1.0.10",
+        version: "1.0.11",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -200,7 +200,7 @@ for (const engine of [
         }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.10",
+            launcherVersion: "1.0.11",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -223,7 +223,7 @@ for (const engine of [
           return { state: "ready", version: "1.1.0" };
         if (cmd === "updateInstall")
           return { state: "ready", version: "1.1.0" };
-        if (["openData", "openWorkshop", "stop"].includes(cmd)) return {};
+        if (["openData", "openWorkshop", "contactAuthor", "stop"].includes(cmd)) return {};
         throw Error("Unexpected " + cmd);
       });
       await page.addInitScript(() => {
@@ -235,6 +235,10 @@ for (const engine of [
       await page.goto(pathToFileURL("desktop/index.html").href);
       assert.equal(await page.title(), "MyPad登入");
       assert.equal((await page.innerText(".brand")).trim(), "MyPad");
+      const credit = page.locator("aside .maker-credit");
+      assert.equal(await credit.locator("strong").innerText(), "© 2026 MyPad");
+      assert.equal(await credit.locator("span").innerText(), "MyPad由板橋國小 楊凱文製作");
+      assert.equal(await credit.locator("a").getAttribute("href"), "mailto:coollinyoung@gmail.com");
       const layout = async () => {
         for (const [width, height] of [
           [760, 610],
@@ -245,12 +249,16 @@ for (const engine of [
           assert.ok(
             await page.evaluate(() => {
               const items = [
-                ...document.querySelectorAll("button, input, summary, img"),
+                ...document.querySelectorAll("button, input, summary, img, .maker-credit"),
               ]
                 .filter((e) => e.offsetWidth)
                 .map((e) => e.getBoundingClientRect());
               return (
                 document.documentElement.scrollWidth <= innerWidth &&
+                document.querySelector(".maker-credit").getBoundingClientRect().bottom <= innerHeight &&
+                [...document.querySelectorAll(".maker-credit > *")].every(
+                  (line) => line.offsetHeight <= parseFloat(getComputedStyle(line).lineHeight) + 1,
+                ) &&
                 items.every((a, i) =>
                   items
                     .slice(i + 1)
@@ -391,7 +399,7 @@ for (const engine of [
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
       assert.match(await page.innerText("#updateStatus"), /尚無公開/);
-      assert.equal(await page.innerText("#installedVersion"), "v1.0.10");
+      assert.equal(await page.innerText("#installedVersion"), "v1.0.11");
       assert.ok(await page.isHidden("#updateDownload"));
       await layout();
       if (engine === "webkit")
@@ -412,6 +420,10 @@ for (const engine of [
       await layout();
       await page.click("#navHelp");
       await layout();
+      await credit.locator("a").click();
+      await page.waitForSelector("#openWorkshop:enabled");
+      assert.equal(calls.filter((x) => x === "contactAuthor").length, 1);
+      assert.ok(await page.isVisible("#Help"));
       await page.click("#openWorkshop");
       await page.waitForSelector("#openWorkshop:enabled");
       assert.equal(calls.filter((x) => x === "openWorkshop").length, 1);
