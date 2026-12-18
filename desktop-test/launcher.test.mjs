@@ -528,7 +528,8 @@ for (const engine of [
       assert.match(await page.innerText("#updateStatus"), /無法連線/);
       updateResult = { state: "available", version: "1.1.0", size: 160000000 };
       await page.click("#navHome");
-      await page.evaluate(() => window.receive({ openUpdates: true }));
+      await page.click("#navData");
+      await page.click("#dataCheck");
       await page.waitForSelector("#updateDownload:visible");
       await layout();
       await page.click("#updateDownload");

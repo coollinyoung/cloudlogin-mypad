@@ -1,0 +1,36 @@
+{
+  "version": "v1.0.21",
+  "documentationRevision": 1,
+  "tests": 117,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.21",
+    "exe": "MyPad-School-Login-Setup-1.0.21-x64.exe",
+    "bytes": 152939135,
+    "sha256": "45e0f7ad30d571bcf5982a404658645614934b1aa7bd416b1295ec961af9294c",
+    "appAsar": "a3e582d6bb8866b821ce413fe621f806e1ae92b5ffc1336fd3181e293663635b",
+    "embeddedDeck": "7b414cf9bd9f5ab9f2e7889bb69a6c2f793207fd098bd25e747898a5d136e945",
+    "credits": 3
+  },
+  "ui": {
+    "i": 3,
+    "v": "1.0.21",
+    "launcher": true,
+    "help": true,
+    "board": true,
+    "removedDownloadLink": true,
+    "boardUpdates": "launcher-only"
+  },
+  "offlineWorkshop": {
+    "engines": [
+      "Chromium",
+      "WebKit"
+    ],
+    "externalRequests": 0,
+    "notes": true,
+    "index": true
+  },
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}

@@ -500,7 +500,6 @@ window.pilot.change((m) => {
     });
     return;
   }
-  if (m.openUpdates) return showUpdates();
   if (typeof m.updateProgress === "number" && updating === "updateDownload") {
     $("updateBar").value = m.updateProgress;
     updateMessage(

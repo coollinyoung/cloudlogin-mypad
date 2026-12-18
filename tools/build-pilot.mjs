@@ -108,7 +108,8 @@ const pkg = {
     npmRebuild: false,
     compression: "normal",
     directories: { output: path.join(root, process.argv.includes("--drive-check") ? "results/drive-check" : "results/windows") },
-    files: ["desktop/**/*", "pilot/**/*", "base/**/*", "package.json"],
+    // 重用舊建置目錄時也排除已停用的看板更新模組。
+    files: ["desktop/**/*", "pilot/**/*", "base/**/*", "!base/board/src/server/software-updates.mjs", "package.json"],
     extraResources: [
       { from: driveConfig, to: "drive-desktop.json" },
       { from: "pilot.ico", to: "school-blue.ico" },

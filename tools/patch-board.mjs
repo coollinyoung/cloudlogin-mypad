@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { unlinkSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { patchDrive } from "./patch-drive.mjs";
 // Apply only to the disposable source archive, never to another checkout.
@@ -68,7 +68,6 @@ export function patch(dir) {
    value=await pilot.rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
    if(value.token)rememberSession(res,value.token);
  }
- else if(name==="openSoftwareUpdate"&&req.get("Origin")!==req.mypadOrigin)fail("ORIGIN","請從原看板開啟軟體更新。");
  else if (name === "getPublicInfo") {`,
     ],
     [
@@ -112,13 +111,6 @@ export function patch(dir) {
     [
       "this.boards.canCreate(r.identity)",
       'boardId && this.boards.canCreate(this.session(token).identity)',
-    ],
-  ]);
-  edit("server/software-updates.mjs", [
-    ["'/releases/latest'", "'/releases'"],
-    [
-      "this.metadata.releaseLabel || 'v' + this.metadata.version",
-      "'v' + this.metadata.version",
     ],
   ]);
   // 連結另一種登入方式只讓帳號取回原作品。電子郵件比對牽涉協同教師授權，不能順便替換成另一個帳號的權限。
@@ -228,12 +220,6 @@ export function patch(dir) {
     [
       'context().board?.role === "teacher" &&',
       'context().board?.role === "teacher" && !context().board?.schoolAssistant &&',
-    ],
-  ]);
-  edit("web/software-update-client.js", [
-    [
-      "!allowed || context().board?.role !== 'teacher'",
-      "!allowed || context().board?.schoolAssistant || context().board?.role !== 'teacher'",
     ],
   ]);
   edit("web/teacher-home-client.js", [
@@ -582,16 +568,23 @@ export function patch(dir) {
  .login-options {`,
     ],
   ]);
-  // 只開啟桌面更新頁。連同原始版看板的下載入口和回傳欄位一起移除。
-  edit("server/software-updates.mjs", [
-    ["      releaseUrl: 'https://github.com/coollinyoung/' + this.metadata.name + '/releases',\n", ""],
-  ]);
-  edit("web/software-update-client.js", [
-    ["    $('softwareUpdateDownload').hidden = true;\n", ""],
-    ["      $('softwareUpdateDownload').href = result.releaseUrl;\n", ""],
-    ["      $('softwareUpdateDownload').hidden = false;\n", ""],
-  ]);
-  edit("web/Index.html", [
-    ["<a id=\"softwareUpdateDownload\" target=\"_blank\" rel=\"noopener noreferrer\" hidden>查看 MyPad 發布紀錄</a>", ""],
-  ]);
+  // 桌面版只在啟動程式管理更新。每次建置都在固定基底的副本移除入口及 RPC。
+  function prune(file,text){
+   const rules={
+   'web/Index.html':[/^ +<dialog id="softwareUpdateDialog"[\s\S]*?<\/dialog>\n/m,/^ +<button id="(?:homeSoftwareUpdate|softwareUpdateButton)".*\n/gm],
+   'web/styles.css':[/^ +#softwareUpdateDialog,\n/m,/,#softwareUpdateButton/g],
+   'web/client.js':[/^.*(?:setupSoftwareUpdates|softwareUpdateUI\.).*\n/gm],
+   'server/server.mjs':[/^.*(?:import \{ SoftwareUpdates \}|openUpdates = null|const softwareUpdates = new |else if \(name === "(?:getSoftwareUpdateInfo|openSoftwareUpdate)"\)|value = softwareUpdates\.).*\n/gm]
+   }
+   let t=text
+   for (const rule of rules[file])t=t.replace(rule,'')
+   if(/software[-]?update|openUpdates|軟體更新/i.test(t)||text===t)throw Error('請重新核對 '+file)
+   return t
+  }
+  for (const name of ["web/Index.html", "web/styles.css", "web/client.js", "server/server.mjs"]) {
+    const dest = path.join(dir, "src", name);
+    writeFileSync(dest, prune(name, readFileSync(dest, "utf8").replaceAll("\r\n","\n")));
+  }
+  unlinkSync(path.join(dir, "src/web/software-update-client.js"));
+  unlinkSync(path.join(dir, "src/server/software-updates.mjs"));
 }

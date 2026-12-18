@@ -122,7 +122,6 @@ export function controller({
   directory,
   crypto,
   notify,
-  openUpdates,
   driveUI,
   base,
   simulate = false,
@@ -298,7 +297,6 @@ export function controller({
     const app = await startServer({
       ...drive,
       directory: root,
-      openUpdates,
       dist: path.join(base, ".local/board/dist"),
       port: PORT,
       host: ip,

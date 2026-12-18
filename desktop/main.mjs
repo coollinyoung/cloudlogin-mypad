@@ -103,13 +103,6 @@ async function run() {
     },
     base: path.dirname(here),
     simulate: classSmoke ? "classroom" : smoke ? "fresh" : false,
-    openUpdates: () => {
-      if (!win || win.isDestroyed() || quitting) return;
-      if (win.isMinimized()) win.restore();
-      win.show();
-      win.focus();
-      win.webContents.send("change", { openUpdates: true });
-    },
     notify: (data) => {
       if (win && !win.isDestroyed()) win.webContents.send("change", data);
     },

@@ -696,7 +696,7 @@ test("Direct NTPC adapter remains independent when Google relay is unavailable (
   );
   await assert.rejects(auth.ntpcCallback(fields, origin));
 });
-test("Only a local owner can ask the desktop to show Updates, never to install", async (t) => {
+test("Browser sessions cannot open desktop updates, including the local owner", async (t) => {
   const { origin, pilot, enter, updatesOpened } = await setup(t);
   const owner = await enter(
     "adult",
@@ -718,9 +718,7 @@ test("Only a local owner can ask the desktop to show Updates, never to install",
       })
     ).json();
   const status = await invoke("getSoftwareUpdateInfo", owner);
-  assert.equal(status.value.canOpen, true);
-  assert.equal("releaseUrl" in status.value, false);
-  assert.doesNotMatch(JSON.stringify(status.value), /github|coollinyoung\//i);
+  assert.equal(status.ok, false);
   assert.equal((await invoke("openSoftwareUpdate", learner)).ok, false);
   assert.equal(
     (await invoke("openSoftwareUpdate", owner, "https://example.test")).ok,
@@ -728,8 +726,8 @@ test("Only a local owner can ask the desktop to show Updates, never to install",
   );
   assert.equal((await invoke("updateInstall", owner)).ok, false);
   assert.equal(updatesOpened(), 0);
-  assert.equal((await invoke("openSoftwareUpdate", owner)).value.opened, true);
-  assert.equal(updatesOpened(), 1);
+  assert.equal((await invoke("openSoftwareUpdate", owner)).ok, false);
+  assert.equal(updatesOpened(), 0);
 });
 test("Only local setup can claim owner. Same email grants no rights. Joining by code survives a fresh login.", async (t) => {
   const { auth, store, pilot, boards, origin, enter, rpc } = await setup(t);
@@ -1192,28 +1190,16 @@ for (const model of [
         store.setSetting("owner", { sub: member.sub });
         await main.reload();
         await main.locator("#menuButton").click();
-        await main.locator("#softwareUpdateButton").click();
-        await main.locator("#softwareUpdateOpen:enabled").waitFor();
-        await main.locator("#softwareUpdateOpen").click();
-        await main
-          .locator("#softwareUpdateStatus")
-          .filter({ hasText: "已開啟桌面" })
-          .waitFor();
-        assert.equal(updatesOpened(), 1);
-        assert.equal(await main.locator("#softwareUpdateDownload").count(), 0);
-        await main.locator("#softwareUpdateClose").click();
+        assert.equal(await main.locator("#softwareUpdateButton, #softwareUpdateDialog").count(), 0);
+        assert.equal(updatesOpened(), 0);
         await main.goto(origin + "/?view=home");
-        await main.locator("#homeSoftwareUpdate").waitFor({ state: "visible" });
+        await main.locator("#homeLoginRole").filter({ hasText: "授課教師" }).waitFor();
+        assert.equal(await main.locator("#homeSoftwareUpdate").count(), 0);
         assert.equal(
           await main.locator("#homeLoginRole").innerText(),
           "授課教師",
         );
-        await gap(
-          main.locator("#homeSoftwareUpdate"),
-          main.locator("#homeAccountLinks"),
-        );
-        await main.locator("#homeSoftwareUpdate").click();
-        await main.locator("#softwareUpdateOpen:enabled").waitFor();
+        await gap(main.locator("#homeAccountLinks"), main.locator("#homeDisplayName"));
       }
     },
   );
