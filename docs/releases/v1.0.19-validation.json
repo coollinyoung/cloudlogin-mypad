@@ -1,0 +1,162 @@
+{
+  "downloadFolder": {
+    "created": true,
+    "partialIgnored": true,
+    "selectedComplete": true,
+    "launcherStayedOpen": true,
+    "method": "Windows Explorer, Shell.Application, folder path and selected file"
+  },
+  "localZip": {
+    "loopback": true,
+    "localExportCount": 2,
+    "sequence": [
+      1,
+      2
+    ],
+    "cancelled": true,
+    "confirmed": true,
+    "originalPreserved": true,
+    "sourceUnchanged": true,
+    "reopened": true,
+    "boardCount": 1,
+    "automatedDialogs": 2
+  },
+  "repo": "coollinyoung/cloudlogin-mypad",
+  "version": "v1.0.19",
+  "revision": 1,
+  "measuredUTC": "2026-12-18T14:05:15.419Z",
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.19",
+    "exe": "MyPad-School-Login-Setup-1.0.19-x64.exe",
+    "bytes": 152949838,
+    "sha256": "8424a950c4d8ea5436f4b5b83d7f4d8acfd1ceb460acd8c98db474c382cbf60c",
+    "appAsar": "b608bb99a7a794f826353bc7bec098da6367f0ccdf084e4918fbcc659ada3572",
+    "embeddedDeck": "254e62a515be651c4c648c091888f2724c691b80364b18f14aed5c901f396479",
+    "credits": 3
+  },
+  "tests": {
+    "total": 116,
+    "pass": 116,
+    "failed": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "command": "PILOT_CHROME=1 node --test --test-concurrency=3 --test-reporter=spec test/*.test.mjs pilot-test/*.test.mjs desktop-test/*.test.mjs"
+  },
+  "smoke": [
+    {
+      "ok": true,
+      "version": "1.0.19",
+      "board": "1.0.19",
+      "https": "verified",
+      "qr": true,
+      "launcher": true,
+      "classroom": true
+    },
+    {
+      "ok": true,
+      "version": "1.0.19",
+      "board": "1.0.19",
+      "https": "verified",
+      "qr": true,
+      "launcher": true,
+      "classroom": false
+    }
+  ],
+  "workshop": {
+    "cases": 1120,
+    "qr": [
+      {
+        "file": "START-HERE.html",
+        "type": "course",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html"
+      },
+      {
+        "file": "START-HERE.html",
+        "type": "install",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download"
+      },
+      {
+        "file": "MyPad-Workshop.html",
+        "type": "course",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html"
+      },
+      {
+        "file": "MyPad-Workshop.html",
+        "type": "install",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download"
+      },
+      {
+        "file": "MyPad-Workshop-forest.html",
+        "type": "course",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html"
+      },
+      {
+        "file": "MyPad-Workshop-forest.html",
+        "type": "install",
+        "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download"
+      }
+    ],
+    "slides": 56,
+    "themes": [
+      "MyPad-Workshop.html",
+      "MyPad-Workshop-forest.html"
+    ],
+    "engines": [
+      "Chrome",
+      "WebKit"
+    ]
+  },
+  "limits": "Google Drive 以模擬服務做回歸測試。沒有真人學生跨裝置測試、正式主機覆蓋安裝或登入服務部署。",
+  "columnWidth": {
+    "cases": 768,
+    "chromium": 384,
+    "webkit": 384,
+    "viewportWidths": [
+      320,
+      390,
+      768,
+      1180
+    ],
+    "examples": [
+      [
+        "引導提問",
+        230
+      ],
+      [
+        "結構化提示詞",
+        233
+      ],
+      [
+        "各組討論結果與課堂心得分享",
+        356
+      ]
+    ],
+    "exampleUnit": "CSS px on Windows at standard width, banner height 64 px",
+    "slide": 16
+  },
+  "packagedDriveTests": {
+    "googleSimulated": true,
+    "localZipReal": true,
+    "pass": 11
+  },
+  "boardQR": {
+    "engine": "WebKit",
+    "profile": "iPad Mini",
+    "accounts": "模擬 Google 與新北市教育帳號，使用隔離教室與示範資料",
+    "actualIpad": false,
+    "entryWithoutCookies": true,
+    "realCanvasDecoded": true,
+    "projectionDecoded": true,
+    "downloadedImageDecoded": true,
+    "pdfGenerated": true,
+    "regularBoard": true,
+    "defaultBoard": true,
+    "wordCloud": true,
+    "wrongClassCodeRejected": true,
+    "oldEntryRejected": true,
+    "sameTabRescan": true,
+    "studentInvitationHidden": true,
+    "appAsar": "b608bb99a7a794f826353bc7bec098da6367f0ccdf084e4918fbcc659ada3572"
+  }
+}

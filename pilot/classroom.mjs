@@ -14,6 +14,14 @@ export function createClassroom(origin) {
   if (target.origin !== origin || target.protocol !== "https:")
     throw Error("班級入口需要 HTTPS。");
   const invitation = token();
+  const url = origin + "/class#" + invitation;
+  // 啟動器只分享班級入口。老師在看板內分享時，將目的地也放在片段，
+  // 讓首次掃碼的 Safari 先換取通行證，再由看板檢查登入與班級資格。
+  function boardURL(id) {
+    if (typeof id !== "string" || (id !== "" && !/^[a-f0-9]{64}$/.test(id)))
+      throw Error("看板識別碼不正確。");
+    return url + "&board=" + (id || "default");
+  }
   const signingKey = randomBytes(32);
   const sign = (seat) =>
     createHmac("sha256", signingKey).update(seat).digest("base64url");
@@ -51,16 +59,30 @@ export function createClassroom(origin) {
 <style>body{font:18px/1.7 system-ui;color:#15354d;background:#f2f6f8;margin:14vh auto;max-width:30em;padding:0 24px}b{color:#09685c}h1{font-size:1.55em;margin:.4em 0}</style>
 <b>MyPad</b><h1>班級入口</h1><p id="state" role="status">正在開啟看板…</p>
 <script nonce="${nonce}">
-(async()=>{
- const key=location.hash.slice(1), message=document.getElementById('state');
+// 同一個 Safari 分頁掃完失效的碼再掃新碼時，可能只改變片段而不重新載入頁面。
+let attempt=0;
+async function enter(){
+ const current=++attempt;
+ const entry=/^#([A-Za-z0-9_-]{43})(?:&board=(default|[a-f0-9]{64})(?:&wordcloud=([a-f0-9]{64}))?)?$/.exec(location.hash);
+ const message=document.getElementById('state');
  history.replaceState(null,'','/class');
+ message.textContent='正在開啟看板…';
  try {
-  if(!/^[A-Za-z0-9_-]{43}$/.test(key)) throw Error();
+  if(!entry) throw Error();
+  const [,key,board,activity]=entry;
+  const target=new URL('/',location.origin);
+  if(!board) target.searchParams.set('view','home');
+  else if(board==='default') target.searchParams.set('view','board');
+  else target.searchParams.set('board',board);
+  if(activity) target.searchParams.set('wordcloud',activity);
   const reply=await fetch('/class',{method:'POST',headers:{'X-MyPad-Class':key},redirect:'error'});
-  if(reply.status===204) return location.replace('/?view=home');
+  if(current===attempt && reply.status===204) return location.replace(target.href);
  } catch {}
+ if(current!==attempt) return;
  message.textContent='無法使用這個入口，請確認網路並掃描老師目前顯示的看板 QR Code。';
-})();
+}
+window.addEventListener('hashchange',enter);
+enter();
 </script></html>`);
       }
       if (
@@ -98,5 +120,5 @@ export function createClassroom(origin) {
         );
     return res.status(403).end();
   }
-  return { url: origin + "/class#" + invitation, middleware };
+  return { url, boardURL, middleware };
 }

@@ -21,6 +21,10 @@ export function patch(dir) {
   patchDrive(edit);
   edit("server/server.mjs", [
     [
+      "boards = new BoardService(store),",
+      "boards = new BoardService(store, authOptions.classroom?.boardURL),",
+    ],
+    [
       "const app = express();",
       `const app = express();
  const pilot=authOptions.pilot&&tls?createPilot({broker:authOptions.pilot,auth,store}):null;
@@ -135,6 +139,18 @@ export function patch(dir) {
   ]);
   // 新教室建置時先記下暫時擁有者，等首次登入才由 pilot/roles.mjs 完成移交。既有教室不得重新進入首次認領流程。
   edit("server/boards.mjs", [
+    [
+      "constructor(store) {",
+      "constructor(store, classroomBoardURL) {\n    this.classroomBoardURL = classroomBoardURL;",
+    ],
+    [
+      'return { url: this.url(this.store.setting("shareOrigin") || origin, id) };',
+      `const share = { url: this.url(this.store.setting("shareOrigin") || origin, id) };
+      // requireMember 已檢查本次身分。另限此看板教師取得暫時入口，不寫入資料庫。
+      if (this.classroomBoardURL && C.isTeacher(b, identity))
+        share.classUrl = this.classroomBoardURL(id);
+      return share;`,
+    ],
     ["initialize(identity) {", "initialize(identity, firstTeacher = false) {"],
     [
       'this.store.setSetting("owner", identity);',
@@ -264,6 +280,13 @@ export function patch(dir) {
   // 接通本機 Google 登入與既有看板控制器。修改登入完成後的導向時要保留原分頁的工作階段。
   edit("web/client.js", [
     [
+      `    // 學生從課程網址登入也先選課；完成交接、保存 session 後才換路由，
+    // 避免破壞綁定原課程的登入驗證。文字雲及嵌入活動維持指定目的地。
+    if (result?.landingView === "home" && !embedMode && !wordCloudUI.pendingTarget()) {`,
+      `    // 指定看板的掃碼登入須留在該課程。未加入者會由伺服器要求輸入該板代碼。
+    if (result?.landingView === "home" && homeIntent && !wordCloudUI.pendingTarget()) {`,
+    ],
+    [
       "選擇自己的登入方式，即可查看您管理或已加入的所有看板。",
       "MyPad登入",
     ],
@@ -279,6 +302,67 @@ export function patch(dir) {
       "body: JSON.stringify({ boardId: requestBoardId, name, args }),",
       'signal: (name.endsWith("SchoolLogin") || name.endsWith("AccountLink")) ? AbortSignal.timeout(18000) : undefined,\n    body: JSON.stringify({ boardId: requestBoardId, name, args }),',
     ],
+  ]);
+  // 分享視窗、投影與下載的圖片及 PDF 共用同一張 QR 畫布。
+  // 公網主機另提供本次課堂的入口，嵌入程式碼仍只使用不帶邀請的原始網址。
+  edit("web/share-client.js", [
+    ['  let url = "",', '  let url = "", embedURL = "",'],
+    [
+      `    url = "";
+  }
+  async function getURL() {
+    if (url) return url;
+    url = canonicalURL(
+      window.MYPAD_DEMO
+        ? location.href
+        : (await api("getShareInfo", context().token)).url,
+    );`,
+      `    url = embedURL = $("shareURL").value = "";
+    $("qrCanvas").width = 0;
+  }
+  async function getURL(reload = false) {
+    if (url && !reload) return url;
+    const generation = epoch, token = context().token;
+    const share = window.MYPAD_DEMO
+      ? { url: location.href }
+      : await api("getShareInfo", token);
+    if (generation !== epoch || token !== context().token) return "";
+    embedURL = canonicalURL(share.url);
+    const forClass = !document.body.dataset.embed && context().board?.role === "teacher";
+    url = forClass && share.classUrl ? share.classUrl : embedURL;`,
+    ],
+    [
+      "      await getURL();\n      if (",
+      "      await getURL(true);\n      if (",
+    ],
+    ['.value = embedCode(\n        url,', '.value = embedCode(\n        embedURL,'],
+    [
+      "  function sync() {\n    invitation.sync();",
+      `  function sync() {
+    if (url !== embedURL && context().board?.role !== "teacher") reset();
+    invitation.sync();`,
+    ],
+  ]);
+  edit("web/share-invitation.js", [
+    ["import { canonicalURL } from './share-data.js';", ""],
+    [
+      `    let url = '';
+    try {
+      if (getURL()) url = canonicalURL(getURL());
+    } catch {}`,
+      "    const url = getURL(); // 已由分享視窗處理，再清理一次會移除班級入口片段。",
+    ],
+    ["請使用自己的 Google 帳號登入，再輸入班級代碼加入。", "請用 Google 或新北市教育帳號登入，依提示輸入班級代碼。"],
+  ]);
+  edit("web/word-cloud-client.js", [
+    [
+      "link = wordCloudURL(result.url, a.id);",
+      `link = wordCloudURL(result.url, a.id);
+      if (result.classUrl) link = result.classUrl + '&wordcloud=' + a.id;`,
+    ],
+  ]);
+  edit("web/share-qr.js", [
+    ["掃描 QR 碼 → Google 登入 → 輸入班級代碼", "掃碼登入 → 依提示輸入班級代碼。重啟看板後請掃新碼。"],
   ]);
   edit("web/account-links-client.js", [
     [
@@ -301,6 +385,10 @@ export function patch(dir) {
   )?.[0];
   if (!credit) throw Error("找不到 MyPad 製作者署名，請檢查 desktop/index.html。");
   edit("web/Index.html", [
+    [
+      "用平板或手機掃碼開啟看板。iPad 請用 Safari，登入後依提示輸入班級代碼。",
+      "iPad 掃碼後請用 Safari 登入，依提示輸入老師提供的班級代碼。公網主機重啟看板後，請老師重新分享新碼。",
+    ],
     [
       '      </aside>\n      <div class="home-content">',
       `        ${credit}

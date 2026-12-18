@@ -1,3 +1,5 @@
+import { PNG } from "pngjs";
+import jsQR from "jsqr";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -818,6 +820,201 @@ test("Only local setup can claim owner. Same email grants no rights. Joining by 
   assert.equal((await enter("unoccupied")).identity.sub, ntpc.sub);
   assert.deepEqual(auth.account(original.token).linked, ["ntpc", "google"]);
 });
+async function mockNtpc(ctx, origin) {
+  await ctx.route("https://openid.ntpc.edu.tw/**", (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get("openid.return_to"));
+    assert.equal(back.origin, origin);
+    const subject = url.origin + "/OpenId/simulated";
+    const fields = {
+      ns: "http://specs.openid.net/auth/2.0",
+      mode: "id_res",
+      op_endpoint: url.origin + url.pathname,
+      return_to: back.href,
+      claimed_id: subject,
+      identity: subject,
+      assoc_handle: "test",
+      response_nonce: new Date().toISOString() + random(),
+      "sreg.fullname": "新北示範教師",
+      sig: "local-test-only",
+      signed:
+        "op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle,sreg.fullname",
+    };
+    for (const [key, value] of Object.entries(fields))
+      back.searchParams.set("openid." + key, value);
+    return route.fulfill({
+      contentType: "text/html",
+      body:
+        "<script>location.replace(" +
+        JSON.stringify(back.href) +
+        ")</script>",
+    });
+  });
+}
+
+async function submitMockGoogle(win, site) {
+  const nonce = await win
+    .locator("#g_id_onload")
+    .getAttribute("data-nonce");
+  const token = await sign(nonce, {
+    name: "王小明",
+    email: "person@example.test",
+  });
+  await win.evaluate((jwt) => {
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = "/auth/google/callback";
+    for (const [name, value] of Object.entries({
+      credential: jwt,
+      g_csrf_token: "test-csrf",
+    })) {
+      const input = document.createElement("input");
+      input.name = name;
+      input.value = value;
+      form.append(input);
+    }
+    document.body.append(form);
+    form.submit();
+  }, token);
+  await win.waitForURL(site + "/auth/google/callback");
+}
+
+function readQR(dataURL) {
+  const png = PNG.sync.read(Buffer.from(dataURL.split(",")[1], "base64"));
+  const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+  assert.ok(decoded, "應可從實際畫布或下載的圖片解碼");
+  return decoded.data;
+}
+
+test("直接掃描教師看板 QR · 全新 iPad WebKit 登入後保留指定看板與班級資格檢查",
+  { timeout: 60000 }, async (t) => {
+    const { classroom, store, enter, origin, boards, auth, site } =
+      await setup(t, false, true, true, true);
+    const teacher = await enter("qr-teacher");
+    const identity = auth.session(teacher.token).identity;
+    const id = "b".repeat(64);
+    boards.call("", "createBlankBoard", [{ operationId: id, title: "指定看板" }], identity, origin);
+    const browser = await webkit.launch();
+    t.after(() => browser.close());
+    async function tablet() {
+      const ctx = await browser.newContext({
+        ...devices["iPad Mini"], ignoreHTTPSErrors: true,
+      });
+      ctx.setDefaultTimeout(8000);
+      await ctx.route("**/*", (route) => {
+        const u = new URL(route.request().url());
+        if (u.host === "accounts.google.com" && u.pathname === "/gsi/client")
+          return route.fulfill({
+            contentType: "application/javascript",
+            body: 'document.cookie="g_csrf_token=test-csrf; Path=/; Secure; SameSite=None";',
+          });
+        return [site, origin].includes(u.origin) ? route.continue() : route.abort();
+      });
+      return ctx.newPage();
+    }
+    const teacherPage = await tablet();
+    await teacherPage.context().addCookies([{
+      name: "mypad_pilot_session", value: teacher.token, url: origin,
+      httpOnly: true, secure: true, sameSite: "Strict",
+    }]);
+    await teacherPage.goto(classroom.url);
+    await teacherPage.waitForURL(origin + "/?view=home");
+    const boardPath = (key) => origin + (key ? "/?board=" + key : "/?view=board");
+    const canvas = async (selector) => readQR(await teacherPage.locator(selector).evaluate(c => c.toDataURL()));
+    for (const key of [id, ""]) {
+      const course = store.board(key);
+      await teacherPage.goto(boardPath(key));
+      await teacherPage.click("#menuButton");
+      await teacherPage.click("#classAccessButton");
+      await teacherPage.waitForSelector("#downloadQRImage:enabled");
+      assert.equal(await teacherPage.innerText("#qrJoinCode"), course.meta.joinCode);
+      const qr = await canvas("#qrCanvas");
+      assert.equal(qr, classroom.boardURL(key));
+      assert.equal(await teacherPage.inputValue("#shareURL"), qr);
+      assert.ok((await teacherPage.inputValue("#shareInvitationText")).includes(qr));
+      await teacherPage.click("#projectQR");
+      assert.equal(await canvas("#qrProjectionCanvas"), qr);
+      await teacherPage.click("#closeQRProjection");
+      await teacherPage.click("#downloadQRImage");
+      const image = teacherPage.locator('#shareOutput a[download$=".png"]');
+      assert.equal(readQR(await image.getAttribute("href")), qr);
+      await teacherPage.click("#downloadQRPDF");
+      const pdf = teacherPage.locator('#shareOutput a[download$=".pdf"]');
+      assert.ok((await pdf.getAttribute("href")).startsWith("data:application/pdf;base64,"));
+      await teacherPage.click("#shareBack");
+      await teacherPage.click('[data-share-action="embed"]');
+      assert.ok(!(await teacherPage.inputValue("#embed-board")).includes("/class#"));
+
+      // 每次掃碼都從未掃過啟動器、沒有任何 Cookie 的瀏覽器開始。
+      const page = await tablet();
+      const ctx = page.context();
+      assert.equal((await ctx.request.get(boardPath(key))).status(), 403);
+      await page.goto(qr);
+      await page.waitForURL(boardPath(key));
+      await page.waitForSelector("#schoolGoogle:enabled");
+      assert.ok((await ctx.cookies()).some(c => c.name === "__Host-mypad_class" && c.httpOnly && c.secure));
+      if (key) {
+        const popup = ctx.waitForEvent("page");
+        await page.click("#schoolGoogle");
+        const win = await popup;
+        await win.waitForURL(site + "/begin");
+        await submitMockGoogle(win, site);
+        await win.locator("[value=yes]").click({ noWaitAfter: true });
+      } else {
+        await mockNtpc(ctx, origin);
+        await page.click("#ntpcLoginButton");
+      }
+      await page.waitForSelector("#joinPanel:visible");
+      assert.equal(page.url(), boardPath(key));
+      await page.fill("#joinCode", store.board(key ? "" : id).meta.joinCode);
+      await page.click("#joinForm button");
+      await page.waitForSelector("#joinForm button:enabled");
+      assert.ok(await page.isVisible("#joinPanel"));
+      await page.fill("#joinCode", course.meta.joinCode);
+      await page.click("#joinForm button");
+      await page.waitForSelector("#board:visible");
+      assert.equal(await page.innerText("#boardTitle"), course.data.title);
+      const student = store.board(key).data.members.find(m => m.sub !== identity.sub);
+      assert.ok(student);
+      const share = boards.call(key, "getShareInfo", [], student, origin);
+      assert.equal(share.classUrl, undefined);
+      assert.equal(share.url, boardPath(key));
+      const again = await ctx.newPage();
+      await again.goto(qr);
+      await again.waitForSelector("#board:visible");
+      assert.equal(await again.innerText("#boardTitle"), course.data.title);
+      if (key) {
+        await teacherPage.click("#closeShare");
+        await teacherPage.click("#menuButton");
+        await teacherPage.click('[data-settings-page="tools"]');
+        await teacherPage.click("#wordCloudButton");
+        await teacherPage.fill("#cloudTitleInput", "今天學到什麼");
+        await teacherPage.click("#cloudCreate");
+        await teacherPage.click("#cloudQRButton");
+        await teacherPage.waitForSelector("#cloudQRCanvas:visible");
+        const activity = await canvas("#cloudQRCanvas");
+        assert.equal(activity, qr + "&wordcloud=" + store.board(key).data.wordClouds[0].id);
+        await ctx.clearCookies({ name: "__Host-mypad_class" });
+        await again.goto(activity);
+        await again.waitForSelector("#cloudQuestion:visible");
+        assert.equal(await again.innerText("#cloudQuestion"), "今天學到什麼");
+      }
+      await ctx.close();
+    }
+    const invalid = await tablet();
+    for (const url of [createClassroom(origin).boardURL(id), classroom.url + "&board=https://example.test", classroom.boardURL(id) + "&next=/"]) {
+      await invalid.goto(url);
+      await invalid.waitForURL(origin + "/class");
+      await invalid.locator("#state").filter({hasText:"無法使用"}).waitFor();
+      assert.equal(invalid.url(), origin + "/class");
+      assert.equal((await invalid.context().request.get(boardPath(id))).status(), 403);
+    }
+    await invalid.goto(classroom.boardURL(id));
+    await invalid.waitForURL(boardPath(id));
+    await invalid.waitForSelector("#schoolGoogle:enabled");
+  },
+);
+
 for (const model of [
   "iPad Mini",
   "iPad Pro 11 landscape",
@@ -922,30 +1119,7 @@ for (const model of [
       await main.locator("#schoolCancel").click();
       assert.ok(await ntpc.isEnabled());
       const win = await popup();
-      const nonce = await win
-        .locator("#g_id_onload")
-        .getAttribute("data-nonce");
-      const token = await sign(nonce, {
-        name: "王小明",
-        email: "person@example.test",
-      });
-      await win.evaluate((jwt) => {
-        const form = document.createElement("form");
-        form.method = "post";
-        form.action = "/auth/google/callback";
-        for (const [name, value] of Object.entries({
-          credential: jwt,
-          g_csrf_token: "test-csrf",
-        })) {
-          const input = document.createElement("input");
-          input.name = name;
-          input.value = value;
-          form.append(input);
-        }
-        document.body.append(form);
-        form.submit();
-      }, token);
-      await win.waitForURL(site + "/auth/google/callback");
+      await submitMockGoogle(win, site);
       const yes = win.locator("[value=yes]"),
         no = win.locator("[value=no]");
       await gap(yes, no);
@@ -989,35 +1163,7 @@ for (const model of [
       if (model === "iPad Mini") {
         await main.locator("#homeLogout").click();
         await ntpc.waitFor({ state: "visible" });
-        await ctx.route("https://openid.ntpc.edu.tw/**", (route) => {
-          const url = new URL(route.request().url());
-          const back = new URL(url.searchParams.get("openid.return_to"));
-          assert.equal(back.origin, origin);
-          const subject = url.origin + "/OpenId/simulated";
-          const fields = {
-            ns: "http://specs.openid.net/auth/2.0",
-            mode: "id_res",
-            op_endpoint: url.origin + url.pathname,
-            return_to: back.href,
-            claimed_id: subject,
-            identity: subject,
-            assoc_handle: "test",
-            response_nonce: new Date().toISOString() + random(),
-            "sreg.fullname": "新北示範教師",
-            sig: "local-test-only",
-            signed:
-              "op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle,sreg.fullname",
-          };
-          for (const [key, value] of Object.entries(fields))
-            back.searchParams.set("openid." + key, value);
-          return route.fulfill({
-            contentType: "text/html",
-            body:
-              "<script>location.replace(" +
-              JSON.stringify(back.href) +
-              ")</script>",
-          });
-        });
+        await mockNtpc(ctx, origin);
         await ntpc.click();
         await greetingFor("新北示範教師");
         assert.match(
