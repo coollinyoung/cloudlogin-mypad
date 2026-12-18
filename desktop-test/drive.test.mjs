@@ -192,13 +192,13 @@ function legacyClassroom(t) {
   return { ...ctx, owner, login };
 }
 
-test("舊教室由主機確認授課教師，Drive 可授權、備份及還原，不移交教室或放行網頁整機匯出", async (t) => {
+test("舊教室由主機確認授課教師，Drive 可授權、備份及還原，不移交教室或放行遠端網頁", async (t) => {
   const { run, owner, login, connect, store, remote, drive } = legacyClassroom(t);
   login("second", "teacher");
   assert.deepEqual((await run("driveStatus")).teachers.map(t => t.sub), ["second"]);
   await assert.rejects(run("driveAuthorize", ""), /教師/);
   assert.equal((await connect("second")).email, email);
-  assert.equal(drive.status("second", true).canBackup, false);
+  assert.equal(drive.status("second", false).canBackup, false);
   await assert.rejects(drive.startBackup("second", randomId(), email), /擁有者/);
   await run("driveBackup", email);
   await drive.jobs.get("second");
@@ -218,6 +218,70 @@ test("舊教室由主機確認授課教師，Drive 可授權、備份及還原�
   } finally {
     restored.close();
   }
+});
+
+test("舊教室主機確認後，本機同次登入能從我的看板備份、讀取 ZIP、取消或確認還原", async t => {
+  const { owner, login, store, remote, local, drive, connect } = legacyClassroom(t);
+  const token = "second";
+  login(token, "teacher", { provider: "ntpc" });
+  assert.equal(drive.status(token, true).canBackup, false);
+  await connect(token);
+  const enabled = drive.status(token, true);
+  assert.ok(enabled.canBackup && enabled.canRestore && !enabled.needsHostConfirmation);
+  await assert.rejects(drive.startBackup(token, randomId(), "wrong@example.test", true), /變更/);
+  await drive.startBackup(token, randomId(), email, true);
+  await drive.jobs.get(token);
+  assert.equal(drive.status(token, true).backup.status, "done");
+  assert.deepEqual(fs.readFileSync(path.join(local, remote.meta.name)), remote.content);
+  const { files: [file] } = await drive.listBackups(token, true);
+  const selected = { fileId: file.fileId, checksum: file.checksum };
+  drive.startRestore(token, true, selected);
+  await drive.restoreTask;
+  assert.equal(drive.restore.status, "cancelled");
+  assert.deepEqual(store.setting("owner"), owner);
+  remote.confirm = true;
+  drive.startRestore(token, true, selected);
+  await drive.restoreTask;
+  assert.equal(drive.restore.status, "done", drive.restore.message);
+  const restored = new Store(store.directory);
+  try {
+    assert.deepEqual(restored.setting("owner"), owner);
+    assert.equal(restored.board("").data.ownerSub, owner.sub);
+  } finally {
+    restored.close();
+  }
+});
+
+test("整機權限不可沿用至遠端或同帳號的另一次登入，取消、登出、降權立即失效", async t => {
+  const { drive, store, login, connect, run } = legacyClassroom(t);
+  login("second", "teacher");
+  login("other", "teacher");
+  await connect("second");
+  drive.auth.session = token => ({identity:{sub:token === "new" ? "second" : token}});
+  assert.equal(drive.status("second", true).canBackup, true);
+  async function denied(token, local) {
+    const s = drive.status(token, local);
+    assert.ok(!s.canBackup && !s.canRestore);
+    await assert.rejects(drive.startBackup(token, randomId(), email, local), /擁有者/);
+    await assert.rejects(drive.listBackups(token, local), /擁有者/);
+    assert.throws(() => drive.startRestore(token, local, {}), /擁有者/);
+    await assert.rejects(drive.begin(token, {local, pick:"backup"}), {
+      code: local ? "FORBIDDEN" : "DRIVE_LOCAL",
+    });
+  }
+  await denied("second", false);
+  await denied("new", true);
+  await denied("other", true);
+  await run("driveCancel");
+  await denied("second", true);
+  await run("driveAuthorize", "", "second");
+  assert.equal(drive.status("second", true).canRestore, true);
+  store.setSetting("schoolRole:second", { role: "assistant" });
+  assert.throws(() => drive.status("second", true), /教師/);
+  await assert.rejects(drive.startBackup("second", randomId(), email, true), /擁有者/);
+  store.setSetting("schoolRole:second", { role: "teacher" });
+  store.remove("session", hash("second"));
+  await denied("second", true);
 });
 
 test("舊教室不放行未登入、學生、限時學生、協同教師或過期帳號，取消及登出後必須重新選擇", async t => {

@@ -155,7 +155,7 @@ function createDrivePanel() {
       const teacher = el("Teacher").selectedOptions[0];
       if (!teacher?.value || !window.confirm(
         "確認由「" + teacher.text + "」在這台電腦備份與還原整間教室？\n" +
-        "僅限本次登入與看板運作期間，不會改變看板擁有者。已有 Drive 授權時會沿用。"
+        "啟動程式及本機「我的看板」都可操作。僅限本次登入與看板運作期間，不會改變看板擁有者。已有 Drive 授權時會沿用。"
       )) return;
       args = [teacher.value];
     }

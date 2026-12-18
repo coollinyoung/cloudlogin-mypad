@@ -40,9 +40,13 @@ export function desktopActions(app, shell) {
     if (!selected || manager !== regular)
       throw Error("授課教師登入狀態已變更，請重新選擇。");
     const sessionId = selected.id;
-    manager = new DesktopDrive(drive, open, () =>
-      legacyBackupTeachers(store, sessionId)?.get(sub)?.identity,
-    );
+    const resolve = () => legacyBackupTeachers(store, sessionId)?.get(sub)?.identity;
+    const approved = new DesktopDrive(drive, open, resolve);
+    manager = approved;
+    // 僅接受主機選定的那一次登入。每次操作再查有效工作階段與角色，
+    // 取消、改選及登出後，即使舊網頁仍開著也不能沿用前一次確認。
+    drive.isConfirmedBackupSession = (id, subject) =>
+      manager === approved && id === sessionId && subject === sub && !!resolve();
   }
 
   function status() {

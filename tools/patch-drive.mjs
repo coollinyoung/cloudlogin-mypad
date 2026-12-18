@@ -3,7 +3,7 @@ export function patchDrive(edit) {
   edit("server/server.mjs", [
     [
       "drive.startBackup(args[0], args[1])",
-      "drive.startBackup(args[0], args[1], args[2])",
+      "drive.startBackup(args[0], args[1], args[2], localDrive)",
     ],
   ]);
   edit("server/desktop-drive.mjs", [
@@ -48,9 +48,66 @@ export function patchDrive(edit) {
     ],
   ]);
   edit("server/teacher-drive.mjs", [
+    // localDrive 來自伺服器的 TCP 來源。把來源保留到非同步 ZIP 工作結束，
+    // 同時維持原瀏覽器的工作階段雜湊，讓選取檔案和還原都能核對同一筆登入。
     [
-      "async startBackup(token, operationId)",
-      "async startBackup(token, operationId, expectedEmail)",
+      "const sessionKey = (token) =>",
+      `class LocalBackupSession {
+  constructor(token) { this.token = token; }
+}
+const localSession = (token, local) =>
+  local === true && typeof token === "string" ? new LocalBackupSession(token) : token;
+const browserToken = (token) => token instanceof LocalBackupSession ? token.token : token;
+const sessionKey = (token) =>`,
+    ],
+    ["token.sessionKey : hash(token);", "token.sessionKey : hash(browserToken(token));"],
+    ["this.auth.session(token).identity", "this.auth.session(browserToken(token)).identity"],
+    [
+      "  teacher(token, boardId = null, ownerOnly = false) {",
+      `  // 首頁、面板與實際操作共用判斷。一般教室沿用原擁有者規則。
+  canManageBackup(token, identity) {
+    if (!this.boards.canCreate(identity)) return false;
+    if (token instanceof DesktopDrive || this.store.setting("owner")?.sub === identity.sub)
+      return true;
+    return token instanceof LocalBackupSession &&
+      this.isConfirmedBackupSession?.(sessionKey(token), identity.sub) === true;
+  }
+  teacher(token, boardId = null, ownerOnly = false) {`,
+    ],
+    [
+      'if (this.store.setting("owner")?.sub !== identity.sub)',
+      "if (!this.canManageBackup(token, identity))",
+    ],
+    [
+      'const backup = this.store.record("teacher-drive-backup", key(who.sub));',
+      `const canManage = this.canManageBackup(localSession(token, local), who);
+    const backup = this.store.record("teacher-drive-backup", key(who.sub));`,
+    ],
+    [
+      'canBackup: this.store.setting("owner")?.sub === who.sub,',
+      `canBackup: canManage,
+      needsHostConfirmation: !canManage && !this.store.setting("workshopFirstTeacher") &&
+        /^pilot:[a-f0-9]{64}$/.test(this.store.setting("owner")?.sub),`,
+    ],
+    [
+      'this.restoreBackup &&\n        this.store.setting("owner")?.sub === who.sub',
+      "this.restoreBackup && canManage",
+    ],
+    [
+      'if (pick === "backup") this.restoreOwner(token, local);',
+      `if (pick === "backup") {
+      token = localSession(token, local);
+      this.restoreOwner(token, local);
+    }`,
+    ],
+    [
+      "const who = this.restoreOwner(token, local);",
+      "token = localSession(token, local);\n    const who = this.restoreOwner(token, local);",
+    ],
+    [
+      "async startBackup(token, operationId) {",
+      `async startBackup(token, operationId, expectedEmail, local = false) {
+    token = localSession(token, local);`,
     ],
     ["新北 session 是 MyPad 的唯一登入來源", "Google 或新北登入由 MyPad 驗證"],
     [
@@ -95,6 +152,7 @@ export function patchDrive(edit) {
         minimum = Number(remote.slice(prefix.length + 1, -4));
       } finally {
         // 同時考慮兩端現有的最大序號。即使 Drive 斷線，已驗證的 ZIP 也不隨暫存檔消失。
+        this.assertCurrent(token, who.sub, connectionId, null, true);
         job.localName = await keepLocal(this.store.directory, file, prefix, expected, minimum);
         report("已保存本機 " + job.localName + "，正在確認雲端備份…");
       }
@@ -150,6 +208,33 @@ export function patchDrive(edit) {
     ["匯出備份 ZIP 到 Google Drive", "備份 ZIP 到本機與 Google Drive"],
   ]);
   edit("web/teacher-drive-client.js", [
+    [
+      "  function renderHomeSetup(r) {",
+      `  function backupHint(r) {
+    if (r.needsHostConfirmation) return r.local
+      ? "舊教室請到啟動程式「資料與版本」確認本次登入的授課教師，再回到這個視窗。"
+      : "請在教師主機上以啟動程式確認的授課教師登入，才能備份或還原整間教室。";
+    return "僅教學空間擁有者可匯入或匯出全部看板。";
+  }
+  function renderHomeSetup(r) {`,
+    ],
+    ['? "僅教學空間擁有者可匯入或匯出全部看板。"', "? backupHint(r)"],
+    [
+      '? "完整備份包含全部看板，僅限本機教學空間擁有者操作。單一課程請使用「教師課程 ZIP」。"',
+      '? backupHint(r) + " 單一課程請使用「教師課程 ZIP」。"',
+    ],
+    [
+      ': "請在安裝 MyPad 的教師電腦還原";',
+      ': $("homeDriveHint").textContent;\n    $("homeDriveExport").title = r.canBackup ? "" : backupHint(r);',
+    ],
+    [
+      "if (!r.connected || before?.account?.email !== r.account?.email)",
+      "if (!r.connected || !r.canRestore || before?.account?.email !== r.account?.email)",
+    ],
+    [
+      '$("teacherDriveBackup").disabled = false;',
+      "await refresh();",
+    ],
     [
       'api("backupTeacherDrive", token, id())',
       'api("backupTeacherDrive", token, id(), snapshot.account.email)',

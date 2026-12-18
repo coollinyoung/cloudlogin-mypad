@@ -338,6 +338,68 @@ test("舊教室的授課教師登入後，看板名稱與首頁相同，啟動�
   assert.equal(store.setting("owner").sub, placeholder.sub);
   assert.deepEqual(store.board(course.boardId), before);
 });
+for (const engine of [chromium, webkit]) {
+  test("舊教室在主機確認後可直接點我的看板的 Drive 匯入與備份，撤銷即失效 " + engine.name(), async t => {
+    const { app, boards, store, pilot, enter, origin } = await setup(t);
+    const { desktopActions } = await import("../desktop/drive.mjs");
+    const placeholder = { sub: "pilot:" + "c".repeat(64), name: "共學教室" };
+    boards.initialize(placeholder);
+    pilot.roles.initialize();
+    const user = await enter("drive-teacher");
+    const sub = user.identity.sub;
+    pilot.roles.assign({ sub, role: "teacher", boardIds: [] });
+    const run = desktopActions(app, {});
+    const email = "drive-backup@example.test";
+    app.drive.clientId = "fixture.apps.googleusercontent.com";
+    app.drive.vault = { encrypt: String, decrypt: String };
+    app.drive.restoreBackup = async () => false;
+    app.drive.save(sub, {
+      clientId: app.drive.clientId, profile: { name: "備份", email, accountId: "mock" },
+      connectionId: "drive-test", accessToken: "fixture", expiresAt: Date.now() + 600000,
+    });
+    app.drive.fetcher = async url => {
+      assert.equal(new URL(url).pathname, "/drive/v3/files");
+      return Response.json({ files: [{
+        id: "sample", name: "MyPad-20261218-1.zip", size: "1024", sha256Checksum: "f".repeat(64),
+        ownedByMe: true, mimeType: "application/zip", appProperties: { mypadBackup: "1" },
+      }] });
+    };
+    const browser = await engine.launch(engine === chromium ? { channel: "chrome" } : {});
+    t.after(() => browser.close());
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+    await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+    await ctx.addCookies([{name:"mypad_pilot_session", value:user.token, url:origin, httpOnly:true,secure:true,sameSite:"Strict"}]);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    const focus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.goto(origin + "/");
+    await page.waitForSelector("#homeDriveExport:visible:disabled");
+    assert.match(await page.innerText("#homeDriveHint"), /啟動程式/);
+    await run("driveAuthorize", "", sub);
+    assert.equal((await run("driveStatus")).email, email);
+    await focus();
+    await page.waitForSelector("#homeDriveExport:visible:enabled");
+    assert.ok(await page.isEnabled("#homeDriveImport"));
+    assert.equal(await page.innerText("#homeDriveAccount"), email);
+    await page.click("#homeDriveImport");
+    await page.locator("#teacherDriveBackupFiles").getByText("MyPad-20261218-1.zip").waitFor();
+    await page.click("#teacherDriveClose");
+    const confirm = page.waitForEvent("dialog").then(async d => {
+      const text = d.message();
+      await d.dismiss();
+      return text;
+    });
+    await page.click("#homeDriveExport");
+    assert.ok((await confirm).includes(email));
+    assert.equal(app.drive.jobs.size, 0);
+    await page.click("#teacherDriveClose");
+    await run("driveCancel");
+    await focus();
+    await page.waitForSelector("#homeDriveImport:visible:disabled");
+    assert.ok(await page.isDisabled("#homeDriveExport"));
+    assert.deepEqual(store.setting("owner"), placeholder);
+  });
+}
 test("Host assigns teacher, scoped assistant and student by verified subject, including existing sessions", async (t) => {
   const { auth, boards, pilot, store, enter, origin } = await setup(t);
   const owner = await enter(
