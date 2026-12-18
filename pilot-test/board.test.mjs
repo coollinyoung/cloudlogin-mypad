@@ -719,10 +719,8 @@ test("Only a local owner can ask the desktop to show Updates, never to install",
     ).json();
   const status = await invoke("getSoftwareUpdateInfo", owner);
   assert.equal(status.value.canOpen, true);
-  assert.equal(
-    status.value.releaseUrl,
-    "https://github.com/coollinyoung/cloudlogin-mypad/releases",
-  );
+  assert.equal("releaseUrl" in status.value, false);
+  assert.doesNotMatch(JSON.stringify(status.value), /github|coollinyoung\//i);
   assert.equal((await invoke("openSoftwareUpdate", learner)).ok, false);
   assert.equal(
     (await invoke("openSoftwareUpdate", owner, "https://example.test")).ok,
@@ -1202,6 +1200,7 @@ for (const model of [
           .filter({ hasText: "已開啟桌面" })
           .waitFor();
         assert.equal(updatesOpened(), 1);
+        assert.equal(await main.locator("#softwareUpdateDownload").count(), 0);
         await main.locator("#softwareUpdateClose").click();
         await main.goto(origin + "/?view=home");
         await main.locator("#homeSoftwareUpdate").waitFor({ state: "visible" });

@@ -142,7 +142,12 @@ json(jsonFile, pkg);
 // Use the same blue mark in Explorer, the installer and the launcher.
 copy(path.join(root, "desktop/school-blue.ico"), path.join(dest, "pilot.ico"));
 copy(path.join(root, "desktop/school-shortcuts.nsh"), path.join(dest, "school-shortcuts.nsh"));
-copy(path.join(root, "docs/MyPad-Workshop.html"), path.join(dest, "workshop.html"));
+// 安裝版直接使用自足的教材。公開網站才會額外嵌入發行連結及下載 QR 碼。
+const lesson = readFileSync(path.join(root, "tools/workshop/lesson.html"), "utf8")
+  .replace("<html lang=", '<html data-theme="blue" lang=');
+if (!lesson.includes("v" + version) || /github|coollinyoung\/|data-ws-qr/i.test(lesson))
+  throw Error("內附研習教材含外部發行資訊或版號不符。");
+writeFileSync(path.join(dest, "workshop.html"), lesson);
 const lock = path.join(root, "desktop/runtime-lock.json");
 if (existsSync(lock)) copy(lock, path.join(dest, "package-lock.json"));
 const run = (args) =>

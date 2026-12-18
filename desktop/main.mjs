@@ -293,7 +293,7 @@ async function run() {
       if (cmd === "openWorkshop") {
         const deck = app.isPackaged
           ? path.join(process.resourcesPath, "MyPad-Workshop.html")
-          : path.resolve(here, "../docs/MyPad-Workshop.html");
+          : path.resolve(here, "../tools/workshop/lesson.html");
         if (await shell.openPath(deck))
           throw Error("無法開啟研習簡報。請用瀏覽器開啟部署包內的 MyPad-Workshop.html。");
         return {};

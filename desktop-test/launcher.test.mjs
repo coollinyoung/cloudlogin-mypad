@@ -495,7 +495,8 @@ for (const engine of [
       await page.click("#openData");
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
-      assert.match(await page.innerText("#updateStatus"), /尚無公開/);
+      assert.match(await page.innerText("#updateStatus"), /目前沒有可下載/);
+      assert.doesNotMatch(await page.locator("body").textContent(), /github|coollinyoung\//i);
       assert.equal(await page.innerText("#headline"), "更新，照您的步調。");
       assert.match(await page.innerText("#updatesDirectory"), /MyPadLoginPilot.+updates/);
       await page.click("#openUpdateBackup");

@@ -152,3 +152,9 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
     assert.ok(slides.includes(readFileSync(file).toString("base64")), file);
   }
 });
+
+test("內附說明和啟動程式不顯示發行來源", () => {
+  for (const name of ["tools/workshop/lesson.html", "desktop/index.html", "desktop/ui.js"]) {
+    assert.doesNotMatch(read(name), /github|coollinyoung\/|data-ws-qr/i);
+  }
+});

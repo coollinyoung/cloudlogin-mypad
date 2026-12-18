@@ -438,7 +438,7 @@ async function update(cmd) {
   if (cmd === "updateCheck") {
     updateState = "idle";
     $("latestVersion").textContent = "檢查中…";
-    updateMessage("正在向 GitHub 查詢 MyPad 最新版本…");
+    updateMessage("正在檢查 MyPad 最新版本…");
   } else if (cmd === "updateDownload") {
     $("updateBar").value = 0;
     updateMessage("正在下載更新…");
@@ -460,7 +460,7 @@ async function update(cmd) {
       {
         current: "目前已是最新正式版。",
         empty:
-          "GitHub 尚無公開的 MyPad 安裝檔。可繼續使用目前版本，或稍後重新檢查。",
+          "目前沒有可下載的 MyPad 安裝檔。可繼續使用目前版本，或稍後重新檢查。",
         available:
           "有新版 v" + r.version + " 可下載，約 " +
           Math.ceil(r.size / 1048576) +

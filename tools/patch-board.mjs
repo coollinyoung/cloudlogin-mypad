@@ -582,4 +582,16 @@ export function patch(dir) {
  .login-options {`,
     ],
   ]);
+  // 只開啟桌面更新頁。連同原始版看板的下載入口和回傳欄位一起移除。
+  edit("server/software-updates.mjs", [
+    ["      releaseUrl: 'https://github.com/coollinyoung/' + this.metadata.name + '/releases',\n", ""],
+  ]);
+  edit("web/software-update-client.js", [
+    ["    $('softwareUpdateDownload').hidden = true;\n", ""],
+    ["      $('softwareUpdateDownload').href = result.releaseUrl;\n", ""],
+    ["      $('softwareUpdateDownload').hidden = false;\n", ""],
+  ]);
+  edit("web/Index.html", [
+    ["<a id=\"softwareUpdateDownload\" target=\"_blank\" rel=\"noopener noreferrer\" hidden>查看 MyPad 發布紀錄</a>", ""],
+  ]);
 }

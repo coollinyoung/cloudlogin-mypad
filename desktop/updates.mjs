@@ -62,7 +62,7 @@ async function latest(request, current, signal) {
     }
   }
   if (result.status === 403 || result.status === 429)
-    throw Error("目前 GitHub 暫時限制查詢，請稍後再試。");
+    throw Error("檢查更新次數已達限制，請稍後再試。");
   if (!result.ok) throw Error("無法讀取 MyPad 的發布資訊，請稍後再試。");
   return selectRelease(await result.json(), current);
 }
@@ -139,7 +139,7 @@ export function desktopUpdates({
         res.url,
       )
     )
-      throw Error("無法從 GitHub 下載安裝檔，請稍後重試。");
+      throw Error("無法下載更新安裝檔，請稍後重試。");
     const complete = cachePath(target);
     await mkdir(path.dirname(complete), { recursive: true });
     const dest = complete + ".partial";
@@ -220,10 +220,10 @@ export function desktopUpdates({
     } catch (e) {
       if (controller.signal.aborted) return { state: "cancelled" };
       if (signal.aborted) throw Error("更新連線逾時，請檢查網路後再試。");
-      if (/^[\u3400-\u9fff]/.test(e.message)) throw e;
+      if (/^[\u3400-\u9fff]/.test(e.message) && !/https?:\/\/|github|coollinyoung\//i.test(e.message)) throw e;
       throw Error(
         cmd === "updateCheck"
-          ? "無法連線到 GitHub，請檢查網路後再試。"
+          ? "無法連線到更新服務，請檢查網路後再試。"
           : "更新未完成，請確認網路與磁碟空間後再試。",
       );
     } finally {

@@ -201,7 +201,7 @@ test("Interrupted, corrupt, redirected or subsequently modified files never laun
     { body: [Buffer.alloc(bytes.length)] },
     { url: "https://other.example/" },
   ]) {
-    await assert.rejects(u.run("updateDownload"), /SHA-256|GitHub/);
+    await assert.rejects(u.run("updateDownload"), /SHA-256|無法下載更新安裝檔/);
     await assert.rejects(u.run("updateInstall"), /先下載/);
   }
   change = {};
