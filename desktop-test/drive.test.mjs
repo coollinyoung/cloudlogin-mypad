@@ -140,7 +140,7 @@ function fixture(t, authProvider = "google") {
       remote.openFolder = folder;
       return "";
     },
-  });
+  }, async () => remote.selectedZip);
   t.after(async () => {
     if (!remote.closed) await shutdown();
     if (
@@ -412,6 +412,55 @@ test("本機 ZIP 校驗不符只清除未通過的新檔，不能覆寫舊備份
   assert.deepEqual(fs.readdirSync(local), [old]);
   assert.equal(fs.readFileSync(path.join(local, old), "utf8"), "previous");
 });
+test("啟動器可離線匯出、取消或確認本機 ZIP 還原，保留先前的教室", async (t) => {
+  const { run, store, remote, root, local } = fixture(t);
+  const prefix = backupDatePrefix();
+  const first = await run("driveExportZip");
+  assert.equal(first.name, prefix + "-1.zip");
+  assert.equal((await run("driveExportZip")).name, prefix + "-2.zip");
+  assert.deepEqual(remote.opened, []);
+  assert.deepEqual(remote.files, []);
+  store.setSetting("afterBackup", "kept");
+  // 網頁或 IPC 指定的路徑不能取代教師在原生對話框的選擇。
+  assert.ok((await run("driveImportZip", "", path.join(local, first.name))).cancelled);
+  assert.equal(remote.summary, undefined);
+  remote.selectedZip = path.join(local, first.name);
+  assert.ok((await run("driveImportZip")).cancelled);
+  assert.equal(remote.summary.boards, 1);
+  assert.equal(store.setting("afterBackup"), "kept");
+  remote.confirm = true;
+  assert.equal((await run("driveImportZip")).cancelled, false);
+  assert.ok(fs.existsSync(remote.selectedZip));
+  assert.ok(fs.readdirSync(root).some(s => s.startsWith("classroom-before-restore-")));
+  const restored = new Store(store.directory);
+  try {
+    assert.equal(restored.setting("owner").sub, "owner1");
+    assert.equal(restored.setting("afterBackup", null), null);
+  } finally {
+    restored.close();
+  }
+});
+test("本機 ZIP 拒絕未確認教師、損壞檔、不同擁有者與重疊作業", async t => {
+  const { run, store, drive, remote, root, local } = fixture(t);
+  store.setSetting("workshopFirstTeacher", "pending");
+  for (const cmd of ["driveImportZip", "driveExportZip"])
+    await assert.rejects(run(cmd), /授課教師/);
+  store.setSetting("workshopFirstTeacher", null);
+  const exporting = run("driveExportZip");
+  await assert.rejects(run("driveExportZip"), /稍後重試/);
+  await assert.rejects(run("driveImportZip"), /稍後重試/);
+  const {name} = await exporting;
+  remote.selectedZip = path.join(root, "broken.zip");
+  fs.writeFileSync(remote.selectedZip, "broken");
+  await assert.rejects(run("driveImportZip"), /檢查失敗/);
+  assert.equal(drive.restore, undefined);
+  remote.selectedZip = path.join(local, name);
+  store.setSetting("owner", {...store.setting("owner"), sub: "someoneElse"});
+  await assert.rejects(run("driveImportZip"), /原教室擁有者/);
+  assert.equal(remote.summary, undefined);
+  assert.ok(!remote.closed);
+});
+
 test("Drive 匯入先檢查 ZIP，取消保留原資料，確認後還原並另存原教室", async (t) => {
   const { run, connect, remote, drive, store, backup, local, root } =
     fixture(t);

@@ -123,7 +123,10 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
   assert.ok(start.includes("© 2026 MyPad"));
   for (const deck of [slides, read("docs/MyPad-Workshop-forest.html")]) {
     assert.ok(deck.includes("這篇開放多人共貼"));
-    assert.ok(deck.includes("開啟下載資料夾"));
+    for (const label of ["資料與備份", "匯出完整備份 ZIP", "匯入備份 ZIP", "開啟下載資料夾", "開啟更新前備份"]) {
+      assert.ok(deck.includes(label) && start.includes(label), label);
+    }
+    assert.doesNotMatch(deck + start, /資料與版本/);
     for (const text of ["© 2026 MyPad", "MyPad由板橋國小 楊凱文製作", "coollinyoung@gmail.com"])
       assert.ok(deck.includes(text), text);
     assert.ok(deck.includes("MyPad-School-Login-Setup-" + version + "-x64.exe"));
@@ -131,7 +134,7 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
   assert.ok(slides.includes("免啟用碼"));
   assert.ok(start.includes("免啟用碼"));
   for (const name of [workshop.blue, workshop.green])
-    assert.ok(start.includes(name + "#55"));
+    for (const page of [54, 55]) assert.ok(start.includes(name + "#" + page));
   for (const [, href] of start.matchAll(/href="([^"]+)"/g)) {
     if (href.startsWith("#")) {
       assert.ok(href.length > 1 && start.includes('id="' + href.slice(1) + '"'), href);

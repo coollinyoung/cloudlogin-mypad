@@ -1,4 +1,5 @@
-import { mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, mkdirSync, mkdtempSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { Worker } from "node:worker_threads";
@@ -9,7 +10,8 @@ import {
   discardStage,
   preserveLocalConfiguration,
 } from "../.local/board/src/server/backup-archive.mjs";
-import { backupFolder } from "../pilot/local-backup.mjs";
+import { backupDatePrefix } from "../.local/board/src/server/drive-backups.mjs";
+import { backupFolder, keepLocal } from "../pilot/local-backup.mjs";
 import { legacyBackupTeachers } from "../pilot/roles.mjs";
 
 export function driveSettings(resources, crypto) {
@@ -27,7 +29,25 @@ export function driveSettings(resources, crypto) {
   };
 }
 
-export function desktopActions(app, shell) {
+// 本機備份與雙份備份共用快照、校驗及臺灣日期編號，無須連接 Google。
+async function exportLocal(drive, check) {
+  const directory = drive.store.directory;
+  const parent = path.dirname(directory);
+  const stage = mkdtempSync(path.join(parent, ".mypad-local-"));
+  try {
+    const source = path.join(stage, "backup.zip");
+    await drive.exporter(directory, source, () => {});
+    const hash = createHash("sha256");
+    for await (const chunk of createReadStream(source)) hash.update(chunk);
+    check();
+    const name = await keepLocal(directory, source, backupDatePrefix(new Date()), hash.digest("hex"));
+    return { name };
+  } finally {
+    discardStage(stage, parent);
+  }
+}
+
+export function desktopActions(app, shell, pickZip) {
   const { drive, store } = app;
   const open = (url) => shell.openExternal(url);
   const regular = new DesktopDrive(drive, open, () => store.setting("owner"));
@@ -70,8 +90,54 @@ export function desktopActions(app, shell) {
     };
   }
 
+  async function localZip(importing) {
+    const session = manager;
+    const { sub } = session.ownerFor(drive);
+    const check = () => {
+      if (drive.closed || manager !== session || session.ownerFor(drive).sub !== sub)
+        throw Error("授課教師或教室已切換，請重新確認。");
+    };
+    function ensureIdle() {
+      check();
+      const state = session.status();
+      if (state.busy || drive.restore?.status === "running" ||
+          ["waiting", "processing"].includes(state.pending?.status))
+        throw Error("正在處理授權或備份，請稍後重試。");
+    }
+    ensureIdle();
+    if (!importing) {
+      // 既有的備份工作表也會讓關閉服務時等候寫入完成。
+      const job = exportLocal(drive, check);
+      drive.jobs.set(sub, job);
+      try {
+        return await job;
+      } finally {
+        drive.jobs.delete(sub);
+      }
+    }
+    // 僅接受主程序選檔視窗的結果。還原沿用 Drive 的擁有者驗證、隔離檢查和最終確認。
+    const source = await pickZip(backupFolder(store.directory));
+    if (!source) return { cancelled: true };
+    ensureIdle();
+    if (!path.isAbsolute(source) || path.extname(source).toLowerCase() !== ".zip")
+      throw Error("請選擇完整備份 ZIP。");
+    const previous = drive.restore;
+    drive.restore = { sub, status: "running", message: "正在檢查本機 ZIP…" };
+    try {
+      const restored = await drive.restoreBackup({
+        source, check, report: () => {}, discard: () => {},
+      });
+      return { cancelled: !restored };
+    } finally {
+      drive.restore = previous;
+    }
+  }
+
   return async (cmd, email, arg, checksum) => {
     switch (cmd) {
+      case "driveExportZip":
+      case "driveImportZip":
+        return localZip(cmd === "driveImportZip");
       case "driveStatus":
         return status();
       case "driveAuthorize": {

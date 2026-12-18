@@ -9,7 +9,8 @@ import {
   shell,
   session,
 } from "electron";
-import { mkdtempSync, writeFileSync, mkdirSync, readdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readdirSync, lstatSync } from "node:fs";
+import { backupFolder } from "../pilot/local-backup.mjs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -77,6 +78,15 @@ async function run() {
     driveUI: {
       resources: app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(),"resources"),
       shell,
+      async pickZip(folder) {
+        const choice = await dialog.showOpenDialog(win, {
+          title: "選擇 MyPad 完整備份 ZIP",
+          defaultPath: folder,
+          properties: ["openFile"],
+          filters: [{ name: "MyPad 完整備份", extensions: ["zip"] }],
+        });
+        return choice.canceled ? undefined : choice.filePaths[0];
+      },
       async confirm(summary) {
         if (quitting || win.isDestroyed()) return false;
         if (win.isMinimized()) win.restore();
@@ -138,9 +148,16 @@ async function run() {
     },
   });
   win.removeMenu();
+  const updatesDirectory = path.join(directory, "updates");
+  const describe = (data) => ({
+    ...data,
+    launcherVersion: app.getVersion(),
+    updatesDirectory,
+    dataDirectory: data.hasData ? host.dataDirectory() : "",
+  });
   const updates = desktopUpdates({
     current: app.getVersion(),
-    directory: path.join(directory, "updates"),
+    directory: updatesDirectory,
     running: () => host.running() || quitting || win.isDestroyed(),
     progress: (percent) => {
       if (!win.isDestroyed())
@@ -229,7 +246,7 @@ async function run() {
       if (["roleList", "roleAssign", "roleSchedule"].includes(cmd))
         return host.roles(cmd, ip);
       if (cmd === "scan")
-        return { ...(await host.scan()), launcherVersion: app.getVersion() };
+        return describe(await host.scan());
       if (cmd === "start") return await host.start(ip, ipad, managed === true);
       if (cmd === "openBoard" || cmd === "trust") {
         return await launchBoard(
@@ -263,7 +280,7 @@ async function run() {
       if (cmd === "checkTrust")
         return { trusted: await windowsTrust(host.activeCertificate()) };
       if (cmd === "inventory")
-        return { ...host.inventory(), launcherVersion: app.getVersion() };
+        return describe(host.inventory());
       if (cmd === "contactAuthor") {
         // 僅開啟製作者的固定信箱，不讓網頁指定外部網址或郵件內容。
         try {
@@ -279,6 +296,14 @@ async function run() {
           : path.resolve(here, "../docs/MyPad-Workshop.html");
         if (await shell.openPath(deck))
           throw Error("無法開啟研習簡報。請用瀏覽器開啟部署包內的 MyPad-Workshop.html。");
+        return {};
+      }
+      if (cmd === "openUpdateBackup") {
+        // 課後停止看板仍可查看同一教室的 ZIP。路徑與教室均由主程序決定。
+        if (host.running()) return await host.drive("driveLocal");
+        const folder = host.inventory().hasData && backupFolder(host.dataDirectory());
+        if (!folder || !lstatSync(folder, { throwIfNoEntry: false })?.isDirectory() || await shell.openPath(folder))
+          throw Error("尚無可開啟的本機備份。請先啟動看板，前往「資料與備份」匯出完整備份 ZIP。");
         return {};
       }
       if (cmd === "openData") {

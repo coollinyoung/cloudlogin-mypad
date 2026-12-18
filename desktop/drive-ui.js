@@ -1,4 +1,4 @@
-// 只在「資料與版本」頁輪詢，切換頁面或啟動另一間教室時丟棄舊回應。
+// 只在「資料與備份」頁輪詢，切換頁面或啟動另一間教室時丟棄舊回應。
 function createDrivePanel() {
   const el = (id) => document.getElementById("drive" + id);
   let current = {},
@@ -60,9 +60,9 @@ function createDrivePanel() {
     el("Teacher").disabled = waiting;
     const ready = active && available && (!setup || (choose && el("Teacher").value)),
       authorizing = pending();
-    let badge = authorizing ? "授權中" : email ? "已授權" : "尚未授權";
+    let badge = authorizing ? "授權中" : email ? "已連接" : "尚未授權";
     let account = email
-      ? "授課教師 " + ownerName + " · 備份帳號 " + email
+      ? [ownerName, email].filter(Boolean).join(" · ")
       : "請使用要存放完整教材備份的 Google 帳號授權。";
     if (!active) {
       badge = "請先啟動";
@@ -80,10 +80,11 @@ function createDrivePanel() {
         : "請由教室擁有者以授課教師身分登入「我的看板」。";
     }
     el("Badge").textContent = badge;
+    el("Badge").classList.toggle("connected", badge === "已連接");
     el("Account").textContent = account;
     el("Login").hidden = !login;
     el("Authorize").textContent = email
-      ? "切換或重新授權 Google Drive ↗"
+      ? "重新授權 Google Drive ↗"
       : "授權 Google Drive ↗";
     el("Authorize").classList.toggle("secondary", !!email);
     el("Authorize").hidden = authorizing || login;
@@ -98,6 +99,17 @@ function createDrivePanel() {
         (b !== el("Local") && b !== el("Login") &&
           (!ready || current.busy || (authorizing && b !== el("Cancel"))));
     }
+    const zipReady = active && !!ownerName && !setup;
+    for (const id of ["ExportZip", "ImportZip"])
+      el(id).disabled = !zipReady || waiting || authorizing || !!current.busy;
+    if (!zipReady) {
+      el("ZipMessage").removeAttribute("data-result");
+      el("ZipMessage").classList.remove("error");
+      el("ZipMessage").textContent = "請先啟動看板並確認授課教師，即可使用本機 ZIP 備份及還原。";
+    } else if (!el("ZipMessage").dataset.result) {
+      el("ZipMessage").textContent = "";
+    }
+    el("Message").classList.toggle("error", !!(error || statusError || current.pending?.status === "error"));
     el("Message").textContent =
       error ||
       statusError ||
@@ -173,6 +185,13 @@ function createDrivePanel() {
       !window.confirm("中斷 " + email + " 的 Drive 連接？已備份的檔案會保留。")
     )
       return;
+    const zip = cmd === "ExportZip" || cmd === "ImportZip";
+    const message = el("ZipMessage");
+    if (zip) {
+      message.dataset.result = "pending";
+      message.classList.remove("error");
+      message.textContent = cmd === "ExportZip" ? "正在建立本機完整備份…" : "請選擇 ZIP，核對內容後再確認還原。";
+    }
     const id = ++generation;
     waiting = true;
     error = "";
@@ -184,12 +203,23 @@ function createDrivePanel() {
     try {
       const result = await call(cmd, email, ...args);
       if (generation !== id) return;
+      if (zip) {
+        message.dataset.result = "done";
+        message.textContent = result.cancelled
+          ? "已取消匯入，原資料不變。"
+          : result.name ? "已匯出至本機備份資料夾，檔名為 " + result.name : "已還原本機備份。";
+      }
       if (cmd === "List") {
         list(result.files, result.nextPageToken, !!args[0]);
         if (el("Files").hidden) error = "此帳號尚無可匯入的完整備份。";
       }
     } catch (e) {
-      if (generation === id) error = e.message;
+      if (generation !== id) return;
+      if (zip) {
+        message.classList.add("error");
+        message.dataset.result = "error";
+        message.textContent = e.message;
+      } else error = e.message;
     } finally {
       if (generation === id) {
         waiting = false;
@@ -207,6 +237,8 @@ function createDrivePanel() {
     "Local",
     "Folder",
     "Disconnect",
+    "ExportZip",
+    "ImportZip",
   ])
     el(cmd).onclick = () => run(cmd);
   el("More").onclick = () => run("List", pageToken);

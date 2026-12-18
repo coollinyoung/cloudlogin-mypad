@@ -15,59 +15,19 @@
   </head>
   <body>
     <aside>
-      <div class="brand">
-        <img class="mark" src="host.png" alt="" />
-        <div>MyPad</div>
-      </div>
+      <div class="brand">MyPad</div>
+      <div class="edition">教師主機 · 安裝即用</div>
       <nav aria-label="啟動器">
-        <button
-          id="navHome"
-          data-panel="Home"
-          aria-controls="Home"
-          aria-current="page"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 4h18v13H3z M8 21h8 M12 17v4 M7 8h5 M7 12h9" /></svg
-          >教學空間
-        </button>
-        <button id="navRoles" data-panel="Roles" aria-controls="Roles">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M15 21v-2a6 6 0 0 0-12 0v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M15 12l2 2 5-6"
-            />
-          </svg>
-          登入身分
-        </button>
-        <button id="navHttps" data-panel="Https" aria-controls="Https">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3" /></svg
-          >HTTPS 連線
-        </button>
-        <button id="navData" data-panel="Data" aria-controls="Data">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M3 6q0-3 9-3t9 3v12q0 3-9 3t-9-3z M3 6q0 3 9 3t9-3 M3 12q0 3 9 3t9-3"
-            /></svg
-          >資料與版本
-        </button>
-        <button id="navUpdates" data-panel="Updates" aria-controls="Updates">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6 M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"
-            /></svg
-          >軟體更新
-        </button>
+        <button id="navHome" data-panel="Home" aria-controls="Home" aria-current="page">教學空間</button>
+        <button id="navHttps" data-panel="Https" aria-controls="Https">HTTPS 連線</button>
+        <button id="navRoles" data-panel="Roles" aria-controls="Roles">登入身分</button>
+        <button id="navData" data-panel="Data" aria-controls="Data">資料與備份</button>
+        <button id="navUpdates" data-panel="Updates" aria-controls="Updates">軟體更新</button>
       </nav>
       <div class="sideFoot">
-        <button id="navHelp" data-panel="Help" aria-controls="Help">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M21 12a9 9 0 1 0-18 0 9 9 0 0 0 18 0 M9 9a3 3 0 1 1 4 3q-1 .4-1 2 M12 17h.01"
-            /></svg
-          >使用說明
-        </button>
+        <button id="navHelp" data-panel="Help" aria-controls="Help">安裝與使用說明</button>
         <div id="state" role="status">準備中</div>
-        <div class="version">Windows <span id="version"></span></div>
+        <div class="version"><span id="version"></span> · Windows x64</div>
         <footer class="maker-credit" aria-label="版權與製作者">
           <strong>© 2026 MyPad</strong>
           <span>MyPad由板橋國小 楊凱文製作</span>
@@ -77,11 +37,12 @@
     </aside>
     <main>
       <header>
-        <div class="eyebrow" id="eyebrow">MY TEACHING SPACE</div>
+        <div class="eyebrow" id="eyebrow">READY FOR YOUR CLASS</div>
         <div class="title">
-          <h1 id="headline">啟動我的看板</h1>
+          <h1 id="headline">登入，開始教學。</h1>
           <button id="stop" class="secondary" hidden>停止看板</button>
         </div>
+        <p id="lead" hidden></p>
         <p id="school">正在偵測可用的網路…</p>
       </header>
       <div role="status" id="notice" hidden></div>
@@ -363,7 +324,7 @@
       </div>
       <div id="Data" class="panel" hidden>
         <section id="drivePanel" aria-labelledby="driveHeading">
-          <div class="title">
+          <div class="drive-header">
             <h2 id="driveHeading">Google Drive 備份</h2>
             <span id="driveBadge">尚未授權</span>
           </div>
@@ -373,57 +334,62 @@
           </label>
           <div class="driveButtons">
             <button id="driveLogin" hidden>開啟我的看板登入 ↗</button>
+            <button id="driveList" hidden>從 Google Drive 匯入備份 ZIP</button>
+            <button id="driveBackup" class="secondary" hidden>匯出備份 ZIP 到 Google Drive</button>
             <button id="driveAuthorize" disabled>授權 Google Drive ↗</button>
             <button id="driveCancel" class="secondary" hidden>取消授權</button>
-            <button id="driveBackup" hidden>備份 ZIP 到本機與 Google Drive</button>
-            <button id="driveList" class="secondary" hidden>從 Google Drive 匯入備份 ZIP</button>
-            <button id="drivePick" class="secondary" hidden>在 Drive 選取其他 ZIP ↗</button>
-            <button id="driveLocal" class="secondary" hidden>開啟本機備份資料夾 ↗</button>
-            <button id="driveFolder" class="secondary" hidden>開啟 Drive 資料夾 ↗</button>
-            <button id="driveDisconnect" class="secondary" hidden>中斷連接</button>
           </div>
+          <p id="driveHint">完整備份會同時存入本機及「我的雲端硬碟 → MyPad」，依臺灣日期從 MyPad-YYYYMMDD-1.zip 開始編號，每次新增一份。</p>
           <p id="driveMessage" role="status" aria-live="polite"></p>
+          <div class="driveLinks">
+            <button id="driveFolder" class="link" hidden>開啟 MyPad 資料夾 ↗</button>
+            <button id="driveLocal" class="link" hidden>開啟本機備份資料夾 ↗</button>
+            <button id="drivePick" class="link" hidden>在 Drive 選取其他 ZIP ↗</button>
+            <button id="driveDisconnect" class="link" hidden>中斷連接</button>
+          </div>
           <div id="driveFiles" hidden>
             <h3>選擇要還原的備份</h3>
             <div id="driveRows"></div>
             <button id="driveMore" class="secondary small" hidden>更多備份</button>
           </div>
-          <p>匯出全部看板、貼文與附件到教師電腦及「我的雲端硬碟 → MyPad」。依臺灣日期從 MyPad-YYYYMMDD-1.zip 開始編號，每次新增一份。</p>
         </section>
         <section>
+          <h2>資料位置</h2>
+          <code id="dataDirectory">首次啟動看板後會顯示教室資料夾。</code>
+          <p>使用相同 Windows 帳戶更新 MyPad，原有課程、附件、登入設定與 HTTPS 憑證會保留。更新前請先匯出完整備份。若要複製整個教室資料夾，請先停止看板。</p>
+          <button id="openData" class="secondary" disabled>開啟資料夾</button>
+        </section>
+        <div class="backupGrid">
+          <section>
+            <h2>完整備份</h2>
+            <p>將所有看板、貼文、留言、名單、附件與背景匯出到本機備份資料夾。ZIP 不含登入狀態或授權憑證。</p>
+            <button id="driveExportZip" disabled>匯出完整備份 ZIP</button>
+          </section>
+          <section>
+            <h2>換電腦繼續教學</h2>
+            <p>同一教室擁有者可選擇本機 ZIP，核對後再確認還原。若換機後帳號識別碼不同，請在「我的看板」匯入教師課程 ZIP。</p>
+            <button id="driveImportZip" class="secondary" disabled>匯入備份 ZIP</button>
+          </section>
+        </div>
+        <p id="driveZipMessage" role="status" aria-live="polite"></p>
+        <section>
           <div class="title">
-            <h2>教室資料</h2>
+            <h2>版本資訊</h2>
             <button id="inventory" class="secondary small">重新整理</button>
           </div>
           <p id="count"></p>
-          <p>
-            MyPad 的資料獨立存放在這台電腦。若要另外複製整個教室資料夾，請先停止看板。請勿直接修改資料庫或公開分享。
-          </p>
-          <button id="openData" disabled>開啟教室資料夾 ↗</button>
-        </section>
-        <section>
-          <h2>版本資訊</h2>
-          <p>MyPad　<span id="appVersion"></span></p>
+          <dl class="updateVersions">
+            <div><dt>目前版本</dt><dd id="installedVersion">讀取中</dd></div>
+            <div><dt>最新公開版本</dt><dd id="latestVersion">尚未檢查</dd></div>
+          </dl>
+          <p class="hint">更新來源為 GitHub 的 coollinyoung/cloudlogin-mypad。</p>
           <p>Windows x64　·　看板 <span id="boardVersion">啟動後顯示</span></p>
           <button id="dataCheck" class="secondary">檢查更新</button>
         </section>
       </div>
       <div id="Updates" class="panel" hidden>
         <section>
-          <div class="title">
-            <h2>MyPad</h2>
-            <span class="updatePlatform">Windows x64</span>
-          </div>
-          <dl class="updateVersions">
-            <div>
-              <dt>目前版本</dt>
-              <dd id="installedVersion">讀取中</dd>
-            </div>
-            <div>
-              <dt>最新公開版本</dt>
-              <dd id="latestVersion">尚未檢查</dd>
-            </div>
-          </dl>
+          <h2>取得最新正式版</h2>
           <p id="updateStatus" role="status">
             可在上課時檢查和下載新版，學生連線不受影響。
           </p>
@@ -441,18 +407,15 @@
             <button id="updateCancel" class="secondary" hidden>取消</button>
             <button id="updateFolder" class="secondary">開啟下載資料夾</button>
           </div>
+          <p class="hint">安裝檔儲存在下方的更新資料夾。下載完成後，按「開啟下載資料夾」即可選取安裝檔。</p>
+          <p id="updatesDirectory" class="hint"></p>
+          <p class="hint">檢查與下載不會關閉看板。課後請先備份並停止看板，再按「安裝更新」並確認。</p>
         </section>
         <section>
-          <h2>課後再安裝</h2>
-          <p id="updateHint">
-            請先停止看板並備份教室資料。按「安裝更新」並確認後，啟動器才會關閉並開啟安裝程式。
-          </p>
-          <p class="hint">
-            沿用同一個 Windows 帳戶覆蓋安裝，可保留主機設定、憑證、課程與附件。
-          </p>
-          <p class="hint">
-            更新來源為 GitHub 的 coollinyoung/cloudlogin-mypad。
-          </p>
+          <h2>先備份，再更新</h2>
+          <p id="updateHint">請在「資料與備份」匯出完整備份 ZIP，再停止看板。</p>
+          <button id="openUpdateBackup" class="secondary">開啟更新前備份</button>
+          <p class="hint">此處開啟本機備份資料夾。若尚未備份，請在看板運作時前往「資料與備份」匯出 ZIP。備份含教學資料，請妥善保管。</p>
         </section>
       </div>
       <div id="Help" class="panel" hidden>
@@ -481,7 +444,7 @@
             一般分頁登入，若未自動返回，回原分頁按「接回登入」。請保留啟動器，可最小化。
           </p>
           <h3>4　備份教材</h3>
-          <p>若要備份，請在停止看板前進入「資料與版本」。由教室擁有者按「授權 Google Drive」，確認 Google 帳號後按「備份 ZIP 到本機與 Google Drive」。等到畫面顯示校驗一致，才停止看板。若上傳未完成，可按「開啟本機備份資料夾」查看已保留的 ZIP。</p>
+          <p>請在停止看板前進入「資料與備份」，按「匯出完整備份 ZIP」保存本機備份。需要雙份備份時，由教室擁有者按「授權 Google Drive」，確認帳號後按「匯出備份 ZIP 到 Google Drive」。等到畫面顯示校驗一致，才停止看板。若上傳未完成，可按「開啟本機備份資料夾」查看已保留的 ZIP。</p>
           <h3>5　結束授課</h3>
           <p>
             請從 MyPad

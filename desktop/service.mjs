@@ -355,7 +355,7 @@ export function controller({
       info.ip = ip;
       active = {
         app,
-        driveActions: driveUI && desktopActions(app, driveUI.shell),
+        driveActions: driveUI && desktopActions(app, driveUI.shell, driveUI.pickZip),
         info,
         broker,
         watch,

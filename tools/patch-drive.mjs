@@ -212,7 +212,7 @@ const sessionKey = (token) =>`,
       "  function renderHomeSetup(r) {",
       `  function backupHint(r) {
     if (r.needsHostConfirmation) return r.local
-      ? "舊教室請到啟動程式「資料與版本」確認本次登入的授課教師，再回到這個視窗。"
+      ? "舊教室請到啟動程式「資料與備份」確認本次登入的授課教師，再回到這個視窗。"
       : "請在教師主機上以啟動程式確認的授課教師登入，才能備份或還原整間教室。";
     return "僅教學空間擁有者可匯入或匯出全部看板。";
   }

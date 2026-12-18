@@ -10,12 +10,12 @@ let choice,
   initialized = false;
 const driveUI = createDrivePanel();
 const pages = {
-  Home: ["MY TEACHING SPACE", "啟動我的看板"],
-  Roles: ["CLASSROOM ACCESS", "登入身分"],
-  Https: ["SECURE CONNECTION", "HTTPS 連線"],
-  Data: ["LOCAL STORAGE", "資料與版本"],
-  Updates: ["SOFTWARE UPDATE", "軟體更新"],
-  Help: ["QUICK START", "使用說明"],
+  Home: ["READY FOR YOUR CLASS", "登入，開始教學。"],
+  Roles: ["CLASSROOM ACCESS", "登入身分", "設定授課教師、協同教師與學生的權限。"],
+  Https: ["SECURE CLASSROOM", "安心連線，一次信任。", "每台 MyPad 使用獨立憑證，師生以 HTTPS 存取看板。"],
+  Data: ["LOCAL & INDEPENDENT", "資料留在您的電腦", "SQLite 保存課程，附件與背景保存為本機檔案。"],
+  Updates: ["READY WHEN YOU ARE", "更新，照您的步調。", "課程、附件、登入設定與 HTTPS 憑證繼續保留。"],
+  Help: ["QUICK START", "安裝與使用說明", "第一次使用時，請先在教師電腦完成登入。"],
 };
 function navigate(id) {
   if (!pages[id]) return;
@@ -28,6 +28,9 @@ function navigate(id) {
   $("eyebrow").textContent = pages[id][0];
   $("headline").textContent =
     id === "Home" && live ? "我的教學空間" : pages[id][1];
+  $("school").hidden = id !== "Home";
+  $("lead").hidden = id === "Home";
+  $("lead").textContent = pages[id][2] || "";
   driveUI.view(id === "Data", live);
   window.scrollTo(0, 0);
 }
@@ -43,10 +46,11 @@ for (const link of document.querySelectorAll("[data-panel],[data-go]"))
   };
 function inventory(data) {
   if (data.launcherVersion)
-    $("installedVersion").textContent = "v" + data.launcherVersion;
-  if (data.launcherVersion)
-    $("version").textContent = $("appVersion").textContent =
-      "正式版 v" + data.launcherVersion;
+    $("installedVersion").textContent = $("version").textContent = "v" + data.launcherVersion;
+  if (data.updatesDirectory) $("updatesDirectory").textContent = data.updatesDirectory;
+  if ("dataDirectory" in data)
+    $("dataDirectory").textContent =
+      data.dataDirectory || "首次啟動看板後會顯示教室資料夾。";
   if (data.version) $("boardVersion").textContent = "v" + data.version;
   if ("hasData" in data) hasData = data.hasData;
   if ("boardCount" in data)
@@ -153,6 +157,7 @@ function input() {
   $("launch").disabled = $("start").disabled =
     live || busy || !selected;
   $("openData").disabled = busy || !hasData;
+  $("openUpdateBackup").disabled = busy || !hasData;
   $("scope").textContent = !selected
     ? ""
     : selected.restricted
@@ -248,7 +253,7 @@ async function execute(cmd, value) {
       trust: "確認信任…",
     }[cmd] || "處理中…",
   );
-  for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select:not(#drivePanel select)"))
+  for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
     b.disabled = true;
   try {
     const invoke = async (action, parameter) => {
@@ -392,7 +397,7 @@ async function execute(cmd, value) {
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
     busy = false;
-    for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select:not(#drivePanel select)"))
+    for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
       b.disabled = false;
     input();
     state(
@@ -420,8 +425,8 @@ function updateButtons() {
   );
   $("updateBar").hidden = updating !== "updateDownload";
   $("updateHint").textContent = live
-    ? "看板運作中。課後請按右上角「停止看板」，備份教室資料後再安裝。"
-    : "請先備份教室資料。按「安裝更新」並確認後，啟動器才會關閉並開啟安裝程式。";
+    ? "看板運作中。請先到「資料與備份」匯出完整備份 ZIP，再按右上角「停止看板」。"
+    : "請先核對本機備份。按「安裝更新」並確認後，啟動器才會關閉並開啟安裝程式。";
 }
 function updateMessage(message, result = "") {
   $("updateStatus").textContent = message;
@@ -453,14 +458,14 @@ async function update(cmd) {
     $("latestVersion").textContent = r.version ? "v" + r.version : "尚未發布";
     updateMessage(
       {
-        current: "目前已是最新版本，無需更新。",
+        current: "目前已是最新正式版。",
         empty:
           "GitHub 尚無公開的 MyPad 安裝檔。可繼續使用目前版本，或稍後重新檢查。",
         available:
-          "有新版可下載，約 " +
+          "有新版 v" + r.version + " 可下載，約 " +
           Math.ceil(r.size / 1048576) +
           " MB。下載完成後會自動核對檔案。",
-        ready: "已下載並核對 SHA-256，請在課後安裝。",
+        ready: "已下載並核對 SHA-256，請在課後安裝 v" + r.version + "。",
         installing: "正在開啟 Windows 安裝程式…",
       }[r.state],
       r.state,
@@ -539,6 +544,7 @@ for (const cmd of [
   "trust",
   "inventory",
   "openData",
+  "openUpdateBackup",
   "updateFolder",
   "openWorkshop",
   "start",

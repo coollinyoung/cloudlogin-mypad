@@ -1,3 +1,4 @@
+import { version } from "../pilot/product.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
@@ -151,7 +152,7 @@ for (const engine of [
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
         firstTeacher: true,
-        version: "1.0.17",
+        version,
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -201,6 +202,8 @@ for (const engine of [
           driveState.teachers = [account];
           return {};
         }
+        if (cmd === "driveExportZip") return { name: "MyPad-20261218-1.zip" };
+        if (cmd === "driveImportZip") return { cancelled: true };
         if (cmd === "driveList") return {files:[{name:"MyPad-20261218-1.zip",fileId:"backup",checksum:"e".repeat(64)}]};
         if (cmd === "driveBackup") {
           assert.equal(row,driveState.email);
@@ -225,7 +228,9 @@ for (const engine of [
         }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.17",
+            launcherVersion: version,
+            updatesDirectory: "C:\\Users\\Teacher\\AppData\\Local\\MyPadLoginPilot\\updates",
+            dataDirectory: "C:\\Users\\Teacher\\AppData\\Local\\MyPadLoginPilot\\boards\\demo",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -252,7 +257,7 @@ for (const engine of [
           return { state: "ready", version: "1.1.0" };
         if (cmd === "updateInstall")
           return { state: "ready", version: "1.1.0" };
-        if (["openData", "openWorkshop", "contactAuthor", "stop"].includes(cmd)) return {};
+        if (["openData", "openUpdateBackup", "openWorkshop", "contactAuthor", "stop"].includes(cmd)) return {};
         throw Error("Unexpected " + cmd);
       });
       await page.addInitScript(() => {
@@ -272,6 +277,7 @@ for (const engine of [
         for (const [width, height] of [
           [760, 610],
           [940, 685],
+          [1698, 878],
           [1160, 810],
         ]) {
           await page.setViewportSize({ width, height });
@@ -311,10 +317,12 @@ for (const engine of [
           const ids = [...document.querySelectorAll("[id]")].map((e) => e.id);
           return (
             new Set(ids).size === ids.length &&
-            document.querySelector("img.mark").naturalWidth === 256
+            [...document.querySelectorAll("nav button")].every(b => !b.querySelector("svg, img"))
           );
         }),
       );
+      assert.deepEqual(await page.locator("nav button").allTextContents(),
+        ["教學空間", "HTTPS 連線", "登入身分", "資料與備份", "軟體更新"]);
       assert.ok(await page.isDisabled("#launch"));
       await page.check('#ip input[value="' + teacher.ip + '"]');
       assert.ok(await page.isHidden("#ipad"));
@@ -429,6 +437,9 @@ for (const engine of [
       driveState.teachers = [];
       await page.click("#navData");
       await page.waitForSelector("#openData:enabled");
+      assert.equal(await page.innerText("#headline"), "資料留在您的電腦");
+      assert.match(await page.innerText("#dataDirectory"), /boards.+demo/);
+      assert.ok(await page.isDisabled("#driveExportZip"));
       assert.match(await page.innerText("#count"), /4 個/);
       await page.waitForSelector("#driveLogin:visible:enabled");
       driveState.teachers = [account, { ...account, sub: "other", name: "第二位老師" }];
@@ -438,6 +449,7 @@ for (const engine of [
       await page.waitForSelector("#driveAuthorize:enabled");
       await layout();
       page.once("dialog",dialog=>dialog.dismiss());
+      if (engine === "webkit") await page.locator("#drivePanel").screenshot({path:"results/workshop-drive-auth.png"});
       await page.click("#driveAuthorize");
       assert.ok(!calls.includes("driveAuthorize"));
       page.once("dialog",dialog=>dialog.accept());
@@ -452,9 +464,29 @@ for (const engine of [
       driveState.pending = null;
       driveState.email="test-teacher@example.test";
       await page.waitForSelector("#driveBackup:visible");
+      assert.equal(await page.innerText("#driveBadge"), "已連接");
+      assert.deepEqual(await page.locator(".driveButtons button:visible").evaluateAll(
+        items => items.map(el => el.id)), ["driveList", "driveBackup", "driveAuthorize"]);
       page.once("dialog",dialog=>dialog.accept());
       await page.click("#driveBackup");
       await page.waitForSelector("#driveFolder:visible");
+      await layout();
+      if (engine === "chrome") {
+        await page.setViewportSize({width:1698,height:878});
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.mouse.move(1, 1);
+        await page.locator("#drivePanel").evaluate(el => scrollBy(0, el.getBoundingClientRect().top - 26));
+        await page.screenshot({path:"results/launcher-backup.png"});
+      }
+      if (engine === "webkit") {
+        await page.locator("#drivePanel").screenshot({path:"results/workshop-drive-save.png"});
+        await page.locator(".backupGrid").screenshot({path:"results/workshop-local-zip.png"});
+      }
+      await page.click("#driveExportZip");
+      await page.waitForSelector('#driveZipMessage[data-result="done"]');
+      assert.match(await page.innerText("#driveZipMessage"), /MyPad-20261218-1.zip/);
+      await page.click("#driveImportZip");
+      await page.waitForFunction(() => document.querySelector("#driveZipMessage").innerText.includes("已取消"));
       await page.click("#driveList");
       await page.waitForSelector(".driveRow");
       await layout();
@@ -464,7 +496,12 @@ for (const engine of [
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
       assert.match(await page.innerText("#updateStatus"), /尚無公開/);
-      assert.equal(await page.innerText("#installedVersion"), "v1.0.17");
+      assert.equal(await page.innerText("#headline"), "更新，照您的步調。");
+      assert.match(await page.innerText("#updatesDirectory"), /MyPadLoginPilot.+updates/);
+      await page.click("#openUpdateBackup");
+      await page.waitForSelector("#openUpdateBackup:enabled");
+      assert.ok(calls.includes("openUpdateBackup"));
+      assert.equal(await page.innerText("#installedVersion"), "v"+version);
       assert.ok(await page.isHidden("#updateDownload"));
       await layout();
       const folder = page.getByRole("button", { name: "開啟下載資料夾", exact: true });
@@ -478,6 +515,12 @@ for (const engine of [
       await layout();
       if (engine === "webkit")
         await page.screenshot({ path: "results/updates.png" });
+      if (engine === "chrome") {
+        await page.setViewportSize({width:1698,height:878});
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.mouse.move(1, 1);
+        await page.screenshot({path:"results/launcher-updates.png"});
+      }
       updateResult = { error: "無法連線" };
       await page.click("#updateCheck");
       await page.waitForSelector("#updateCheck:enabled");
@@ -502,6 +545,7 @@ for (const engine of [
       await page.waitForSelector("#openWorkshop:enabled");
       assert.equal(calls.filter((x) => x === "contactAuthor").length, 1);
       assert.ok(await page.isVisible("#Help"));
+      if (engine === "webkit") await page.locator("#Help section").first().screenshot({ path: "results/workshop-guide.png" });
       await page.click("#openWorkshop");
       await page.waitForSelector("#openWorkshop:enabled");
       assert.equal(calls.filter((x) => x === "openWorkshop").length, 1);
