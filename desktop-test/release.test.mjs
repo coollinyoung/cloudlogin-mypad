@@ -133,7 +133,13 @@ test("MyPad title, workshop materials and startup links stay in sync", () => {
     if (href.startsWith("#")) {
       assert.ok(href.length > 1 && start.includes('id="' + href.slice(1) + '"'), href);
     } else if (!href.startsWith("https://")) {
-      assert.ok(readFileSync("docs/" + href).length);
+      const [file, page] = href.split("#");
+      assert.ok(readFileSync("docs/" + file).length);
+      if (page !== undefined) {
+        assert.ok([workshop.blue, workshop.green].includes(file), href);
+        assert.match(page, /^[1-9]\d*$/);
+        assert.ok(Number(page) <= workshop.pages, href);
+      }
     }
   }
   for (const file of ["docs/dual-login.png", "desktop/host.png"]) {

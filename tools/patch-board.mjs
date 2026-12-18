@@ -374,7 +374,48 @@ export function patch(dir) {
       "連結後可用兩種方式登入同一個身分。已有作品的帳號無法直接合併。",
     ],
   ]);
+  edit("web/board-scroll.js", [
+    [
+      "  const step = () => {",
+      `  const step = (direction = 1) => {
+    // 欄寬隨標題改變。依畫面上的欄首移動，已包含看板縮放和欄距。
+    if (board.dataset.layout === 'columns') {
+      const inset = parseFloat(getComputedStyle(board).paddingLeft);
+      const start = board.getBoundingClientRect().left + inset;
+      // 超長欄名分段捲動，避免跳過目前畫面外的內容。
+      let distance = Math.max(1, board.clientWidth - 2 * inset);
+      for (const column of board.children) {
+        if (!column.matches('.column, .add-column-slot')) continue;
+        const offset = (column.getBoundingClientRect().left - start) * direction;
+        if (offset > 1) distance = Math.min(distance, offset);
+      }
+      return distance;
+    }`,
+    ],
+    ["board.scrollLeft -= step();", "board.scrollLeft -= step(-1);"],
+    ["PageUp: board.scrollLeft - step(),", "PageUp: e.key === 'PageUp' && board.scrollLeft - step(-1),"],
+    ["PageDown: board.scrollLeft + step(),", "PageDown: e.key === 'PageDown' && board.scrollLeft + step(),"],
+  ]);
   edit("web/styles.css", [
+    [
+      ".column-header h2 {\n  overflow-wrap: anywhere;\n}",
+      `.column-header h2 {
+  overflow-wrap: anywhere;
+}
+/* 欄名、貼文數與按鈕一起決定所需寬度。短標題保留原本的標準／寬版欄寬。
+   貼文、排程及分組提示只跟隨欄寬，避免單篇長文或圖片撐大整欄。 */
+.board[data-layout="columns"] > .column {
+  min-width: max-content;
+}
+.board[data-layout="columns"] > .column > :not(.column-header),
+.board[data-layout="columns"] .column-header > .group-column-badge {
+  contain: inline-size;
+}
+.board[data-layout="columns"] .column-header > h2 {
+  white-space: nowrap;
+  flex: 1 0 auto;
+}`,
+    ],
     [
       ".settings-nav-note {\n  font-size:",
       `.maker-credit {

@@ -1203,6 +1203,73 @@ test("WebKit 教師從班級與資料自動分組，學生看不到他組投稿�
 });
 
 // 測試學生名單：獨立分頁副本
+for (const engine of [chromium, webkit]) {
+  test("欄名單行自動加寬、短名稱復原，左右移動按各欄實際位置 " + engine.name(), async t => {
+    const { enter, auth, boards, origin } = await setup(t, false, false, false, true);
+    const teacher = await enter("column-teacher");
+    const identity = auth.session(teacher.token).identity;
+    const setWidth = (postWidth, baseRevision) => boards.call("", "setBoardAppearance", [{
+      title: "欄寬測試", description: "", backgroundId: null, postWidth,
+      operationId: random(), baseRevision,
+    }], identity, origin);
+    const standard = setWidth("standard", 1);
+    const browser = await engine.launch(engine === chromium ? { channel: "chrome" } : {});
+    t.after(() => browser.close());
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true });
+    await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+    await ctx.addCookies([{ name: "mypad_pilot_session", value: teacher.token, url: origin,
+      httpOnly: true, secure: true, sameSite: "Strict" }]);
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(10000);
+    await page.goto(origin + "/?view=board");
+    const columns = page.locator('#board[data-layout="columns"] > .column');
+    const target = columns.nth(1);
+    async function rename(name) {
+      await target.locator(".column-menu summary").click();
+      await target.getByRole("button", { name: "修改名稱" }).click();
+      await page.fill("#manageSectionName", name);
+      await page.click("#saveSectionChange");
+      await target.getByRole("heading", { name, exact: true }).waitFor();
+    }
+    async function width() {
+      return target.evaluate(col => {
+        const header = col.querySelector(".column-header");
+        const title = header.querySelector("h2");
+        const range = document.createRange();
+        range.selectNodeContents(title);
+        const boxes = [...header.querySelectorAll(".column-drag-handle, h2, .count, summary")]
+          .map(item => item.getBoundingClientRect());
+        if (range.getClientRects().length !== 1 || title.scrollWidth > title.clientWidth + 1 ||
+            boxes.some((box, i) => i && box.left < boxes[i - 1].right) ||
+            boxes.at(-1).right > header.getBoundingClientRect().right) return -1;
+        return col.offsetWidth;
+      });
+    }
+    await rename("短");
+    assert.equal(await width(), 230);
+    await rename("結構化提示詞");
+    const sample = await width();
+    assert.ok(sample >= 230);
+    await rename("第六組作品發表與課堂心得交流");
+    assert.ok(await width() > sample);
+    await page.setViewportSize({ width: 450, height: 800 });
+    const left = () => columns.evaluateAll(cols => cols.map(c => c.getBoundingClientRect().left));
+    const [start] = await left();
+    await page.click("#boardScrollRight");
+    await page.click("#boardScrollRight");
+    assert.ok(Math.abs((await left())[2] - start) <= 1);
+    await page.click("#boardScrollLeft");
+    assert.ok(Math.abs((await left())[1] - start) <= 1);
+    await rename("小組");
+    assert.equal(await width(), 230);
+    setWidth("wide", standard.board.appearance.revision);
+    await page.reload();
+    assert.equal(await width(), 340);
+    await rename("長".repeat(80));
+    assert.ok(await width() > 340);
+  });
+}
+
 test("功能與設定的版權宣告在捲動、窄螢幕及平板橫向時仍可閱讀與操作", async t => {
   const { enter, origin } = await setup(t, false, false, false, true);
   const teacher = await enter("credit-teacher");

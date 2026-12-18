@@ -36,6 +36,17 @@ for (const engine of process.env.PILOT_CHROME ? [webkit, chromium] : [webkit]) {
       await page.click("#zoom [data-close]");
       await page.click("#notes");
       await page.click("#help [data-close]");
+      await page.click("#index");
+      await page.fill("#find", "欄寬隨欄名");
+      await page.locator("#results button").first().click();
+      assert.equal(new URL(page.url()).hash, "#16");
+      const example = page.locator(".slide:visible .shot img");
+      const original = await example.getAttribute("src");
+      await page.click('[data-section-shot="tools"]');
+      assert.ok((await example.getAttribute("src")) !== original);
+      await page.click('[data-section-shot="autoWidth"]');
+      assert.ok((await example.getAttribute("src")) === original);
+      await example.evaluate((img) => img.decode());
       await page.keyboard.press("End");
       assert.ok(await page.isDisabled("#next"));
       for (const [width, height] of [
