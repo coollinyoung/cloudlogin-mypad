@@ -8,6 +8,20 @@ export function patchDrive(edit) {
   ]);
   edit("server/desktop-drive.mjs", [
     [
+      "constructor(drive, open) {",
+      `#resolveTeacher;
+  constructor(drive, open, resolveTeacher) {
+    this.#resolveTeacher = resolveTeacher;`,
+    ],
+    [
+      'const owner = this.#drive.store.setting("owner");',
+      "const owner = this.#resolveTeacher();",
+    ],
+    [
+      'const owner = drive.store.setting("owner");',
+      "const owner = this.#resolveTeacher();",
+    ],
+    [
       "this.#drive.startBackup(this, randomId())",
       "this.#drive.startBackup(this, randomId(), email)",
     ],

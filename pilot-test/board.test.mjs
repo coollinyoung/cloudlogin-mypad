@@ -305,6 +305,39 @@ test("Legacy synthetic owner is never a new first-login invitation", async (t) =
   assert.equal(boards.canCreate(auth.session(visitor.token).identity), false);
   assert.deepEqual(store.board(""), original);
 });
+test("舊教室的授課教師登入後，看板名稱與首頁相同，啟動器可開啟 Drive 授權", async t => {
+  const { app, boards, store, pilot, enter, auth, origin } = await setup(t);
+  const { desktopActions } = await import("../desktop/drive.mjs");
+  const placeholder = { sub: "pilot:" + "c".repeat(64), name: "共學教室" };
+  boards.initialize(placeholder);
+  pilot.roles.initialize();
+  const teacher = await enter("teacher");
+  const sub = teacher.identity.sub;
+  const call = (method, args = []) =>
+    boards.call("", method, args, auth.session(teacher.token).identity, origin);
+  app.drive.clientId = "demo.apps.googleusercontent.com";
+  app.drive.vault = { encrypt: String, decrypt: String };
+  const opened = [];
+  const run = desktopActions(app, {openExternal: url => opened.push(new URL(url))});
+  assert.deepEqual((await run("driveStatus")).teachers, []);
+  call("joinByCode", [store.board("").meta.joinCode]);
+  pilot.roles.assign({sub, role: "teacher", boardIds: []});
+  const course = call("createBlankBoard", [{operationId: "d".repeat(64), title: "課程教學領導人工作坊"}]);
+  const before = store.board(course.boardId);
+  const status = pilot.roles.status();
+  const account = status.accounts.find(a => a.sub === sub);
+  assert.deepEqual(account.owned, [course.boardId]);
+  assert.ok(account.joined.includes(""));
+  for (const card of call("listMyBoards").boards)
+    assert.equal(status.boards.find(b => b.id === card.id)?.title, card.title);
+  assert.deepEqual((await run("driveStatus")).teachers.map(t => t.sub), [sub]);
+  await run("driveAuthorize", "", sub);
+  assert.equal(opened[0].origin, "https://accounts.google.com");
+  assert.equal((await run("driveStatus")).pending.status, "waiting");
+  await run("driveCancel");
+  assert.equal(store.setting("owner").sub, placeholder.sub);
+  assert.deepEqual(store.board(course.boardId), before);
+});
 test("Host assigns teacher, scoped assistant and student by verified subject, including existing sessions", async (t) => {
   const { auth, boards, pilot, store, enter, origin } = await setup(t);
   const owner = await enter(

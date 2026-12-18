@@ -76,7 +76,8 @@ function createRolePanel($, execute, error) {
     controls();
   }
   function edit() {
-    // 帳號本身擁有的看板不列入協同清單，取消協同管理不能用來轉移看板所有權。
+    // 對照「我的看板」顯示擁有與已加入的課程。自己的看板僅列出名稱，
+    // 不產生勾選框，避免送出協同指派時改變原有權限。
     const a = selected();
     $("roleEditor").hidden = !a;
     if (!a) return;
@@ -95,18 +96,41 @@ function createRolePanel($, execute, error) {
       .join(" · ");
     const scope = $("roleBoards");
     scope.replaceChildren();
+    const mine = document.createElement("div");
+    const joined = document.createElement("div");
+    const other = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "其他可指派的看板";
+    other.append(summary);
     for (const b of list.boards) {
-      if (a.owned.includes(b.id)) continue;
+      const title = document.createElement("span");
+      title.textContent = b.title || "未命名看板";
+      if (a.owned.includes(b.id)) {
+        const row = document.createElement("div");
+        row.className = "ownedBoard";
+        const badge = document.createElement("small");
+        badge.textContent = "我擁有的";
+        row.append(badge, title);
+        mine.append(row);
+        continue;
+      }
       const label = document.createElement("label"),
         check = document.createElement("input");
       check.type = "checkbox";
       check.value = b.id;
       check.checked = a.assigned.includes(b.id);
       check.onchange = controls;
-      label.append(check, b.title + " · " + (b.id.slice(-6) || "預設看板"));
-      scope.append(label);
+      label.append(check, title);
+      if (check.checked || a.joined?.includes(b.id)) joined.append(label);
+      else other.append(label);
     }
-    if (!scope.children.length) scope.textContent = "沒有其他可指派的看板。";
+    if (mine.childElementCount) scope.append(mine);
+    if (joined.childElementCount) scope.append(joined);
+    if (other.childElementCount > 1) {
+      other.open = !scope.childElementCount;
+      scope.append(other);
+    }
+    if (!scope.children.length) scope.textContent = "目前沒有可指派的看板。";
     choose(a.role);
   }
   function render(data, cmd, change) {

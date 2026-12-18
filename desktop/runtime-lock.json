@@ -1,12 +1,12 @@
 {
   "name": "mypad-school-login",
-  "version": "1.0.12",
+  "version": "1.0.13",
   "lockfileVersion": 3,
   "requires": true,
   "packages": {
     "": {
       "name": "mypad-school-login",
-      "version": "1.0.12",
+      "version": "1.0.13",
       "dependencies": {
         "@mapbox/vector-tile": "3.0.0",
         "express": "5.3.0",

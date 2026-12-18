@@ -151,7 +151,7 @@ for (const engine of [
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
         firstTeacher: true,
-        version: "1.0.12",
+        version: "1.0.13",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -167,14 +167,16 @@ for (const engine of [
         provider: "Google",
         role: "student",
         active: 1,
-        owned: [],
+        owned: ["a".repeat(64)],
+        joined: [""],
         assigned: [],
       };
       const roleData = {
         accounts: [account],
         boards: [
           { id: "", title: "五年級自然課" },
-          { id: "a".repeat(64), title: "校園植物觀察" },
+          { id: "a".repeat(64), title: "課程教學領導人工作坊" },
+          { id: "b".repeat(64), title: "其他教師的課程" },
         ],
         from: null,
       };
@@ -185,11 +187,18 @@ for (const engine of [
         calls.push(cmd);
         if (cmd === "driveStatus") return driveState;
         if (cmd === "driveAuthorize") {
+          if (driveState.setup === "legacy") {
+            assert.equal(ipad, account.sub);
+            delete driveState.setup;
+            delete driveState.teachers;
+          }
           driveState.pending = {status:"waiting"};
           return {};
         }
         if (cmd === "driveCancel") {
           driveState.pending = null;
+          driveState.setup = "legacy";
+          driveState.teachers = [account];
           return {};
         }
         if (cmd === "driveList") return {files:[{name:"MyPad-20261218-1.zip",fileId:"backup",checksum:"e".repeat(64)}]};
@@ -216,7 +225,7 @@ for (const engine of [
         }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.12",
+            launcherVersion: "1.0.13",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -265,7 +274,7 @@ for (const engine of [
           assert.ok(
             await page.evaluate(() => {
               const items = [
-                ...document.querySelectorAll("button, input, summary, img, .maker-credit"),
+                ...document.querySelectorAll("button, input, select, summary, img, .maker-credit"),
               ]
                 .filter((e) => e.offsetWidth)
                 .map((e) => e.getBoundingClientRect());
@@ -351,6 +360,10 @@ for (const engine of [
       assert.equal(roleData.from, null);
       await page.click('[data-role="assistant"]');
       assert.ok(await page.isDisabled("#roleSave"));
+      assert.equal(await page.innerText("#roleBoards .ownedBoard span"), "課程教學領導人工作坊");
+      assert.equal(await page.innerText("#roleBoards label span >> nth=0"), "五年級自然課");
+      assert.equal(await page.locator("#roleBoards details").getAttribute("open"), null);
+      assert.doesNotMatch(await page.textContent("#roleBoards"), /aaaaaa|bbbbbb|預設看板/);
       await page.locator("#roleBoards input").first().check();
       await layout();
       if (engine === "webkit")
@@ -408,12 +421,31 @@ for (const engine of [
       if (engine === "webkit")
         await page.screenshot({ path: "results/launcher-live.png" });
       assert.equal(await page.locator("#navSchool, #pairing, #School").count(), 0);
+      driveState.setup = "legacy";
+      driveState.teachers = [];
       await page.click("#navData");
       await page.waitForSelector("#openData:enabled");
       assert.match(await page.innerText("#count"), /4 個/);
+      await page.waitForSelector("#driveLogin:visible:enabled");
+      driveState.teachers = [account, { ...account, sub: "other", name: "第二位老師" }];
+      await page.waitForSelector("#driveTeacher:visible");
+      assert.ok(await page.isDisabled("#driveAuthorize"));
+      await page.selectOption("#driveTeacher", account.sub);
+      await page.waitForSelector("#driveAuthorize:enabled");
+      await layout();
+      page.once("dialog",dialog=>dialog.dismiss());
+      await page.click("#driveAuthorize");
+      assert.ok(!calls.includes("driveAuthorize"));
+      page.once("dialog",dialog=>dialog.accept());
       await page.click("#driveAuthorize");
       await page.click("#driveCancel");
+      await page.waitForSelector("#driveTeacher:visible");
+      assert.equal(await page.inputValue("#driveTeacher"), account.sub);
       await page.waitForSelector("#driveAuthorize:enabled");
+      page.once("dialog", dialog => dialog.accept());
+      await page.click("#driveAuthorize");
+      await page.waitForSelector("#driveCancel:visible");
+      driveState.pending = null;
       driveState.email="test-teacher@example.test";
       await page.waitForSelector("#driveBackup:visible");
       page.once("dialog",dialog=>dialog.accept());
@@ -428,7 +460,7 @@ for (const engine of [
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
       assert.match(await page.innerText("#updateStatus"), /尚無公開/);
-      assert.equal(await page.innerText("#installedVersion"), "v1.0.12");
+      assert.equal(await page.innerText("#installedVersion"), "v1.0.13");
       assert.ok(await page.isHidden("#updateDownload"));
       await layout();
       if (engine === "webkit")

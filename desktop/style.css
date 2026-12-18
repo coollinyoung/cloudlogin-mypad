@@ -699,6 +699,7 @@ dialog::backdrop {
   border-radius: 9px;
 }
 #roleAccount,
+#driveTeacher,
 #studentFrom {
   min-height: 44px;
   min-width: 0;
@@ -709,6 +710,8 @@ dialog::backdrop {
   color: #193b62;
   padding: 8px 12px;
 }
+#driveTeacherRow { display: block; margin-bottom: 14px; }
+#driveTeacher,
 #roleAccount {
   display: block;
   width: 100%;
@@ -745,6 +748,25 @@ dialog::backdrop {
 #roleBoards {
   max-height: 190px;
   overflow: auto;
+  overflow-wrap: anywhere;
+}
+#roleBoards .ownedBoard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+}
+#roleBoards .ownedBoard small {
+  flex: none;
+  color: #185590;
+  background: #edf4fc;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+#roleBoards summary {
+  color: #245897;
+  cursor: pointer;
+  padding: 9px 0;
 }
 #roleBoards label {
   display: flex;

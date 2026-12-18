@@ -10,6 +10,7 @@ import {
   preserveLocalConfiguration,
 } from "../.local/board/src/server/backup-archive.mjs";
 import { backupFolder } from "../pilot/local-backup.mjs";
+import { legacyBackupTeachers } from "../pilot/roles.mjs";
 
 export function driveSettings(resources, crypto) {
   // 教師權杖只用 Windows 目前使用者的加密服務，與共用登入服務、網頁分開。
@@ -27,17 +28,64 @@ export function driveSettings(resources, crypto) {
 }
 
 export function desktopActions(app, shell) {
-  const manager = new DesktopDrive(app.drive, (url) => shell.openExternal(url));
+  const { drive, store } = app;
+  const open = (url) => shell.openExternal(url);
+  const regular = new DesktopDrive(drive, open, () => store.setting("owner"));
+  let manager = regular;
+
+  // 僅舊版暫存擁有者使用此入口。每次核對原登入工作階段，登出、降權或
+  // 停止看板後失效。即使 Google 回呼晚到，也不能切換成另一位教師。
+  function selectTeacher(sub) {
+    const selected = legacyBackupTeachers(store)?.get(sub);
+    if (!selected || manager !== regular)
+      throw Error("授課教師登入狀態已變更，請重新選擇。");
+    const sessionId = selected.id;
+    manager = new DesktopDrive(drive, open, () =>
+      legacyBackupTeachers(store, sessionId)?.get(sub)?.identity,
+    );
+  }
+
+  function status() {
+    const state = manager.status();
+    if (!state.setup) return state;
+    if (manager !== regular) {
+      manager.cancel();
+      manager = regular;
+    }
+    const teachers = legacyBackupTeachers(store);
+    if (!teachers) return state;
+    return {
+      setup: "legacy",
+      available: drive.enabled(),
+      teachers: [...teachers.values()].map(({ identity: t }) => ({
+        sub: t.sub,
+        name: t.name,
+        email: t.email,
+        provider: t.authProvider === "ntpc" ? "新北市教育帳號" : "Google",
+      })),
+    };
+  }
+
   return async (cmd, email, arg, checksum) => {
     switch (cmd) {
       case "driveStatus":
-        return manager.status();
-      case "driveAuthorize":
+        return status();
+      case "driveAuthorize": {
+        if (arg !== undefined) {
+          selectTeacher(arg);
+          // 教師已從「我的看板」連接時，沿用同一帳號的授權。
+          if (manager.status().email) return;
+        }
         return manager.authorize(email);
+      }
       case "driveCancel":
-        return manager.cancel();
+        manager.cancel();
+        manager = regular;
+        return;
       case "driveDisconnect":
-        return manager.disconnect(email);
+        await manager.disconnect(email);
+        manager = regular;
+        return;
       case "driveBackup":
         return manager.backup(email);
       case "driveFolder":

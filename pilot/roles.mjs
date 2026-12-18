@@ -118,6 +118,35 @@ function knownAccounts(store) {
 const shared = (row, sub) =>
   row.data.coTeachers?.some((t) => t.sub === sub) || false;
 const ready = (r) => r.meta.status === "ready";
+
+// 舊主機在首位教師機制推出前，以暫存帳號建立教室。僅供 Windows 主程序
+// 核對這次登入的授課教師，不把首次認領重新開放，也不更改任何看板擁有者。
+export function legacyBackupTeachers(store, sessionId) {
+  const owner = store.setting("owner");
+  if (store.setting(firstKey) || !/^pilot:[a-f0-9]{64}$/.test(owner?.sub))
+    return null;
+  const teachers = new Map();
+  const legacy = store.setting("pilotTeachers", []);
+  const sessions = sessionId
+    ? store.db.prepare("SELECT id,value FROM records WHERE kind='session' AND id=? AND expires>?")
+        .all(sessionId, Date.now())
+    : store.db.prepare("SELECT id,value FROM records WHERE kind='session' AND expires>?")
+        .all(Date.now());
+  for (const { id, value } of sessions) {
+    const session = JSON.parse(value);
+    const { identity, studentOnly, signedInAt } = session;
+    const sub = identity?.sub;
+    if (!sub || studentOnly || !["ntpc", "google"].includes(identity.authProvider))
+      continue;
+    const role = store.setting(roleKey(sub))?.role;
+    if (role ? role !== "teacher" : !legacy.includes(sub)) continue;
+    const prior = teachers.get(sub);
+    if (!prior || signedInAt > prior.signedInAt)
+      teachers.set(sub, { id, identity, signedInAt });
+  }
+  return teachers;
+}
+
 export function loginManager(store, boards) {
   const pending = () => !!store.setting(firstKey);
   function initialize() {
@@ -151,6 +180,9 @@ export function loginManager(store, boards) {
       const owned = rows
         .filter((r) => r.data.ownerSub === a.sub)
         .map((r) => r.id);
+      const joined = rows
+        .filter((r) => r.data.members?.some((m) => m.sub === a.sub && m.status === "active"))
+        .map((r) => r.id);
       const auto = boards.canCreate(a, entries)
         ? "teacher"
         : assigned.length
@@ -159,6 +191,7 @@ export function loginManager(store, boards) {
       return {
         ...a,
         owned,
+        joined,
         assigned,
         role: a.role || auto,
         automatic: !a.role,

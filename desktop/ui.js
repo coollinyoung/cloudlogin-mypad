@@ -248,7 +248,7 @@ async function execute(cmd, value) {
       trust: "確認信任…",
     }[cmd] || "處理中…",
   );
-  for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select"))
+  for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select:not(#drivePanel select)"))
     b.disabled = true;
   try {
     const invoke = async (action, parameter) => {
@@ -392,7 +392,7 @@ async function execute(cmd, value) {
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
     busy = false;
-    for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select"))
+    for (const b of document.querySelectorAll("button:not(#drivePanel button),input,select:not(#drivePanel select)"))
       b.disabled = false;
     input();
     state(

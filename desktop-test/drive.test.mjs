@@ -149,8 +149,8 @@ function fixture(t, authProvider = "google") {
     )
       fs.rmSync(root, { recursive: true, force: true });
   });
-  async function connect() {
-    await run("driveAuthorize", "");
+  async function connect(teacher) {
+    await run("driveAuthorize", "", teacher);
     const params = new URL(remote.opened.at(-1)).searchParams;
     assert.equal(
       params.get("scope"),
@@ -171,6 +171,85 @@ function fixture(t, authProvider = "google") {
   }
   return { run, drive, local, remote, store, connect, backup, root };
 }
+
+function legacyClassroom(t) {
+  const ctx = fixture(t);
+  const { store } = ctx;
+  const sub = "pilot:" + "b".repeat(64);
+  const owner = { sub, name: "共學教室", email: "" };
+  store.setSetting("owner", owner);
+  const board = store.board("");
+  board.data.ownerSub = sub;
+  store.saveBoard(board);
+  function login(id, role, { provider = "google", limited = false, ttl = 60000 } = {}) {
+    store.setSetting("schoolRole:" + id, { sub: id, role });
+    store.put("session", hash(id), {
+      identity: { sub: id, authProvider: provider, name: "教師" + id },
+      signedInAt: Date.now(),
+      studentOnly: limited,
+    }, ttl);
+  }
+  return { ...ctx, owner, login };
+}
+
+test("舊教室由主機確認授課教師，Drive 可授權、備份及還原，不移交教室或放行網頁整機匯出", async (t) => {
+  const { run, owner, login, connect, store, remote, drive } = legacyClassroom(t);
+  login("second", "teacher");
+  assert.deepEqual((await run("driveStatus")).teachers.map(t => t.sub), ["second"]);
+  await assert.rejects(run("driveAuthorize", ""), /教師/);
+  assert.equal((await connect("second")).email, email);
+  assert.equal(drive.status("second", true).canBackup, false);
+  await assert.rejects(drive.startBackup("second", randomId(), email), /擁有者/);
+  await run("driveBackup", email);
+  await drive.jobs.get("second");
+  const status = await run("driveStatus");
+  assert.equal(status.backup.status, "done", status.backup.message);
+  assert.deepEqual(store.setting("owner"), owner);
+  assert.equal(store.board("").data.ownerSub, owner.sub);
+  const { files: [file] } = await run("driveList", email);
+  remote.confirm = true;
+  await run("driveRestore", email, file.fileId, file.checksum);
+  await drive.restoreTask;
+  assert.equal(drive.restore.status, "done", drive.restore.message);
+  const restored = new Store(store.directory);
+  try {
+    assert.deepEqual(restored.setting("owner"), owner);
+    assert.equal(restored.board("").data.ownerSub, owner.sub);
+  } finally {
+    restored.close();
+  }
+});
+
+test("舊教室不放行未登入、學生、限時學生、協同教師或過期帳號，取消及登出後必須重新選擇", async t => {
+  const { run, login, store, remote } = legacyClassroom(t);
+  login("student", "student");
+  login("limited", "teacher", { limited: true });
+  login("assistant", "assistant");
+  login("expired", "teacher", { ttl: -1 });
+  login("unknown", "teacher", { provider: "other" });
+  for (const sub of ["student","limited","assistant","expired","unknown","absent"])
+    await assert.rejects(run("driveAuthorize", "", sub), /登入狀態/);
+  assert.deepEqual((await run("driveStatus")).teachers, []);
+  assert.equal(remote.opened.length, 0);
+  login("a", "teacher", { provider: "ntpc" });
+  login("b", "teacher");
+  assert.equal((await run("driveStatus")).teachers.length, 2);
+  await run("driveAuthorize", "", "a");
+  assert.equal((await run("driveStatus")).pending.status, "waiting");
+  await run("driveCancel");
+  assert.equal((await run("driveStatus")).setup, "legacy");
+  await run("driveAuthorize", "", "b");
+  store.setSetting("schoolRole:b", { role: "student" });
+  await assert.rejects(run("driveBackup", email), /教師/);
+  assert.equal((await run("driveStatus")).teachers.length, 1);
+  await run("driveAuthorize", "", "a");
+  store.remove("session", hash("a"));
+  await assert.rejects(run("driveLocal"), /教師/);
+  assert.deepEqual((await run("driveStatus")).teachers, []);
+  store.setSetting("workshopFirstTeacher", store.setting("owner").sub);
+  login("new", "teacher");
+  await assert.rejects(run("driveAuthorize", "", "new"), /登入狀態/);
+});
 
 test("桌面與我的看板共用 Drive 連接，備份兩端同名且逐位元相同，保留既有 ZIP", async (t) => {
   const { run, drive, local, remote, connect, backup } = fixture(t);

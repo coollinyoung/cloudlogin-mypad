@@ -190,11 +190,12 @@ export function patch(dir) {
       'export function isTeacher(b, identity) {\n  if(identity?.[Symbol.for("mypad.loginRole")] === "student")return false;',
     ],
   ]);
-  // 主機擁有者也可能暫時使用學生身分。授權備份前同時查核原始帳號及這次登入的建課能力。
+  // 網頁仍限原教室擁有者。Windows 的 DesktopDrive.ownerFor 已重新核對
+  // 本機挑選的教師與工作階段，不能從網頁 RPC 傳入或冒用此實例。
   edit("server/teacher-drive.mjs", [
     [
       'if (this.store.setting("owner")?.sub !== identity.sub)',
-      'if (!this.boards.canCreate(identity) || this.store.setting("owner")?.sub !== identity.sub)',
+      'if (!this.boards.canCreate(identity) || (!(token instanceof DesktopDrive) && this.store.setting("owner")?.sub !== identity.sub))',
     ],
   ]);
   for (const file of [

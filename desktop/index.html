@@ -368,7 +368,11 @@
             <span id="driveBadge">尚未授權</span>
           </div>
           <p id="driveAccount">請先啟動看板並登入授課教師帳號。</p>
+          <label id="driveTeacherRow" hidden>本次備份的授課教師
+            <select id="driveTeacher"></select>
+          </label>
           <div class="driveButtons">
+            <button id="driveLogin" hidden>開啟我的看板登入 ↗</button>
             <button id="driveAuthorize" disabled>授權 Google Drive ↗</button>
             <button id="driveCancel" class="secondary" hidden>取消授權</button>
             <button id="driveBackup" hidden>備份 ZIP 到本機與 Google Drive</button>

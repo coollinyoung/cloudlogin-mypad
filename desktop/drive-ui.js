@@ -33,32 +33,60 @@ function createDrivePanel() {
     el("Files").hidden = !el("Rows").childElementCount && !pageToken;
   }
 
+  // 輪詢時保留老師的選擇。多人同時登入時不預設任何一位。
+  function teachers(items = []) {
+    const select = el("Teacher");
+    const choices = items.map((t) => [
+      t.sub,
+      [t.name, t.provider, t.email || "識別碼末八碼 " + t.sub.slice(-8)]
+        .filter(Boolean).join(" · "),
+    ]);
+    if (choices.length > 1) choices.unshift(["", "請選擇授課教師"]);
+    if (choices.length === select.length &&
+        choices.every(([id, label], i) => select[i].value === id && select[i].text === label))
+      return;
+    const before = select.value;
+    select.replaceChildren(...choices.map(([id, label]) => new Option(label, id)));
+    if (before && choices.some(([id]) => id === before)) select.value = before;
+  }
+
   function draw() {
     const { email, ownerName, available, setup, backup, restore } = current;
-    const ready = active && available && !setup,
+    const legacy = setup === "legacy";
+    teachers(current.teachers);
+    const choose = legacy && available && !!current.teachers?.length;
+    const login = active && !!setup && available !== false && !choose;
+    el("TeacherRow").hidden = !choose;
+    el("Teacher").disabled = waiting;
+    const ready = active && available && (!setup || (choose && el("Teacher").value)),
       authorizing = pending();
-    el("Badge").textContent = !active
-      ? "請先啟動"
-      : setup
-        ? "等待教師登入"
-        : authorizing
-          ? "授權中"
-          : email
-            ? "已授權"
-            : "尚未授權";
-    el("Account").textContent =
-      !active || setup
-        ? "請先啟動看板，並由教室擁有者登入授課教師帳號。"
-        : available === false
-          ? "缺少 Drive 授權設定，請使用完整的 MyPad 安裝程式。"
-          : email
-            ? "授課教師 " + ownerName + " · 備份帳號 " + email
-            : "請使用要存放完整教材備份的 Google 帳號授權。";
+    let badge = authorizing ? "授權中" : email ? "已授權" : "尚未授權";
+    let account = email
+      ? "授課教師 " + ownerName + " · 備份帳號 " + email
+      : "請使用要存放完整教材備份的 Google 帳號授權。";
+    if (!active) {
+      badge = "請先啟動";
+      account = "請先回到「教學空間」啟動看板。";
+    } else if (available === false) {
+      badge = "缺少設定";
+      account = "缺少 Drive 授權設定，請使用完整的 MyPad 安裝程式。";
+    } else if (choose) {
+      badge = "確認授課教師";
+      account = "這間舊版教室尚未綁定擁有者。請核對下方教師，再按「授權 Google Drive」。";
+    } else if (login) {
+      badge = "等待教師登入";
+      account = legacy
+        ? "請先在「我的看板」登入，並在「登入身分」確認帳號為授課教師。若本次限定為學生，請解除限制後重新登入。"
+        : "請由教室擁有者以授課教師身分登入「我的看板」。";
+    }
+    el("Badge").textContent = badge;
+    el("Account").textContent = account;
+    el("Login").hidden = !login;
     el("Authorize").textContent = email
       ? "切換或重新授權 Google Drive ↗"
       : "授權 Google Drive ↗";
     el("Authorize").classList.toggle("secondary", !!email);
-    el("Authorize").hidden = authorizing;
+    el("Authorize").hidden = authorizing || login;
     el("Cancel").hidden = !authorizing;
     for (const id of ["Backup", "List", "Pick", "Disconnect"])
       el(id).hidden = !email;
@@ -67,7 +95,7 @@ function createDrivePanel() {
     for (const b of el("Panel").querySelectorAll("button")) {
       b.disabled =
         waiting ||
-        (b !== el("Local") &&
+        (b !== el("Local") && b !== el("Login") &&
           (!ready || current.busy || (authorizing && b !== el("Cancel"))));
     }
     el("Message").textContent =
@@ -123,6 +151,14 @@ function createDrivePanel() {
   async function run(cmd, ...args) {
     if (waiting || !visible || !active) return;
     const email = current.email || "";
+    if (cmd === "Authorize" && current.setup === "legacy") {
+      const teacher = el("Teacher").selectedOptions[0];
+      if (!teacher?.value || !window.confirm(
+        "確認由「" + teacher.text + "」在這台電腦備份與還原整間教室？\n" +
+        "僅限本次登入與看板運作期間，不會改變看板擁有者。已有 Drive 授權時會沿用。"
+      )) return;
+      args = [teacher.value];
+    }
     if (
       cmd === "Backup" &&
       !window.confirm(
@@ -174,6 +210,8 @@ function createDrivePanel() {
   ])
     el(cmd).onclick = () => run(cmd);
   el("More").onclick = () => run("List", pageToken);
+  el("Teacher").onchange = draw;
+  el("Login").onclick = () => document.getElementById("openBoard").click();
 
   return {
     view(show, live) {
