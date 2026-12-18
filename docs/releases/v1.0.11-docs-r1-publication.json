@@ -14,19 +14,19 @@
       "name": "ACCEPTANCE.md",
       "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/ACCEPTANCE.md",
       "size": 30221,
-      "sha256": "310e713af8f2e1b161425b9549b110724e0a60e567effbb05840ad4c0fa73cd5"
+      "sha256": "ac047bdd1b59f64d18349d4d05befdbc18a34da464321ff9f7adf7fcd98168ab"
     },
     {
       "name": "MyPad-School-Login-1.0.11-docs-r1.sha256.txt",
       "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-1.0.11-docs-r1.sha256.txt",
       "size": 104,
-      "sha256": "6b1edcdd1293a06ef41071b2c3fbe2fbdc179cbd7f70856202157883e8f6c0fb"
+      "sha256": "64f422362b482395c67d859cab65d72df070a20cbda9d1958d9ef58c0f544037"
     },
     {
       "name": "MyPad-School-Login-1.0.11-docs-r1.zip",
       "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/MyPad-School-Login-1.0.11-docs-r1.zip",
       "size": 161817571,
-      "sha256": "be76efce0ce06fe5d032e7d9a048daa06a7d0213345747a2957d5b7c69db1a15"
+      "sha256": "a3638c325aa981181d1908c0ce8148ff593d3d7d79dd620fdd987f8c3c578e2d"
     },
     {
       "name": "MyPad-School-Login-Setup-1.0.11-x64.exe",
@@ -74,7 +74,7 @@
       "name": "SHA256.txt",
       "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.11/SHA256.txt",
       "size": 1185,
-      "sha256": "5a002d87f0753968bf5b3477f21a8d1949c747cc068aa3e98ef8cc4465d56981"
+      "sha256": "02f8b7a6fce8406b6f57d7b958a5872f42280d4cdbe00b2beb9e10c4b15f927e"
     },
     {
       "name": "WINDOWS-PILOT.md",
@@ -85,7 +85,7 @@
   ],
   "offline": {
     "files": 56,
-    "sha256": "be76efce0ce06fe5d032e7d9a048daa06a7d0213345747a2957d5b7c69db1a15",
+    "sha256": "a3638c325aa981181d1908c0ce8148ff593d3d7d79dd620fdd987f8c3c578e2d",
     "internalChecksums": 55,
     "comparedToSources": 42,
     "slidesMatched": 2
@@ -159,7 +159,7 @@
       },
       {
         "url": "https://coollinyoung.github.io/cloudlogin-mypad/SHA256-v1.0.11.txt",
-        "sha256": "5a002d87f0753968bf5b3477f21a8d1949c747cc068aa3e98ef8cc4465d56981"
+        "sha256": "02f8b7a6fce8406b6f57d7b958a5872f42280d4cdbe00b2beb9e10c4b15f927e"
       },
       {
         "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html",
@@ -183,7 +183,7 @@
       },
       {
         "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/ACCEPTANCE.md",
-        "sha256": "310e713af8f2e1b161425b9549b110724e0a60e567effbb05840ad4c0fa73cd5"
+        "sha256": "ac047bdd1b59f64d18349d4d05befdbc18a34da464321ff9f7adf7fcd98168ab"
       },
       {
         "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/BACKGROUND-LICENSES.md",
@@ -243,7 +243,7 @@
       },
       {
         "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/SHA256-v1.0.11.txt",
-        "sha256": "5a002d87f0753968bf5b3477f21a8d1949c747cc068aa3e98ef8cc4465d56981"
+        "sha256": "02f8b7a6fce8406b6f57d7b958a5872f42280d4cdbe00b2beb9e10c4b15f927e"
       },
       {
         "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/main/docs/START-HERE.html",

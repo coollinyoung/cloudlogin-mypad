@@ -50,7 +50,7 @@ Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載�
 
 [搜尋免啟用碼版程式註解](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-source-index.html?edition=F) · [四版維護導讀](MyPad-maintenance.md) · [1,577 項測試紀錄](maintenance/annotations-20261217.json)
 
-本版 [原始碼提交](https://github.com/coollinyoung/cloudlogin-mypad/commit/097756ed5c3bafafd280204020816172e2423ec8) 共在 42 個檔案維護註解，新增 102 處。[主機啟動](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/desktop/service.mjs) · [首次登入與角色](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/pilot/roles.mjs) · [登入站](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/src/worker.mjs) · [看板補丁](https://github.com/coollinyoung/cloudlogin-mypad/blob/097756ed5c3bafafd280204020816172e2423ec8/tools/patch-board.mjs)
+本版 [原始碼提交](https://github.com/coollinyoung/cloudlogin-mypad/commit/cc9a78081888e5d7be4e306eb6da810426305e51) 共在 42 個檔案維護註解，新增 102 處。[主機啟動](https://github.com/coollinyoung/cloudlogin-mypad/blob/cc9a78081888e5d7be4e306eb6da810426305e51/desktop/service.mjs) · [首次登入與角色](https://github.com/coollinyoung/cloudlogin-mypad/blob/cc9a78081888e5d7be4e306eb6da810426305e51/pilot/roles.mjs) · [登入站](https://github.com/coollinyoung/cloudlogin-mypad/blob/cc9a78081888e5d7be4e306eb6da810426305e51/src/worker.mjs) · [看板補丁](https://github.com/coollinyoung/cloudlogin-mypad/blob/cc9a78081888e5d7be4e306eb6da810426305e51/tools/patch-board.mjs)
 
 四版在 508 個檔案維護繁體中文註解。索引列出 501 個檔案的 999 處新增註解，另 7 個檔案只修訂既有檔頭。免啟用碼版的看板由固定提交與補丁建置，請先讀 tools/prepare-board.mjs 及 tools/patch-board.mjs，避免只改建置副本。
 
@@ -235,4 +235,4 @@ ADE81DC4B0248FC61395E3C4C22B6040691646EC902272F40A32937FBEFABC2B  MyPad-Workshop
 
 [查看本版 Release 的公開回讀及線上更新實測紀錄](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.9)。公開後的結果記在這個固定網址，與整包校驗碼一樣獨立保存。更新器使用 GitHub 最新正式版、既有檔名及 SHA-256。請分別核對原有五個附件及各次文件修訂的 ZIP 和校驗檔、ZIP 內部清單，以及舊版交付安裝器和新版讀取原隔離資料的結果。切勿直接覆蓋任課教師的主機做測試。
 
-[歷史交接與驗收（v1.0.5 文件修訂 3 及更早）](https://github.com/coollinyoung/cloudlogin-mypad/blob/4a09ef807455ff2e14257b7650298fb3056ad3ab/docs/ACCEPTANCE.md)
+[歷史交接與驗收（v1.0.5 文件修訂 3 及更早）](https://github.com/coollinyoung/cloudlogin-mypad/blob/4bf14c4485c6e19c7b46301df4cf2d2deddbedd2/docs/ACCEPTANCE.md)
