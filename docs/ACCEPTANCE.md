@@ -1,6 +1,6 @@
-# MyPad 免啟用碼版 v1.0.15 · 文件修訂 1｜操作說明與驗收
+# MyPad 免啟用碼版 v1.0.16 · 文件修訂 1｜操作說明與驗收
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.15) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.15/MyPad-School-Login-Setup-1.0.15-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.15/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.15/MyPad-School-Login-1.0.15-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.15/MyPad-School-Login-1.0.15-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.15/MyPad-School-Login-Workshop-v1.0.15-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.15/MyPad-School-Login-Workshop-v1.0.15-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.15-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.16) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.16/MyPad-School-Login-Setup-1.0.16-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.16/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.16/MyPad-School-Login-1.0.16-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.16/MyPad-School-Login-1.0.16-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.16/MyPad-School-Login-Workshop-v1.0.16-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.16/MyPad-School-Login-Workshop-v1.0.16-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.16-docs-r1-publication.json)
 
 ## 欄寬隨欄名自動調整
 
@@ -10,7 +10,7 @@
 2. 點欄名右側的「⋯」選「修改名稱」，試改成「結構化提示詞」或「各組討論結果與課堂心得分享」。
 3. 左右滑動看板或按底部箭頭逐欄移動。鍵盤可用 Page Up 和 Page Down。若單欄比視窗寬，可分段捲動到欄尾。
 
-長貼文與分組提示會留在欄內。其他版面、看板網址、教材及權限設定維持不變。
+這次修正窄螢幕放大至 150% 時的翻頁距離，欄位放得下時，按一次即可對準下一欄。長貼文與分組提示會留在欄內。其他版面、看板網址、教材及權限設定維持不變。
 
 [霧藍版第 16 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html#16) · [墨綠版第 16 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html#16)　可切換「自動欄寬」與「增加欄位」兩張示範圖。
 
@@ -40,7 +40,7 @@ Chromium 與 WebKit 在 320、390、768、1180 像素視窗使用兩種欄寬、
 
 本次略過真人學生跨裝置測試，未覆蓋授課主機，未重新部署登入服務。
 
-[安裝前驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.15-validation.json) · [公開下載及線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.15-docs-r1-publication.json)
+[安裝前驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.16-validation.json) · [公開下載及線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.16-docs-r1-publication.json)
 
 ## 在哪裡可以看到版權宣告
 
@@ -52,9 +52,9 @@ Chromium 與 WebKit 在 320、390、768、1180 像素視窗使用兩種欄寬、
 
 ## 2026 年 12 月 18 日更新與回歸驗收
 
-在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後停止看板，從「資料與版本」開啟資料夾並另存完整備份，再按「安裝更新」。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.15、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
+在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後停止看板，從「資料與版本」開啟資料夾並另存完整備份，再按「安裝更新」。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.16、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
 
-[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.15-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.15-docs-r1-publication.json)
+[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.16-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.16-docs-r1-publication.json)
 
 桌面、網頁看板與設定選單共用 desktop/index.html 署名。tools/patch-board.mjs 建置時匯入署名。desktop/ui.js 與 desktop/main.mjs 將桌面聯絡動作限定於製作者信箱。測試時核對短視窗與平板、手機直橫向，確定捲動到底仍可操作最後一個按鈕，版權宣告不遮住帳號或設定。
 
@@ -68,7 +68,7 @@ Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載�
 
 ## 以下為 v1.0.10 及更早版本的歷史紀錄
 
-舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.15 的驗收檔為準。
+舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.16 的驗收檔為準。
 
 ## 文件修訂 3｜四版維護與追加驗收
 
@@ -224,7 +224,7 @@ Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載�
 
 [分組、移除與還原操作](https://github.com/coollinyoung/pcps-mypad-standalone/blob/main/docs/TEST-STUDENTS.md) · [原正式發布驗收](https://github.com/coollinyoung/pcps-mypad-standalone/blob/main/docs/releases/v1.0.29-publication.json) · [文件同步核對](https://github.com/coollinyoung/pcps-mypad-standalone/blob/main/docs/releases/v1.0.29-docs-r3-handoff.json)
 
-## 本版操作與維護
+## v1.0.9 歷史操作與維護
 
 按「測試學生」再選「測試學生分組」，獨立的 12 位測試學生可手動、依序或亂數分組。按「選擇測試學生」試用，再按「返回授課教師」。練習只留在目前分頁。教師可從「班級與資料」的學生總表按「移除」並確認，取消該生在此看板的資格與分組，保留帳號、作品及其他看板。在「已移除的學生」按「還原」後請重新分組。 [操作說明](TEST-STUDENTS.md)
 
@@ -265,13 +265,13 @@ ADE81DC4B0248FC61395E3C4C22B6040691646EC902272F40A32937FBEFABC2B  MyPad-Workshop
 
 看板來源固定在 v1.0.44。維護分組時請同步核對 tools/board-groups.patch、tools/prepare-board.mjs 和 pilot-test/auto-groups.test.mjs。
 
-## 本版發布前驗收
+## v1.0.9 歷史驗收
 
 共用登入、看板與桌面版分別執行 npm test、npm run test:board 與 npm run test:windows。分別通過 16、30、43 項。公開下載與線上更新結果見本次 Release 追加驗收。
 
 新版 HTML 共 53 頁，PowerPoint 共 15 頁，含測試學生分組及移除、還原實作。學生真人跨裝置測試略過，未重做真人登入。海山版等待校方補齊權限。
 
-## 公開下載與線上更新
+## v1.0.9 公開下載與線上更新
 
 [查看本版 Release 的公開回讀及線上更新實測紀錄](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.9)。公開後的結果記在這個固定網址，與整包校驗碼一樣獨立保存。更新器使用 GitHub 最新正式版、既有檔名及 SHA-256。請分別核對原有五個附件及各次文件修訂的 ZIP 和校驗檔、ZIP 內部清單，以及舊版交付安裝器和新版讀取原隔離資料的結果。切勿直接覆蓋任課教師的主機做測試。
 

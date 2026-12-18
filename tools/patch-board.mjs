@@ -380,16 +380,20 @@ export function patch(dir) {
       `  const step = (direction = 1) => {
     // 欄寬隨標題改變。依畫面上的欄首移動，已包含看板縮放和欄距。
     if (board.dataset.layout === 'columns') {
-      const inset = parseFloat(getComputedStyle(board).paddingLeft);
+      const style = getComputedStyle(board);
+      const inset = parseFloat(style.paddingLeft);
       const start = board.getBoundingClientRect().left + inset;
-      // 超長欄名分段捲動，避免跳過目前畫面外的內容。
-      let distance = Math.max(1, board.clientWidth - 2 * inset);
+      const available = Math.max(1, board.clientWidth - inset - parseFloat(style.paddingRight));
+      let distance = Infinity;
       for (const column of board.children) {
         if (!column.matches('.column, .add-column-slot')) continue;
         const offset = (column.getBoundingClientRect().left - start) * direction;
         if (offset > 1) distance = Math.min(distance, offset);
       }
-      return distance;
+      // 欄位放得下就跳到下一個欄首，欄距與像素取整不應多佔一次翻頁。
+      // 只有超寬欄位需要分段捲動，避免跳過畫面外的內容。
+      const gap = parseFloat(style.columnGap) || 0;
+      return distance <= available + gap + 1 ? distance : available;
     }`,
     ],
     ["board.scrollLeft -= step();", "board.scrollLeft -= step(-1);"],

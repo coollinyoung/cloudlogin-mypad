@@ -1260,6 +1260,20 @@ for (const engine of [chromium, webkit]) {
     assert.ok(Math.abs((await left())[2] - start) <= 1);
     await page.click("#boardScrollLeft");
     assert.ok(Math.abs((await left())[1] - start) <= 1);
+    const track = page.locator("#boardScrollTrack");
+    // 150% 時第一欄仍放得下，但加上欄距已超過兩側留白之間的寬度。
+    await page.setViewportSize({ width: 390, height: 820 });
+    const zoom = (percent) => page.locator("#boardZoomSlider").evaluate((slider, value) => {
+      slider.value = value;
+      slider.dispatchEvent(new Event("input"));
+    }, percent);
+    await zoom(150);
+    await track.press("Home");
+    await track.press("PageDown");
+    assert.ok(Math.abs((await left())[1] - start) <= 1);
+    await track.press("PageUp");
+    assert.ok(Math.abs((await left())[0] - start) <= 1);
+    await zoom(100);
     await rename("小組");
     assert.equal(await width(), 230);
     setWidth("wide", standard.board.appearance.revision);
