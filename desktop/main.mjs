@@ -225,6 +225,7 @@ async function run() {
     busy = true;
     try {
       if (cmd === "updateInstall") return await updates.run(cmd);
+      if (cmd === "updateFolder") return await updates.openFolder(shell);
       if (["roleList", "roleAssign", "roleSchedule"].includes(cmd))
         return host.roles(cmd, ip);
       if (cmd === "scan")

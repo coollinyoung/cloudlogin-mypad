@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, readFile, stat, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { desktopUpdates, selectRelease } from "../desktop/updates.mjs";
@@ -103,6 +103,55 @@ async function fixture(t) {
   };
   return opts;
 }
+test("Open an empty updates folder offline and ignore incomplete or unrelated downloads", async (t) => {
+  const opts = await fixture(t);
+  opts.directory = path.join(opts.directory, "updates");
+  opts.request = () => assert.fail("folder access must be local");
+  const u = desktopUpdates(opts);
+  const opened = [];
+  const shell = {
+    openPath: async (dir) => {
+      assert.ok((await stat(dir)).isDirectory());
+      opened.push(dir);
+      return "";
+    },
+  };
+  await u.openFolder(shell);
+  const folder = path.join(opts.directory, "b".repeat(64));
+  await mkdir(folder);
+  const name = metadata().assets[0].name;
+  await writeFile(path.join(folder, name + ".partial"), bytes);
+  await writeFile(path.join(folder, name), "");
+  await writeFile(path.join(folder, "other.exe"), bytes);
+  await writeFile(path.join(opts.directory, name), bytes);
+  await u.openFolder(shell);
+  assert.deepEqual(opened, [opts.directory, opts.directory]);
+  await assert.rejects(u.openFolder({ openPath: async () => "denied" }), /無法開啟下載資料夾/);
+  await u.openFolder(shell);
+  assert.equal(opened.length, 3);
+});
+test("Reveal the verified installer, or the most recent download after restart, without authorizing installation", async (t) => {
+  const opts = await fixture(t);
+  const u = desktopUpdates(opts);
+  await u.run("updateCheck");
+  await u.run("updateDownload");
+  const asset = metadata().assets[0];
+  const verified = path.join(opts.directory, asset.digest.slice(7), asset.name);
+  const other = path.join(opts.directory, "c".repeat(64), metadata("1.0.9").assets[0].name);
+  await mkdir(path.dirname(other));
+  await writeFile(other, bytes);
+  await utimes(verified, 1, 1);
+  const selected = [];
+  const shell = { showItemInFolder: (file) => selected.push(file) };
+  await u.openFolder(shell);
+  const restarted = desktopUpdates({ ...opts, current: "1.0.10" });
+  assert.equal((await restarted.run("updateCheck")).state, "current");
+  await restarted.openFolder(shell);
+  await assert.rejects(restarted.run("updateInstall"), /先檢查/);
+  await rm(other);
+  await restarted.openFolder(shell);
+  assert.deepEqual(selected, [verified, other, verified]);
+});
 test("Download while teaching, reuse verified installer after restart, defer or confirm launch only when idle", async (t) => {
   const opts = await fixture(t);
   let live = true,

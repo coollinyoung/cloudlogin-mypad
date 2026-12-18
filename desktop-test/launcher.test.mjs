@@ -151,7 +151,7 @@ for (const engine of [
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
         firstTeacher: true,
-        version: "1.0.16",
+        version: "1.0.17",
         expiry: Date.now() + 86400000,
         until: Date.now() + 600000,
         name: "MyPad School CA DEMO",
@@ -225,7 +225,7 @@ for (const engine of [
         }
         if (cmd === "scan")
           return {
-            launcherVersion: "1.0.16",
+            launcherVersion: "1.0.17",
             registered: true,
             school: "示範學校",
             label: "自然教室",
@@ -244,6 +244,10 @@ for (const engine of [
           return { trusted, opened: cmd === "openBoard" && trusted };
         if (cmd === "inventory") return { boardCount: 4, hasData: true };
         if (cmd === "updateCheck") return updateResult;
+        if (cmd === "updateFolder") {
+          assert.equal(row, undefined);
+          return {};
+        }
         if (cmd === "updateDownload")
           return { state: "ready", version: "1.1.0" };
         if (cmd === "updateInstall")
@@ -460,8 +464,17 @@ for (const engine of [
       await page.click("#dataCheck");
       await page.waitForSelector("#updateCheck:enabled");
       assert.match(await page.innerText("#updateStatus"), /尚無公開/);
-      assert.equal(await page.innerText("#installedVersion"), "v1.0.16");
+      assert.equal(await page.innerText("#installedVersion"), "v1.0.17");
       assert.ok(await page.isHidden("#updateDownload"));
+      await layout();
+      const folder = page.getByRole("button", { name: "開啟下載資料夾", exact: true });
+      updateResult = { state: "current", version: data.version };
+      await page.click("#updateCheck");
+      await page.waitForSelector("#updateCheck:enabled");
+      await folder.click();
+      await page.waitForSelector("#updateFolder:enabled");
+      assert.match(await page.innerText("#updateStatus"), /目前已是最新/);
+      assert.equal(calls.filter((cmd) => cmd === "updateFolder").length, 1);
       await layout();
       if (engine === "webkit")
         await page.screenshot({ path: "results/updates.png" });
@@ -476,6 +489,10 @@ for (const engine of [
       await layout();
       await page.click("#updateDownload");
       await page.waitForSelector("#updateInstall:visible");
+      await folder.click();
+      await page.waitForSelector("#updateFolder:enabled");
+      assert.equal(calls.filter((cmd) => cmd === "updateFolder").length, 2);
+      assert.match(await page.innerText("#updateStatus"), /已下載並核對/);
       assert.ok(await page.isDisabled("#updateInstall"));
       assert.ok(!calls.includes("stop"));
       await layout();

@@ -539,6 +539,7 @@ for (const cmd of [
   "trust",
   "inventory",
   "openData",
+  "updateFolder",
   "openWorkshop",
   "start",
   "stop",

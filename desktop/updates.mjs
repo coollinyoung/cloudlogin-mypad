@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 const repo = "coollinyoung/cloudlogin-mypad";
@@ -93,6 +93,38 @@ export function desktopUpdates({
   let target, file, task;
   const cachePath = (release) =>
     path.join(directory, release.sha, release.name);
+  async function findInstaller() {
+    // 只看快取內的雜湊子目錄。離線或已升級時，仍能找到上次下載的安裝檔。
+    let recent;
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory() || !/^[a-f0-9]{64}$/.test(entry.name)) continue;
+      const folder = path.join(directory, entry.name);
+      for (const name of await readdir(folder)) {
+        if (!/^MyPad-School-Login-Setup-\d+\.\d+\.\d+-x64\.exe$/.test(name))
+          continue;
+        const candidate = path.join(folder, name);
+        const info = await lstat(candidate).catch(() => null);
+        if (!info?.isFile() || !info.size) continue;
+        if (candidate === file) return candidate;
+        if (!recent || info.mtimeMs > recent.time)
+          recent = { path: candidate, time: info.mtimeMs };
+      }
+    }
+    return recent?.path;
+  }
+  async function openFolder(shell) {
+    // 只在檔案總管中選取，不將歷史檔案設為可安裝，也不接受畫面指定路徑。
+    try {
+      await mkdir(directory, { recursive: true });
+      if (!(await lstat(directory)).isDirectory()) throw Error();
+      const installer = await findInstaller();
+      if (installer) shell.showItemInFolder(installer);
+      else if (await shell.openPath(directory)) throw Error();
+      return {};
+    } catch {
+      throw Error("無法開啟下載資料夾，請確認 Windows 資料夾權限後再試。");
+    }
+  }
   async function download(signal) {
     // 接收途中與驗證完成的檔案要分開，避免中斷時留下看似可執行的半份安裝程式。
     const res = await request(target.url, {
@@ -198,5 +230,5 @@ export function desktopUpdates({
       task = undefined;
     }
   }
-  return { run, cancel: () => task?.abort() };
+  return { run, openFolder, cancel: () => task?.abort() };
 }
