@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.23",
+  "documentationRevision": 1,
+  "tests": 123,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.23",
+    "exe": "MyPad-School-Login-Setup-1.0.23-x64.exe",
+    "bytes": 152972279,
+    "sha256": "f2f13a0b508a6cbeac5cb17b9e43dc855121e3c7e551c525b13390997b42814d",
+    "appAsar": "024d117fdb92cfea8812f07e474ba283ab15aa2bf69c602a805f5665e55d1ad5",
+    "embeddedDeck": "090c8b588431fedd6f96106556073c115adc96397461d166f206a3199ee0959d",
+    "credits": 3
+  },
+  "checks": "123 項自動測試通過。Windows 安裝檔解開後核對 80 個檔案。在隔離看板用 Chrome 測試畫筆、連續步驟、跨欄箭頭、六款圖章、復原重做、保存重載及模擬觸控筆和手指分流。權限測試含拒絕學生寫入、撤銷協同教師、隱藏筆跡與舊版號衝突。課程 ZIP 測試包含新舊格式、編號與貼文重新定位。未使用實體 iPad、真人學生或正式教室。另用獨立師生工作階段測試顯示、隱藏及再次顯示，並實際匯出與還原含筆跡和權限的本機 ZIP。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}

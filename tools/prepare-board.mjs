@@ -106,6 +106,9 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(f, readFileSync(f,"utf8").replaceAll("\r\n","\n"));
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-media.patch"], {cwd: root, stdio:"inherit"});
+  // 固定來源依序套用影音及電子白板補丁，重新建置不會遺失畫筆。
+  for (const name of ["wall-ink-client.js","wall-ink.js"]) rmSync(path.join(dir,"src/web",name),{force:true});
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-ink.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
