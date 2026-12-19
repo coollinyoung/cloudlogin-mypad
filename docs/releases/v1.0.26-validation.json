@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.26",
+  "documentationRevision": 1,
+  "tests": 131,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.26",
+    "exe": "MyPad-School-Login-Setup-1.0.26-x64.exe",
+    "bytes": 152927641,
+    "sha256": "54d5e0bcd1dcfeb8b69f4f4b90a0637c03c1f7bd41b9b5215d4c7c7b3795623a",
+    "appAsar": "6834963658e6c3ea3d157793ecef5ccfe0b1703f0e8d3be511f48c03235f4d7c",
+    "embeddedDeck": "e1e718df8b80005172beca31cce950afe69afa8b14dbbe2465a7b37d64ec97ee",
+    "credits": 3
+  },
+  "checks": "131 項自動測試通過。解開 Windows 安裝檔後核對 80 個檔案。隔離教室中以兩位同組模擬成員同時書寫，步驟依序編號，其他組唯讀。關閉共作後可點貼文放大唯讀，已開啟的作品同步隱藏工具，禁止修改。重新開啟後作品保留，仍依原權限書寫。課程 ZIP 匯入後筆跡仍在，新班級由授課教師重新指定共作範圍。另以本機完整 ZIP 匯出並還原，核對欄位分組、共作權限、畫幅和筆跡。iPad 尺寸 WebKit 模擬觸控驗證通過。未使用實體 iPad、真人學生或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}
