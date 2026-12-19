@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { rmSync, mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { version, productName } from "../pilot/product.mjs";
 import { fileURLToPath } from "node:url";
@@ -98,6 +98,14 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(path.join(dir, "src/web", name), readFileSync(path.join(root, "pilot", name)));
   const { patch } = await import("./patch-board.mjs");
   patch(dir);
+  for (const name of ["media-source.js","media-client.js","media-policy.js"]) rmSync(path.join(dir,"src/web",name),{force:true});
+  // 以此版登入及權限補丁完成後的程式為準，勿直接修改建置副本。
+  // 來源封存可能使用 CRLF，套用差異前只統一這些建置副本的換行。
+  for (const name of ["server/boards.mjs","server/server.mjs","server/database.mjs","web/Index.html","web/client.js","web/copying.js","web/core.js","web/course-archive.js","web/course-package.js","web/feature-settings.js","web/post-viewer.js","web/share-client.js","web/styles.css","web/transfer-client.js"]) {
+    const f=path.join(dir,"src",name);
+    writeFileSync(f, readFileSync(f,"utf8").replaceAll("\r\n","\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-media.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

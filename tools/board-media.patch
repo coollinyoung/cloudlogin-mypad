@@ -1,0 +1,953 @@
+diff --git a/src/server/boards.mjs b/src/server/boards.mjs
+index b10deae..15a5d5c 100644
+--- a/src/server/boards.mjs
++++ b/src/server/boards.mjs
+@@ -10,6 +10,7 @@ import { randomInt } from "node:crypto";
+ import { validClassCode } from "../web/class-code.js";
+ import { TeacherCourses, TRANSFER_CALLS } from "./teacher-course.mjs";
+ 
++export const mediaStream = Symbol("media-stream");
+ export const CHUNK = 4 * 1024 * 1024;
+ const now = () => new Date().toISOString();
+ import { roleLabel } from "../../../../pilot/roles.mjs";
+@@ -413,6 +414,12 @@ export class BoardService {
+       this.store.put("management", input.operationId, { sig, result });
+       return result;
+     }
++    if(name===mediaStream) return this.readAsset(row,identity,name,args);
++    if(name==='manageBoardStorage') {
++      const result=C.manageStorage(b,identity,input);
++      if(input?.remove)this.store.saveBoard(row);
++      return result;
++    }
+     if (name === "getShareInfo") {
+       C.requireMember(b, identity);
+       const share = { url: this.url(this.store.setting("shareOrigin") || origin, id) };
+@@ -759,6 +766,7 @@ export class BoardService {
+     this.checkUpload(row, identity, source);
+     b.assets ??= [];
+     const prior = b.assets.find((a) => a.id === meta.id);
++    C.checkMedia(b,identity,meta,!prior);
+     if (prior) {
+       if (prior.ownerSub !== identity.sub || prior.fingerprint !== fingerprint)
+         fail("FILE_CONFLICT", "檔案識別碼或內容不同");
+@@ -792,6 +800,7 @@ export class BoardService {
+   saveAsset(row, identity, input, bytes, source = "upload") {
+     const meta = C.fileMetadata({ ...input, size: bytes.length });
+     if (source === "background") C.validateBackground(meta, bytes);
++    C.checkHeader(meta,bytes);
+     const fingerprint = hash(JSON.stringify([meta, hash(bytes), source]));
+     const asset = this.reserveAsset(row, identity, meta, source, fingerprint);
+     if (asset.status !== "ready") {
+@@ -826,6 +835,7 @@ export class BoardService {
+     if (!a || a.ownerSub !== identity.sub)
+       fail("FORBIDDEN", "無法寫入這份附件");
+     this.checkUpload(row, identity, a.source);
++    C.checkMedia(row.data,identity,a);
+     if (a.status === "ready") return this.progress(a);
+     if (
+       !Number.isSafeInteger(input.offset) ||
+@@ -834,6 +844,7 @@ export class BoardService {
+     )
+       fail("INVALID_FILE", "附件區塊位移不正確");
+     const bytes = bytes64(input.base64, CHUNK);
++    if (!input.offset) C.checkHeader(a,bytes);
+     if (input.offset + bytes.length < a.size && bytes.length % 262144)
+       fail("INVALID_FILE", "附件區塊大小不正確");
+     const r = this.store.appendFile(
+@@ -886,6 +897,8 @@ export class BoardService {
+     const meta = this.store.file(asset.fileId);
+     if (!meta || meta.size !== asset.size)
+       fail("INVALID_FILE", "附件資料不完整");
++    C.readMedia(b,identity,asset,name===mediaStream);
++    if(name===mediaStream) return {path:this.store.filePath(asset.fileId),type:C.mediaType(asset)};
+     if (name === "getAttachment") {
+       if (meta.size > 5 * 1024 * 1024)
+         return {
+diff --git a/src/server/database.mjs b/src/server/database.mjs
+index 83bd052..1580156 100644
+--- a/src/server/database.mjs
++++ b/src/server/database.mjs
+@@ -25,8 +25,8 @@ export const randomId = () => randomBytes(32).toString("hex");
+ export const hash = (value) => createHash("sha256").update(value).digest("hex");
+ export const md5 = (value) => createHash("md5").update(value).digest("hex");
+ /** 固定 1 MiB 緩衝區核對檔案，避免備份大型附件時把整份檔案載入記憶體。 */
+-export function fileHash(file) {
+-  const digest = createHash("sha256"),
++export function fileHash(file,algorithm="sha256") {
++  const digest = createHash(algorithm),
+     buffer = Buffer.allocUnsafe(1024 * 1024);
+   const fd = openSync(file, "r");
+   try {
+@@ -202,10 +202,18 @@ export class Store {
+     return id;
+   }
+   copyFile(id) {
+-    const bytes = this.readFile(id),
+-      source = this.file(id);
+-    if (hash(bytes) !== source.sha256) throw Error("來源附件校驗失敗");
+-    return this.saveFile(bytes);
++    const source=this.file(id),next=randomId(),target=this.filePath(next);
++    copyFileSync(this.filePath(id),target);
++    if(fileHash(target)!==source.sha256)throw Error('來源附件校驗失敗');
++    this.db.prepare("INSERT INTO files VALUES (?,?,?)").run(next,source.size,source.sha256);
++    return next;
++  }
++  // 重送只讀原來的一個區塊，不將整個影音讀進記憶體。
++  block(file,offset,length){
++    const fd=openSync(file,"r"), bytes=Buffer.alloc(length);
++    try{ if(readSync(fd,bytes,0,length,offset)!==length)throw Error('附件長度不符'); return bytes; }
++    finally{closeSync(fd)}
++
+   }
+   /** 續傳以資料庫記錄的 offset 為準。已收到的區塊必須逐位元相同才接受重送。 */
+   appendFile(id, offset, bytes, expectedOffset, size, checksum) {
+@@ -214,25 +222,15 @@ export class Store {
+     // 不把「已移動檔案但尚未記錄完成」誤判成空的新檔，避免截斷最後一段。
+     const complete = this.filePath(id);
+     if (existsSync(complete)) {
+-      const all = readFileSync(complete);
+-      if (
+-        all.length !== size ||
+-        md5(all) !== checksum ||
+-        !all.subarray(offset, offset + bytes.length).equals(bytes)
+-      )
+-        throw Error("已保存附件校驗失敗");
+-      this.db
+-        .prepare(
+-          "INSERT INTO files VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET size=excluded.size,sha256=excluded.sha256",
+-        )
+-        .run(id, size, hash(all));
+-      return { offset: size, done: true };
++      if(statSync(complete).size!==size || fileHash(complete,'md5')!==checksum ||
++         !this.block(complete,offset,bytes.length).equals(bytes))throw Error("已保存附件校驗失敗");
++      this.db.prepare("INSERT INTO files VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET size=excluded.size,sha256=excluded.sha256")
++        .run(id,size,fileHash(complete));
++      return {offset:size,done:true};
++
+     }
+     if (offset < expectedOffset) {
+-      const previous = readFileSync(dest).subarray(
+-        offset,
+-        offset + bytes.length,
+-      );
++      const previous = this.block(dest,offset,bytes.length);
+       if (!previous.equals(bytes) || offset + bytes.length > expectedOffset)
+         throw Error("重送區塊內容不同");
+       return { offset: expectedOffset, done: false };
+@@ -252,9 +250,12 @@ export class Store {
+     }
+     const next = offset + bytes.length;
+     if (next === size) {
+-      const all = readFileSync(dest).subarray(0, size);
+-      if (md5(all) !== checksum) throw Error("附件校驗失敗，請重新上傳");
+-      this.saveFile(all, id);
++      if(statSync(dest).size!==size || fileHash(dest,'md5')!==checksum)
++        throw Error("附件校驗失敗，請重新上傳");
++      const sha=fileHash(dest);
++      renameSync(dest,complete);
++      this.db.prepare("INSERT INTO files VALUES (?,?,?)").run(id,size,sha);
++
+     }
+     return { offset: next, done: next === size };
+   }
+diff --git a/src/server/server.mjs b/src/server/server.mjs
+index 0013ce1..7d5d59b 100644
+--- a/src/server/server.mjs
++++ b/src/server/server.mjs
+@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
+ import path from "node:path";
+ import { Store, hash } from "./database.mjs";
+ import { LinkPreviews } from "./link-preview.mjs";
+-import { BoardService } from "./boards.mjs";
++import { BoardService, mediaStream } from "./boards.mjs";
+ import { Authentication } from "./auth.mjs";
+ import { TeacherDrive } from "./teacher-drive.mjs";
+ import { Presentations, PRESENTATION_CALLS } from "./presentations.mjs";
+@@ -146,6 +146,19 @@ export async function startServer({
+       errorReply(res, e);
+     }
+   });
++  // 串流僅接受同源登入 Cookie。每次 Range 都重新驗證看板、貼文可見性及附件歸屬。
++  app.get("/api/media/:post/:asset",(req,res)=>{
++    try{
++      const identity=auth.session(sessionCookie(req)).identity;
++      if(req.get("Origin") && req.get("Origin")!==req.mypadOrigin)throw Error();
++      const file=boards.call(String(req.query.board||""),mediaStream,[req.params.post,req.params.asset],identity,req.mypadOrigin);
++      res.set("Cross-Origin-Resource-Policy","same-origin").type(file.type);
++      res.sendFile(file.path,{acceptRanges:true,cacheControl:false,dotfiles:"allow"},error=>{
++        if(error&&!res.headersSent)res.status(error.status===416?416:404).end();
++      });
++    }catch{res.status(403).end()}
++  });
++
+   app.use("/api", express.json({ limit: "12mb", strict: true }));
+   aiEndpoint(app, boards, store, errorReply);
+   app.post("/api/rpc", async (req, res) => {
+diff --git a/src/web/Index.html b/src/web/Index.html
+index c340734..7ff0d3b 100644
+--- a/src/web/Index.html
++++ b/src/web/Index.html
+@@ -621,9 +621,9 @@
+             <section id="menuSettings" hidden>
+               <h3 class="settings-page-title">功能開關</h3>
+               <p class="drawer-hint">
+-                點選開關即可保存。除「學生投稿」外，關閉後老師與學生都暫停使用該功能；原有作品與紀錄保留。
++                點選開關即可保存。影音開關依身分生效。暫停檔案上傳會一併停止新增影音，原有作品與紀錄保留。
+               </p>
+-              <div id="featureSettingsList"></div>
++              <section class="mp-storage" id="mediaStorage" hidden></section><div id="featureSettingsList"></div>
+               <p
+                 id="settingStatus"
+                 class="drawer-setting-status"
+@@ -898,7 +898,7 @@
+             aria-label="貼文工具"
+           >
+             <button id="driveMaterialTool" type="button" data-icon="drive" hidden>Drive 教材</button>
+-            <button id="uploadTool" type="button" data-icon="upload">
++            <button id="mediaTool" type="button" data-icon="media">影音檔案</button><button id="uploadTool" type="button" data-icon="upload">
+               上傳檔案</button
+             ><button
+               id="albumTool"
+@@ -935,7 +935,7 @@
+             ></button>
+             <p class="help">點縮圖繼續編輯；發布貼文時一起保存白板。</p>
+           </div>
+-          <input id="fileInput" type="file" multiple hidden /><input
++          <input id="mediaInput" type="file" multiple hidden accept=".mp4,.mp3,video/mp4,audio/mpeg"><input id="fileInput" type="file" multiple hidden /><input
+             id="albumInput"
+             type="file"
+             multiple
+@@ -1023,7 +1023,7 @@
+             placeholder="寫點天馬行空的內容…"
+           ></textarea>
+           <p id="saveStatus" class="hint save-status" role="status">
+-            每篇最多 20 個附件或連結；單檔 100 MB、合計 1 GB。
++            每篇最多 20 個附件或連結；影音單檔 1 GB、其他單檔 100 MB，每篇合計 1 GB，看板 3 GB。
+           </p>
+           <button id="reloadEdit" type="button" class="quiet small" hidden>
+             載入最新內容
+@@ -1553,8 +1553,7 @@
+         </button>
+       </div>
+       <p class="hint">
+-        每個檔案最多 100 MB，分享包內附件與背景合計最多 1
+-        GB。大型課程建議使用電腦操作，請保持此視窗開啟。中斷後重新選擇同一個分享包與名稱，即可接續匯入。
++        影音單檔 1 GB，其他檔案 100 MB，附件與背景合計最多 3 GB。大型課程建議使用電腦操作，請保持此視窗開啟。中斷後重新選擇同一個分享包與名稱，即可接續匯入。
+       </p>
+       <p id="courseStatus" role="status" aria-live="polite"></p>
+       <a id="courseDownload" class="share-download" hidden>下載課程分享包</a
+@@ -1608,7 +1607,7 @@
+         <button id="teacherCourseImportStart" type="button" disabled>3. 確認匯入為我的看板</button>
+         <button id="teacherCourseCancelPending" type="button" class="secondary" hidden>取消未完成匯入</button>
+       </div>
+-      <p class="hint">單檔最多 100 MB，附件合計最多 1 GB。請使用電腦並保持視窗開啟；中斷後選回同一個 ZIP 與名稱可接續。</p>
++      <p class="hint">影音單檔 1 GB、其他單檔 100 MB，附件合計最多 3 GB。請使用電腦並保持視窗開啟；中斷後選回同一個 ZIP 與名稱可接續。</p>
+       <p id="teacherCourseStatus" role="status" aria-live="polite"></p>
+       <a id="teacherCourseDownload" class="share-download" hidden>下載完整課程 ZIP</a>
+       <a id="teacherCourseOpen" class="share-download" target="_top" hidden>開啟匯入的課程</a>
+@@ -2642,7 +2641,7 @@
+           </div>
+           <div id="postViewerStage" class="post-viewer-stage">
+             <img id="postViewerImage" alt="" hidden />
+-            <div id="postViewerVideo" class="post-viewer-video" hidden>
++            <div id="viewerMediaFile" hidden></div><div id="postViewerVideo" class="post-viewer-video" hidden>
+               <div id="postViewerVideoFrame" class="youtube-player-frame"></div>
+               <p class="youtube-player-note">
+                 點播放器的播放鍵開始觀看。若影片無法內嵌播放，可<a
+diff --git a/src/web/client.js b/src/web/client.js
+index 9ab840a..3eb4063 100644
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1,3 +1,5 @@
++import {mediaType,MEDIA_BYTES} from './media-policy.js';
++import {allowed,storagePanel,playback,checkSelection,player,createPoster} from './media-client.js';
+ import { createStudentLab } from './student-lab.js';
+ import { setupStudentLab } from './student-lab-client.js';
+ import { setupPinEditor, setupBoardMap } from './map-client.js';
+@@ -304,6 +306,8 @@ function saveDraft() {
+  * syncComposerFeatures：依老師功能開關更新編輯器可用的投稿工具。
+  */
+ function syncComposerFeatures() {
++  $('mediaTool').hidden=!allowed(state.board,'upload');
++  $('mediaTool').disabled=state.busy||!enabledFeature(state.board,'uploads')||!allowed(state.board,'upload');
+   const disabled = (key) => state.busy || !enabledFeature(state.board, key);
+   for (const [key, ids] of Object.entries({
+     uploads: [
+@@ -931,6 +935,7 @@ async function fileURL(post, a, progress = () => {}) {
+  * download：觸發瀏覽器下載附件並管理暫存資源。
+  */
+ async function download(post, a, button) {
++  if(mediaType(a)&&!allowed(state.board,'download'))return;
+   const label = button.textContent;
+   button.disabled = true;
+   try {
+@@ -1068,6 +1073,7 @@ function renderDeletedBoard() {
+  * render — 將目前可見看板快照重建成畫面，協調角色、卡片、欄位及功能模組。此函式不應自行改變服務端權限或把渲染當作已保存。
+  */
+ function render(force = false) {
++  storagePanel(state.board,api,state,refresh);
+   teacherDriveUI.sync();
+   if (homeUI.active) return;
+   syncStudentView();
+@@ -1245,6 +1251,11 @@ function render(force = false) {
+           const wrap = el("div", "card-attachment"),
+             button = el("button", "", "↓ " + a.name);
+           wrap.dataset.attachmentId = a.id;
++          if(mediaType(a)){
++            const box=playback(api,state,boardId,p,a); box.dataset.attachmentId=a.id;
++            if(allowed(b,'download')){ button.title='下載影音';button.onclick=()=>download(p,a,button);box.append(button); }
++            card.append(box);return;
++          }
+           if (!/^image\/(png|jpeg|webp|gif)$/.test(a.mime))
+             wrap.append(previewUI.attachment(p, a));
+           button.title = "下載附件";
+@@ -1569,7 +1580,7 @@ function openEditor(section, post, point) {
+   renderReviewMode();
+   $("editorOverlay").hidden = false;
+   hint(
+-    "每篇最多 20 項；單檔 100 MB、合計 1 GB。尚未上傳的照片在重載頁面後須重新選取。",
++    "每篇最多 20 項；MP4、MP3 單檔 1 GB，其他 100 MB，每篇合計 1 GB，看板 3 GB。尚未上傳的照片在重載頁面後須重新選取。",
+   );
+   panel(null);
+   renderAttachments();
+@@ -1609,7 +1620,9 @@ function renderAttachments() {
+         "attachment-item" +
+           (photo && state.photoLayout === "album" ? " album-edit-item" : ""),
+       );
+-    if (a.preview) {
++    if (mediaType(a) && a.preview) item.append(player(a,null,true));
++    else if(mediaType(a) && a.remote && state.editingPostId) item.append(playback(api,state,boardId,{id:state.editingPostId},a));
++    else if (a.preview) {
+       const img = el("img");
+       img.src = a.preview;
+       img.alt = a.name;
+@@ -1705,7 +1718,7 @@ function canAdd(size = 0, mime, kind = "file") {
+         ? `相片集的照片、檔案與連結合計最多 ${MAX_ALBUM_ITEMS} 項。`
+         : "每篇最多 20 個附件或連結。",
+     );
+-  if (size > MAX_FILE_BYTES) throw Error("單一檔案最多 100 MB。");
++  if(size > (mediaType({mime})?MEDIA_BYTES:MAX_FILE_BYTES)) throw Error('MP4、MP3 單檔上限 1 GB，其他檔案 100 MB。');
+   const issue = attachmentProblem(
+     [...state.attachments, { size, mime: mime ?? "image/jpeg", kind }],
+     state.photoLayout,
+@@ -1787,17 +1800,19 @@ async function addFiles(files, source = "upload") {
+         if (!current()) return;
+       }
+       if (!file.size) throw { message: "不能加入空白檔案。" };
+-      canAdd(file.size, file.type);
++      const mime=checkSelection(file,state);
++      canAdd(file.size,mime);
+       const a = {
+         kind: "file",
+         id: id(),
+         file,
+         name: file.name,
+         size: file.size,
+-        mime: file.type || "application/octet-stream",
++        mime: mime || "application/octet-stream",
+         source,
+       };
+-      if (/^image\/(png|jpeg|webp|gif)$/.test(file.type))
++      if(mediaType(a)){ a.preview=URL.createObjectURL(file);createPoster(a); }
++      else if (/^image\/(png|jpeg|webp|gif)$/.test(file.type))
+         a.preview = URL.createObjectURL(file);
+       state.attachments.push(a);
+     }
+@@ -1996,6 +2011,7 @@ async function capturePhoto() {
+   }
+ }
+ const icons = {
++  media: '<path d="M5 3v18l16-9z"/>',
+   sticky: '<path d="M3 3h18v12l-6 6H3zM15 21v-6h6M7 8h10M7 12h6"/>',
+   album:
+     '<rect x="3" y="3" width="15" height="15" rx="2"/><path d="m3 14 4-4 4 4 3-3 4 4M7 21h14V7"/><circle cx="13" cy="7" r="1"/>',
+@@ -2232,6 +2248,12 @@ $("albumLayout").onchange = () => {
+   changed();
+   renderAttachments();
+ };
++$('mediaTool').onclick=()=>{panel(null);$('mediaInput').click()};
++$('mediaInput').onchange=e=>{
++  const files=[...e.target.files];e.target.value='';
++  if(files.some(f=>!mediaType(f)))return hint('請選擇 MP4 影片或 MP3 音訊。');
++  addFiles(files);
++};
+ $("uploadTool").onclick = () => {
+   panel(null);
+   $("fileInput").click();
+@@ -2925,6 +2947,7 @@ const teacherDriveUI = setupTeacherDrive({
+   },
+ });
+ const postViewerUI = setupPostViewer({
++  mediaPlayer:(p,a)=>playback(api,state,boardId,p,a),
+   context: () => ({ token: state.token, board: state.board }),
+   fileURL,
+   download,
+diff --git a/src/web/copying.js b/src/web/copying.js
+index 4623cc0..addcd7e 100644
+--- a/src/web/copying.js
++++ b/src/web/copying.js
+@@ -8,6 +8,7 @@ import { postingGroup } from './group-access.js';
+ import { cloneStickyNotes } from './sticky-board.js';
+ import {
+   checkBoard,
++  checkMedia,
+   requireMember,
+   isTeacher,
+   assertCanPost,
+@@ -165,7 +166,8 @@ export function copyItem(b, identity, input, now) {
+           createdAt: now,
+           copiedFromId: a.id,
+         };
+-        newAssets.push(copied);
++        checkMedia(b,identity,copied);
++      newAssets.push(copied);
+         return publicAsset(copied);
+       });
+       return {
+@@ -209,6 +211,7 @@ export function copyItem(b, identity, input, now) {
+         copiedFromName: source.copiedFromName || source.authorName,
+       };
+     });
++  if(newAssets.length)checkMedia(b,identity,{size:newAssets.reduce((n,a)=>n+a.size,0)},true);
+   // Commit only after validating the entire copy. The server persists this with one locked write.
+   if (section) {
+     b.sections.splice(b.sections.findIndex((s) => s.id === input.sourceId) + 1, 0, section);
+diff --git a/src/web/core.js b/src/web/core.js
+index 341b4e0..9bc0e1b 100644
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -1,3 +1,4 @@
++import { MEDIA_BYTES,BOARD_BYTES,mediaType,mediaAccess,mediaDefaults,usage,matchesMediaHeader } from './media-policy.js';
+ import { validMapPin, sameMapPin } from './map-pin.js';
+ /**
+  * 【繁體中文註解版】共學牆的業務規則中心（瀏覽器與伺服器共用）
+@@ -260,10 +261,10 @@ export function fileMetadata(input) {
+   if (
+     !Number.isInteger(input.size) ||
+     input.size < 1 ||
+-    input.size > MAX_FILE_BYTES
++    input.size > (mediaType({name,mime}) ? MEDIA_BYTES : MAX_FILE_BYTES)
+   )
+-    fail("FILE_SIZE", "每個附件須為 1 位元組至 100 MB。");
+-  return { id: input.id, name, mime, size: input.size };
++    fail("FILE_SIZE", "MP4、MP3 單檔上限 1 GB，其他檔案 100 MB，不可為空白。");
++  return { id: input.id, name, ...(mediaType({name,mime})==='video/mp4' && typeof input.poster==='string' && /^data:image\/jpeg;base64,[a-z0-9+\/=]{1,9000}$/i.test(input.poster)?{poster:input.poster}:{}), mime: mediaType({name,mime}) || mime, size: input.size };
+ }
+ /**
+  * assertCanPost：核對投稿身分、鎖定狀態與功能開關。
+@@ -332,7 +333,7 @@ export function publicAsset(a) {
+     name: a.name,
+     mime: a.mime,
+     size: a.size,
+-    source: a.source || "upload",
++    source: a.source || "upload", ...(a.poster?{poster:a.poster}:{}),
+   };
+ }
+ /**
+@@ -654,6 +655,7 @@ function postContent(b, identity, input, postId) {
+       (a.postId && a.postId !== postId)
+     )
+       fail("INVALID_FILE", "附件未完成上傳或不屬於這則貼文。");
++    if (!a.postId) checkMedia(b,identity,a);
+     return publicAsset(a);
+   });
+   if (photoLayout === "album" && !attachments.some(isPhoto))
+@@ -1158,7 +1160,7 @@ export function boardSettings(b) {
+         ? !b.locked
+         : key === "moderation"
+           ? requiresModeration(b)
+-          : b.interactions?.[key] !== false,
++          : (b.interactions?.[key] ?? mediaDefaults[key] ?? true) === true,
+     ]),
+   );
+ }
+@@ -1528,6 +1530,7 @@ function boardView(board, identity, owner) {
+     schedules: publicSchedules(b, owner),
+     appearance: publicAppearance(b),
+     settings: boardSettings(b),
++    storage: owner ? usage(board) : undefined,
+     settingRevisions: settingRevisions(b),
+     title: b.title,
+     description: b.description,
+@@ -1893,3 +1896,31 @@ export function accountProfile(identity) {
+   const displayName = identity.displayNames?.get(identity.sub);
+   return displayName ? { ...identity, displayName } : { ...identity };
+ }
++
++// 檢查與登記都在原有 SQLite 交易或 Apps Script 鎖內。重送相同識別碼不重複占用。
++export function checkMedia(b, identity, a, reserve=false) {
++  if(mediaType(a) && !mediaAccess(b,isTeacher(b,identity)))
++    fail('FEATURE_DISABLED','老師尚未開放此身分上傳影音。');
++  if(reserve && usage(b).used + a.size > BOARD_BYTES)
++    fail('BOARD_FULL','這個看板的儲存空間不足（上限 3 GB）。請先整理檔案。');
++}
++export function checkHeader(a, bytes) {
++  if(!matchesMediaHeader(a,bytes))fail('INVALID_FILE','影音格式與檔案內容不符，請選擇 MP4 或 MP3。');
++}
++export function readMedia(b, identity, a, stream) {
++  if(stream && !mediaType(a))fail('INVALID_FILE','請選擇影音檔案。');
++  if(!stream && mediaType(a) && !mediaAccess(b,isTeacher(b,identity),'download'))
++    fail('FORBIDDEN','目前僅開放線上播放。');
++}
++export function manageStorage(b,identity,input) {
++  requireTeacher(b, identity);
++  if(input?.remove) {
++    const item=usage(b,true).files.find(a=>a.id===input.remove);
++    if(!item?.unused || item.size!==input.size)fail('CONFLICT','檔案已變動或仍在使用，請重新整理。');
++    // 僅解除本看板的引用。舊備份與其他看板可能共用實體檔案，不在此處刪除。
++    b.assets=b.assets.filter(a=>a.id!==item.id);
++    b.version++;
++  }
++  return usage(b,true);
++}
++export { mediaType };
+diff --git a/src/web/course-archive.js b/src/web/course-archive.js
+index bff5530..909c817 100644
+--- a/src/web/course-archive.js
++++ b/src/web/course-archive.js
+@@ -33,7 +33,7 @@ export async function createCourseArchive(
+   let error = null;
+   const zip = new Zip((err, data) => {
+     if (err) error = err;
+-    else chunks.push(data);
++    else chunks.push(new Blob([data]));
+   });
+   for (const [i, f] of manifest.files.entries()) {
+     check();
+@@ -133,7 +133,7 @@ export async function openCourseArchive(file, { check = () => {}, progress = ()
+       !/^(manifest\.json|files\/f\d{1,4})$/.test(name) ||
+       entries.has(name) ||
+       size < 1 ||
+-      size > (name === 'manifest.json' ? 3000000 : 100 * 1024 * 1024)
++      size > (name === 'manifest.json' ? 3000000 : 1024 ** 3)
+     )
+       invalid();
+     const header = await read(local, 30),
+diff --git a/src/web/course-package.js b/src/web/course-package.js
+index 67ed38c..d6ff25f 100644
+--- a/src/web/course-package.js
++++ b/src/web/course-package.js
+@@ -24,7 +24,7 @@ import { stickySize, validStickyRect, STICKY_COLORS } from "./sticky-layout.js";
+ 
+ export const COURSE_FORMAT = "mypad-course",
+   COURSE_VERSION = 1,
+-  COURSE_MAX_BYTES = 1024 * 1024 * 1024;
++  COURSE_MAX_BYTES = 3 * 1024 ** 3;
+ const bad = () =>
+   fail(
+     "COURSE_FORMAT",
+@@ -128,7 +128,7 @@ export function courseSnapshot(board, identity) {
+   if (files.reduce((sum, f) => sum + f.size, 0) > COURSE_MAX_BYTES)
+     fail(
+       "COURSE_SIZE",
+-      "課程分享包的附件與背景合計最多 1 GB，請先將大型課程拆成多個看板。",
++      "課程分享包的附件與背景合計最多 3 GB，請先將大型課程拆成多個看板。",
+     );
+   return { manifest, references };
+ }
+@@ -187,7 +187,7 @@ export function validateCourse(raw) {
+       }),
+     );
+     if (files.reduce((n, f) => n + f.size, 0) > COURSE_MAX_BYTES)
+-      fail("COURSE_SIZE", "課程分享包合計最多 1 GB。");
++      fail("COURSE_SIZE", "課程分享包合計最多 3 GB。");
+     const used = new Set(),
+       ref = (key) => {
+         if (
+@@ -281,7 +281,7 @@ export function validateCourse(raw) {
+     for (const k of FEATURE_KEYS)
+       interactions[k] = field("功能開關 " + k, () =>
+         bool(
+-          ['peerReview', 'stickyCollaboration'].includes(k) && raw.interactions?.[k] === undefined
++          (['studentMedia','studentMediaDownload'].includes(k) && raw.interactions?.[k] === undefined) ? false : (k === 'teacherMedia' || ['peerReview', 'stickyCollaboration'].includes(k)) && raw.interactions?.[k] === undefined
+             ? true
+             : raw.interactions?.[k],
+         ),
+diff --git a/src/web/feature-settings.js b/src/web/feature-settings.js
+index 1ef01f1..83e95a9 100644
+--- a/src/web/feature-settings.js
++++ b/src/web/feature-settings.js
+@@ -11,6 +11,9 @@ export const FEATURE_GROUPS = {
+   activities: "教學活動",
+ };
+ export const FEATURES = [
++  {key:'teacherMedia', label:'教師上傳影音', group:'publishing', icon:'▶', hint:'授課及協同教師可在貼文加入 MP4、MP3。'},
++  {key:'studentMedia', label:'學生上傳影音', group:'publishing', icon:'♫', hint:'仍需符合投稿、檔案上傳與分組規則。'},
++  {key:'studentMediaDownload', label:'學生下載影音', group:'publishing', icon:'↓', hint:'關閉時學生仍可播放，不提供下載按鈕。'},
+   {
+     key: "posting",
+     label: "學生投稿",
+diff --git a/src/web/media-client.js b/src/web/media-client.js
+new file mode 100644
+index 0000000..155f458
+--- /dev/null
++++ b/src/web/media-client.js
+@@ -0,0 +1,147 @@
++import { mediaType,mediaAccess,BOARD_BYTES,MEDIA_BYTES } from './media-policy.js';
++import { stream } from './media-source.js';
++const el=(tag,text='',cls='')=>{
++  const node=document.createElement(tag);node.textContent=text;node.className=cls;
++  if(tag==='button')node.type='button';
++  return node;
++};
++const fmt=n=>n>=MEDIA_BYTES?(n/MEDIA_BYTES).toFixed(2)+' GB':n>=1048576?(n/1048576).toFixed(1)+' MB':Math.ceil(n/1024)+' KB';
++export const allowed=(b,action)=>mediaAccess(b,b?.role==='teacher',action);
++export function checkSelection(file,state) {
++  const type=mediaType(file);
++  if(type&&!allowed(state.board,'upload'))throw Error('老師尚未開放此身分上傳影音。');
++  if(type&&file.size>MEDIA_BYTES)throw Error('MP4、MP3 單檔上限 1 GB。');
++  const used=state.board?.storage?.used;
++  if(used!=null && used+file.size+state.attachments.reduce((sum,a)=>sum+(a.remote?0:a.size||0),0)>BOARD_BYTES)
++    throw Error('看板剩餘空間不足。請到「功能開關 → 儲存空間管理」查看。');
++  return type||file.type;
++}
++// 只在選取影片時於裝置截取縮圖。保留 JPEG 小圖，不讓首頁同時下載每部影片。
++export function createPoster(a){
++  if(mediaType(a)!=='video/mp4'||!a.preview)return;
++  const v=document.createElement('video');
++  v.muted=true; v.playsInline=true;
++  const close=()=>{clearTimeout(timer);v.onerror=v.onloadeddata=null;v.removeAttribute('src');v.load()};
++  const timer=setTimeout(close,7000);
++  v.onloadeddata=()=>{
++    try{
++      const cv=document.createElement('canvas');cv.width=192;cv.height=108;
++      const k=Math.min(192/v.videoWidth,108/v.videoHeight);
++      const w=v.videoWidth*k,h=v.videoHeight*k;
++      cv.getContext('2d').drawImage(v,(192-w)/2,(108-h)/2,w,h);
++      const data=cv.toDataURL('image/jpeg',.56);
++      if(data.length<9000)a.poster=data;
++    }finally{close()}
++  };
++  v.onerror=close;v.src=a.preview;
++}
++export function player(a,load,local=false){
++  const film=mediaType(a)==='video/mp4',box=el('div','','mp-player'),media=el(film?'video':'audio');
++  box.setAttribute('aria-label',a.name);
++  box.addEventListener('click',ev=>ev.stopPropagation());
++  const start=el('button',film?'▶ 播放影片':'♫ 播放音訊','mp-start');
++  if(film && a.poster?.startsWith('data:image/jpeg;base64,'))start.style.backgroundImage='linear-gradient(#0002,#0008),url("'+a.poster+'")';
++  const note=el('small',a.name+' · '+fmt(a.size),'mp-info');
++  note.setAttribute('role','status');
++  const bar=el('div','','mp-controls');
++  media.controls=true;media.playsInline=true;media.preload=local?'metadata':'none';
++  media.setAttribute('aria-label',a.name);
++  media.setAttribute('controlslist','nodownload');
++  media.oncontextmenu=e=>e.preventDefault();
++  const skip=(label,n)=>{const btn=el('button',label);btn.onclick=()=>{if(media.readyState)media.currentTime=Math.max(0,Math.min(media.duration,media.currentTime+n))};return btn};
++  const rate=el('select');rate.setAttribute('aria-label','播放速度');
++  for(const n of [.5,.75,1,1.25,1.5,2])rate.add(new Option(n+'×',String(n),n===1,n===1));
++  rate.onchange=()=>{media.playbackRate=Number(rate.value)};
++  const expand=el('button','⛶ 全螢幕');
++  const restore=()=>{box.classList.remove('mp-expanded');expand.textContent='⛶ 全螢幕'};
++  expand.onclick=async()=>{
++    if(box.classList.contains('mp-expanded'))return restore();
++    if(document.fullscreenElement===box)return document.exitFullscreen();
++    try{
++      if(film&&media.webkitEnterFullscreen&&media.readyState>0){media.webkitEnterFullscreen();return}
++      if(box.requestFullscreen){await box.requestFullscreen();return}
++    }catch{}
++    box.classList.add('mp-expanded');expand.textContent='退出全螢幕'; expand.focus();
++  };
++  box.onkeydown=e=>{if(e.key==='Escape'&&box.classList.contains('mp-expanded')){e.preventDefault();restore()}};
++  box.onfullscreenchange=()=>{expand.textContent=document.fullscreenElement===box?'退出全螢幕':'⛶ 全螢幕'};
++  bar.append(skip('−10 秒',-10),skip('+10 秒',10),rate,expand);
++  box.append(start,media,bar,note);
++  media.hidden=bar.hidden=true;
++  let stop,watch;
++  const cleanup=()=>{watch?.disconnect();stop?.();stop=null;media.onerror=null;media.pause();media.removeAttribute('src');media.load()};
++  function error(e){
++    cleanup();restore();
++    note.textContent=e?.message||'此裝置無法播放，請確認網路與檔案格式。影片建議採用 H.264／AAC。';
++    media.hidden=bar.hidden=true;start.hidden=false;start.textContent='重新載入';
++  }
++  start.onclick=async()=>{
++    start.hidden=true;media.hidden=bar.hidden=false;
++    media.onerror=()=>error();
++    watch=new MutationObserver(()=>{if(!box.isConnected)cleanup()});
++    watch.observe(document.body,{childList:true,subtree:true});
++    if(local){media.src=a.preview;return}
++    note.textContent='正在準備播放…';
++    media.onloadedmetadata=()=>{note.textContent=a.name+' · '+fmt(a.size)};
++    try{
++      stop=await load(media,error,msg=>{note.textContent=msg});
++      if(!box.isConnected)return cleanup();
++      media.play().catch(()=>{if(!media.error)note.textContent='請按播放器的播放鍵。'});
++    }catch(e){error(e)}
++  };
++  if(local)start.click();
++  return box;
++}
++export function playback(api,state,boardId,post,asset) {
++  const token=state.token;
++  return player(asset,(media,error,progress)=>stream({api,token,boardId,post,asset,media,error,progress,active:()=>state.token===token&&media.isConnected}));
++}
++export function storagePanel(b,api,state,refresh){
++  const host=document.getElementById('mediaStorage');
++  if(!host)return;
++  const data=b?.storage;
++  host.hidden=b?.role!=='teacher'||!data;
++  if(host.hidden){host.mediaOwner=null;host.replaceChildren();delete host.dataset.bytes;return}
++  if(host.dataset.bytes===String(data.used)&&host.mediaOwner===state.boardIdentity&&host.mediaVersion===b.version)return;
++  host.dataset.bytes=String(data.used);
++  host.mediaOwner=state.boardIdentity;host.mediaVersion=b.version;
++  const title=el('h4','儲存空間管理'),meter=el('progress'),stats=el('div','','mp-stats'),label=el('p'),result=el('small'),list=el('div','','mp-files'),manage=el('button','管理檔案','secondary');
++  result.setAttribute('role','status');
++  function update(d){
++    const percent=Math.floor(d.used*100/d.limit);
++    host.dataset.level=percent>=90?'high':percent>=80?'warn':'ok';
++    meter.max=d.limit;meter.value=Math.min(d.used,d.limit);
++    meter.setAttribute('aria-label','看板已用空間');
++    label.textContent=fmt(d.used)+' / 3 GB（'+percent+'%） · 剩餘 '+fmt(Math.max(0,d.limit-d.used))+(d.used>=d.limit?' · 已達上限，請先整理附件。':percent>=80?' · 空間即將用盡':'');
++    stats.replaceChildren(...['影片','音訊','圖片','其他'].map((v,i)=>el('span',v+' '+fmt(d[['video','audio','image','other'][i]]))));
++  }
++  async function load(input={}){
++    const token=state.token;
++    manage.disabled=true;
++    try{
++      const detail=await api('manageBoardStorage',token,input);
++      if(token!==state.token||!list.isConnected)return;
++      update(detail);
++      const sort=el('button','依容量排序','secondary');
++      const rows=el('div');
++      const render=()=>rows.replaceChildren(...detail.files.map(a=>{
++        const row=el('div','','mp-file');
++        row.append(el('span',a.name+' · '+fmt(a.size)+' · '+a.ref));
++        if(a.unused){
++          const remove=el('button','釋放','secondary');
++          remove.onclick=()=>{if(confirm('解除此看板對「'+a.name+'」的引用？未發布的草稿或進行中的上傳需要重新選檔。其他看板與歷史備份不會被移除。')){remove.disabled=true;load({remove:a.id,size:a.size})}};
++          row.append(remove);
++        }
++        return row;
++      }));
++      sort.onclick=()=>{detail.files.sort((x,y)=>y.size-x.size);render()};render();
++      list.replaceChildren(sort,rows);
++      manage.textContent='收合清單';
++      result.textContent=detail.files.length+' 個檔案。使用中及回收區附件受保護，未引用項目可釋放看板額度。';
++      if(input.remove){state.board.storage={...detail,files:undefined};refresh()}
++    }catch(e){result.textContent=e.message||'無法取得檔案清單。'}finally{manage.disabled=false}
++  }
++  manage.onclick=()=>{if(list.childElementCount){list.replaceChildren();manage.textContent='管理檔案';result.textContent=''}else load()};
++  update(data);
++  host.replaceChildren(title,label,meter,stats,el('small','包含背景、所有附件、回收區與上傳中預留空間。'),manage,result,list);
++}
+diff --git a/src/web/media-policy.js b/src/web/media-policy.js
+new file mode 100644
+index 0000000..248d5c9
+--- /dev/null
++++ b/src/web/media-policy.js
+@@ -0,0 +1,45 @@
++/** 容量採二進位。依本看板實際登記的附件計算，包含回收區與未完成上傳。 */
++export const MEDIA_BYTES = 1024 ** 3;
++export const BOARD_BYTES = 3 * MEDIA_BYTES;
++export const mediaDefaults = {teacherMedia:true,studentMedia:false,studentMediaDownload:false};
++export function mediaType(a) {
++  if (!a || a.kind==='link') return '';
++  const mime = String(a.mime || a.type || '').toLowerCase();
++  if (/\.mp4$/i.test(a.name) || mime==='video/mp4') return 'video/mp4';
++  if (/\.mp3$/i.test(a.name) || /^audio\/(mpeg|mp3)$/.test(mime)) return 'audio/mpeg';
++  return '';
++}
++export function mediaAccess(board, teacher, action='upload') {
++  const key = action==='download'?'studentMediaDownload':teacher?'teacherMedia':'studentMedia';
++  if (teacher && action==='download') return true;
++  const settings = board?.settings ?? board?.interactions;
++  return (settings?.[key] ?? mediaDefaults[key])===true;
++}
++// 同時檢查檔案標頭，避免只改副檔名或 MIME 就能繞過影音上傳開關。
++export function matchesMediaHeader(a, bytes) {
++  const type=mediaType(a);
++  const has=(i,str)=>Array.from(str).every((ch,k)=>(bytes[i+k]&255)===ch.charCodeAt(0));
++  const mp4=bytes.length>=12 && has(4,'ftyp') && !/^(heic|heix|avif|mif1|hevc|qt  |M4A )$/.test(String.fromCharCode(...Array.from(bytes.slice(8,12),b=>b&255)));
++  const mp3=bytes.length>=4 && (has(0,'ID3') || ((bytes[0]&255)===255 && (bytes[1]&230)===226 && (bytes[2]&240)!==240 && (bytes[2]&12)!==12));
++  return type==='video/mp4'?mp4:type==='audio/mpeg'?mp3:!(mp4||has(0,'ID3'));
++}
++export function usage(b,details=false) {
++  const result={used:0,limit:BOARD_BYTES,video:0,audio:0,image:0,other:0};
++  const refs=new Map();
++  if(details){
++    result.files=[];
++    for(const p of b.posts||[]) for(const a of p.attachments||[])refs.set(a.id,p.deletedAt?'回收區':p.title||'使用中');
++  }
++  for(const a of b.assets||[]){
++    const type=mediaType(a);
++    const key=type==='video/mp4'?'video':type?'audio':a.mime?.startsWith('image/')?'image':'other';
++    const size=Number(a.size)||0;
++    result.used+=size;
++    result[key]+=size;
++    if(details){
++      const ref=refs.get(a.id)||(a.id===b.backgroundId?'使用中的背景':'');
++      result.files.push({id:a.id,name:a.name,size,ref:ref||(a.status==='ready'?'未引用':'上傳中'),unused:!ref});
++    }
++  }
++  return result;
++}
+diff --git a/src/web/media-source.js b/src/web/media-source.js
+new file mode 100644
+index 0000000..6130ab0
+--- /dev/null
++++ b/src/web/media-source.js
+@@ -0,0 +1,5 @@
++// 讓瀏覽器以 Range 讀取所需片段。完整登入憑證不放在網址或 HTML。
++export function stream({media,boardId,post,asset}) {
++  media.preload='metadata';
++  media.src='/api/media/'+encodeURIComponent(post.id)+'/'+encodeURIComponent(asset.id)+'?board='+encodeURIComponent(boardId||'');
++}
+diff --git a/src/web/post-viewer.js b/src/web/post-viewer.js
+index ab4fe88..342d5a8 100644
+--- a/src/web/post-viewer.js
++++ b/src/web/post-viewer.js
+@@ -1,3 +1,4 @@
++import {mediaType,mediaAccess} from './media-policy.js';
+ /**
+  * 【繁體中文註解版】貼文放大閱讀器
+  * 將主內容與側邊資訊放在近滿版視窗，支援貼文切換、相片、PDF、影片及留言。
+@@ -31,7 +32,7 @@ export function shouldOpenPost(event, card) {
+     event.defaultPrevented ||
+     event.button > 0 ||
+     event.target.closest(
+-      'button,a,input,textarea,select,summary,details,.post-responses,.poll-results,.post-menu',
++      'button,a,input,textarea,select,summary,details,video,audio,.mp-player,.post-responses,.poll-results,.post-menu',
+     )
+   )
+     return false;
+@@ -41,7 +42,7 @@ export function shouldOpenPost(event, card) {
+ /**
+  * setupPostViewer：建立近滿版閱讀器，串接 PDF、圖片及貼文互動，關閉時恢復原看板位置。
+  */
+-export function setupPostViewer({ context, fileURL, download, createPdf, handle }) {
++export function setupPostViewer({ mediaPlayer, context, fileURL, download, createPdf, handle }) {
+   const $ = (id) => document.getElementById(id),
+     dialog = $('postViewer'),
+     content = $('postViewerCard'),
+@@ -75,6 +76,7 @@ export function setupPostViewer({ context, fileURL, download, createPdf, handle
+     $('postViewerImage').hidden = true;
+     $('postViewerPdf').hidden = true;
+     $('postViewerVideoFrame').replaceChildren();
++    if($('viewerMediaFile')){ $('viewerMediaFile').hidden=true; $('viewerMediaFile').replaceChildren(); }
+     $('postViewerVideo').hidden = true;
+     $('postViewerWatchYouTube').removeAttribute('href');
+     $('postViewerFallback').hidden = true;
+@@ -136,6 +138,10 @@ export function setupPostViewer({ context, fileURL, download, createPdf, handle
+     $('postViewerDownload').hidden = asset?.kind === 'youtube';
+     $('postViewerRetry').hidden = true;
+     if (!p || !asset) return;
++    if(mediaType(asset)){
++      $('postViewerDownload').hidden=!mediaAccess(context().board,context().board.role==='teacher','download');
++      $('viewerMediaFile').replaceChildren(mediaPlayer(p,asset));$('viewerMediaFile').hidden=false;return;
++    }
+     if (asset.kind === 'youtube') {
+       const frame = el('iframe');
+       frame.title = 'YouTube 影片播放器：' + p.title;
+diff --git a/src/web/share-client.js b/src/web/share-client.js
+index 8a33bf4..8332f67 100644
+--- a/src/web/share-client.js
++++ b/src/web/share-client.js
+@@ -1,3 +1,4 @@
++import {mediaType,mediaAccess} from './media-policy.js';
+ /**
+  * 【繁體中文註解版】分享視窗的總控制器
+  * 整合連結、班級碼、QR、嵌入、圖片、PDF、CSV、Excel 與附件下載入口。
+@@ -357,7 +358,7 @@ export function setupSharing({ api, context, handle }) {
+       csv: "下載貼文 CSV，另提供包含留言、附件索引與投票結果的 CSV 壓縮檔。",
+       xlsx: "產生 Excel 活頁簿，含貼文、留言、附件索引、投票四張工作表。",
+       files:
+-        "下載已發布貼文的附件。一般附件每份 ZIP 約 20 MB；大型附件獨立一包，最多 100 MB。請逐一下載；外部網址列在清單中。",
++        "下載已發布貼文的附件。一般附件每份 ZIP 約 20 MB；大型附件獨立一包，影音單檔最多 1 GB。請逐一下載；外部網址列在清單中。",
+     }[format];
+   }
+   async function generate() {
+@@ -386,7 +387,7 @@ export function setupSharing({ api, context, handle }) {
+           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+         );
+       else if (format === "files") {
+-        const batches = attachmentBatches(b);
++        const batches = attachmentBatches(b).map(batch=>batch.filter(({asset})=>!mediaType(asset)||mediaAccess(context().board,context().board.role==='teacher','download'))).filter(batch=>batch.length);
+         $("attachmentParts").replaceChildren();
+         if (!batches.length) {
+           message("目前沒有可下載的附件。");
+@@ -728,6 +729,7 @@ export function setupSharing({ api, context, handle }) {
+           } catch {}
+         }
+         for (const a of p.attachments) {
++          if(mediaType(a))continue;
+           const wrap = el("div", "embedded-file"),
+             button = el("button", "secondary small", "下載 " + a.name);
+           button.onclick = async () => {
+diff --git a/src/web/styles.css b/src/web/styles.css
+index 8eec4b6..aa589a5 100644
+--- a/src/web/styles.css
++++ b/src/web/styles.css
+@@ -7280,3 +7280,32 @@ body.testing-student :is(#driveTool,#driveMaterialTool,#logoutButton,#accountLin
+   #testStudentList .test-student-row { padding: 8px; }
+   body.testing-student .topbar #testStudentButton { font-size: .75rem; white-space: normal; height: auto; }
+ }
++
++
++/* 影音控制在窄欄自動換行。原生播放器保留字幕、音量與輔助操作。 */
++.mp-player,.mp-storage{display:grid;min-width:0;gap:9px;padding:12px;border:1px solid #739d993d;border-radius:16px;background:#eef6f4;color:#163a3a;overflow-wrap:anywhere;box-sizing:border-box}
++.mp-player{width:100%;align-content:center}
++.mp-player [hidden],.mp-storage[hidden]{display:none!important}
++.mp-player video,.mp-player audio{display:block;width:100%;min-width:0;max-height:57vh;border-radius:10px}
++.mp-player video{background:#101b25;aspect-ratio:16/9;object-fit:contain}
++.mp-player button.mp-start{display:grid;place-items:center;width:100%;aspect-ratio:16/8;min-height:68px;border:0;border-radius:12px;background:#164863 center/cover;color:white;font-weight:700;text-shadow:0 1px 4px #0009}
++.mp-controls,.mp-stats,.mp-file{display:flex;flex-wrap:wrap;align-items:center;gap:7px;min-width:0}
++.mp-controls button,.mp-controls select,.mp-storage button{background:white;color:#154b4a;padding:8px 10px;min-height:40px;min-width:0;width:auto;max-width:100%;border:1px solid #c2d7d5;border-radius:10px;font-size:14px}
++.mp-player:fullscreen,.mp-player.mp-expanded{position:fixed;inset:0;background:#0c1925;color:white;width:100%;height:100%;z-index:2147483646;align-content:center;overflow:auto}
++.mp-player:fullscreen video,.mp-player.mp-expanded video{max-height:78vh}
++.mp-info,.mp-storage small{font-size:13px;line-height:1.55;overflow-wrap:anywhere}
++.attachment-item:has(.mp-player) .mp-player{grid-column:1/-1;flex-basis:100%}
++.attachment-item:has(.mp-player){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
++.mp-storage{margin:16px 0;gap:12px;padding:18px}
++.mp-storage h4,.mp-storage p{margin:0}
++.mp-storage progress{accent-color:#18745d;width:100%;height:13px}
++.mp-storage[data-level=warn] progress{accent-color:#b58c13}
++.mp-storage[data-level=high] progress{accent-color:#d75e1d}
++.mp-storage[data-level=high] p{color:#a4420c;font-weight:700}
++.mp-stats span{font-size:14px;border-radius:9px;background:white;padding:5px 9px}
++.mp-file{padding:9px 0;border-bottom:1px solid #87a39f70}
++.mp-file span{flex:1 1 12em;font-size:14px}
++.mp-storage button{justify-self:start}
++.mp-files{max-height:42vh;overflow:auto}
++#mediaTool{white-space:normal;min-width:0}
++.attachment-tools:has(#mediaTool){flex-wrap:wrap;height:auto}
+diff --git a/src/web/transfer-client.js b/src/web/transfer-client.js
+index 371dab3..be544fe 100644
+--- a/src/web/transfer-client.js
++++ b/src/web/transfer-client.js
+@@ -62,7 +62,7 @@ export async function uploadFile(api, token, a, { check = () => {}, progress = (
+         api('uploadAttachment', token, {
+           id: a.id,
+           name: a.name,
+-          mime: a.mime,
++          mime: a.mime, ...(a.poster?{poster:a.poster}:{}),
+           source: a.source,
+           base64,
+         }),
+@@ -74,7 +74,7 @@ export async function uploadFile(api, token, a, { check = () => {}, progress = (
+   const input = {
+     id: a.id,
+     name: a.name,
+-    mime: a.mime,
++    mime: a.mime, ...(a.poster?{poster:a.poster}:{}),
+     size: file.size,
+     source: a.source,
+     md5: checksum,
+@@ -132,7 +132,7 @@ export async function attachmentBlob(
+ ) {
+   const info = await retry(() => api('getAttachment', token, postId, assetId), check);
+   if (!info.chunked) return new Blob([decode(info.base64)], { type: info.mime });
+-  if (!Number.isInteger(info.size) || info.size < 1 || info.size > 100 * 1024 * 1024)
++  if (!Number.isInteger(info.size) || info.size < 1 || info.size > 1024 ** 3)
+     throw Error('附件大小不正確。');
+   const parts = [];
+   for (let offset = 0; offset < info.size; ) {
+@@ -145,7 +145,7 @@ export async function attachmentBlob(
+       bytes.length !== Math.min(CHUNK_BYTES, info.size - offset)
+     )
+       throw Error('附件傳輸不完整，請重新下載。');
+-    parts.push(bytes);
++    parts.push(new Blob([bytes]));
+     offset += bytes.length;
+     progress(offset, info.size);
+   }

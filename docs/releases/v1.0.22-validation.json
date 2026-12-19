@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.22",
+  "documentationRevision": 1,
+  "tests": 118,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.22",
+    "exe": "MyPad-School-Login-Setup-1.0.22-x64.exe",
+    "bytes": 152948758,
+    "sha256": "a9b39f2357acc1c1539cf1a6bb4c4c2c7e00088ae534fc5c76d5080f95af59b2",
+    "appAsar": "ee32bf9fbbc149545fa98f66c9058b5d671d4ccdff3c41d3c71f59df32b41a6e",
+    "embeddedDeck": "aa06c51c94602def9db4c861a334505e41de9ed21f85648f567cb54e3fddaac5",
+    "credits": 3
+  },
+  "checks": "118 項自動測試全部通過，包含課程 ZIP 影音往返與權限檢查。安裝檔解開後比對 80 個檔案。用 Chrome 及合成 MP4、MP3 在隔離看板驗證發文前預覽、發布後播放、快轉、調速、全螢幕與分段讀取，並確認未登入請求遭拒。本次沒有使用真人學生、實體 iPad 或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}
