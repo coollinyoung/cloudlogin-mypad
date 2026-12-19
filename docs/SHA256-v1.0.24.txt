@@ -1,0 +1,12 @@
+f2d737f0b5fa569491aea2649bee123949fc94f24e80eca70c92c6d77dbbe6ad  MyPad-School-Login-Setup-1.0.24-x64.exe
+1c4ee0da4c45e65e4363597c9f5d22f60ce9ccfa2711214c02e291234f0f7e45  MyPad-Workshop.html
+1c4ee0da4c45e65e4363597c9f5d22f60ce9ccfa2711214c02e291234f0f7e45  MyPad-Workshop-blue-docs-r1.html
+2ff924fe9644b4f092147a4935dacf55455838f157d31725b8456e90b0703581  MyPad-Workshop-forest.html
+2ff924fe9644b4f092147a4935dacf55455838f157d31725b8456e90b0703581  MyPad-Workshop-forest-docs-r1.html
+3230e2ff84fb682de2875180f8290f27ece6ad9b5f295b24b9b4b053166b0d2d  MyPad-School-Login-Workshop-v1.0.24-docs-r1.zip
+3879e151c5e42cea6eed69299dea8acc8e36dc054dd551cbb4e1bc38ed47d17a  MyPad-School-Login-Workshop-v1.0.24-docs-r1.zip.sha256
+00d93b25a542d08635f823993713ebc0edac9e4d4bed2c03ebdffdef01e0b797  GOOGLE-DRIVE.md
+b7168c3d82e099c797be3d08b7d78817098bd3f759d863d0ea3ba219ccede9a2  WINDOWS-PILOT.md
+53d102f1a4ce0cb081f0cb35e4d8e6dd508445d42ad4924ebb9092cd123a9e3f  ACCEPTANCE.md
+8eb3a6caa2f3de75eededd98cca1ba5c8026346b9168dd5b1d32caed60bc425b  MyPad-School-Login-1.0.24-docs-r1.zip
+0b052fbd05c1eb4ded41498575303b9f2017fd66e9b3d73ab92262c2b29957e6  MyPad-School-Login-1.0.24-docs-r1.sha256.txt

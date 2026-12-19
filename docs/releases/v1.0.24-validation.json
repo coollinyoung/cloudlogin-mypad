@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.24",
+  "documentationRevision": 1,
+  "tests": 124,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.24",
+    "exe": "MyPad-School-Login-Setup-1.0.24-x64.exe",
+    "bytes": 152975418,
+    "sha256": "f2d737f0b5fa569491aea2649bee123949fc94f24e80eca70c92c6d77dbbe6ad",
+    "appAsar": "fa18b574f8b427581128ffd0973d1f07fccda1904c8903117318a0fc86e52dd1",
+    "embeddedDeck": "f7bc2499bf86d6b5e558710aa25a4d0167ea9b6ee14f71942d019a0e1c71fb90",
+    "credits": 3
+  },
+  "checks": "124 項自動測試通過。解開 Windows 安裝檔後核對 80 個檔案。在隔離看板以 Chromium 檢查 32 種視窗寬度，核對單列功能按鈕和兩列帳號、四角畫記、從頁面指向貼文的箭頭、捲動、儲存重載及模擬師生端筆跡顯示與隱藏。本機 ZIP 匯出後在隔離目錄還原，比對全頁筆跡和設定。未使用實體 iPad、真人學生或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}
