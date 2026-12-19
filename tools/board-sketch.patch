@@ -1,0 +1,302 @@
+diff --git a/src/web/core.js b/src/web/core.js
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -1,2 +1,3 @@
++import { nextStep, sketchMarks, sketchHeight } from './sketch-board.js';
+ import {projectInk,cleanInk,emptyInk} from './wall-ink.js';
+ import { MEDIA_BYTES,BOARD_BYTES,mediaType,mediaAccess,mediaDefaults,usage,matchesMediaHeader } from './media-policy.js';
+@@ -1162,5 +1163,5 @@
+         : key === "moderation"
+           ? requiresModeration(b)
+-          : (b.interactions?.[key] ?? mediaDefaults[key] ?? true) === true,
++          : (b.interactions?.[key] ?? mediaDefaults[key] ?? (key !== 'sketchBoard')) === true,
+     ]),
+   );
+@@ -1200,4 +1201,6 @@
+  */
+ export function setBoardSetting(b, identity, input) {
++  if (input?.key === 'sketchBoard' && !isOwner(b, identity))
++    fail('FORBIDDEN', '只有授課教師可以切換共作白板。');
+   checkBoard(b);
+   if (!isTeacher(b, identity)) fail("FORBIDDEN", "只有老師可以調整全班功能。");
+@@ -1608,4 +1611,5 @@
+         whiteboardRevision: p.whiteboardRevision || 0,
+         stickyPreview: stickyPreview(p.stickyNotes),
++        ...(p.sketch ? { sketch: publicSketch(b, p, identity) } : {}),
+         stickyCount: (p.stickyNotes || []).filter((n) => !n.deletedAt).length,
+         stickyStoredCount: (p.stickyNotes || []).length,
+@@ -1934,4 +1938,5 @@
+ // 共用寫入關卡。Windows 在 SQLite 交易內執行，雲端在 Script Lock 內重新讀取並核對。
+ export function saveWallInk(board,identity,input){
++  if (input?.sketchAction) return saveSketch(board, identity, input);
+   requireTeacher(board,identity);
+   const current=board.wallInk||emptyInk();
+@@ -1953,2 +1958,130 @@
+   return {saved:true,wallInk:next};
+ }
++// 共作白板與牆面畫筆共用已驗證、加鎖的儲存通道，分別驗證可用的操作。
++// 群組必須同時符合建立時的範圍與當下的欄位資格，移欄或解散小組不會自動擴權。
++function sketchAccess(b, identity, p) {
++  const teacher = isTeacher(b, identity);
++  if (teacher) return isOwner(b, identity) || b.wallInk?.co !== false;
++  if (!identity?.sub || p.status !== 'published') return false;
++  const s = b.sections.find((s) => s.id === p.sectionId);
++  if (!s) return false;
++  const group = postingGroup(b, s);
++  if (p.sketch.mode === 'group') {
++    if (!group || p.sketch.groupId !== group || assignedGroup(b, identity) !== group) return false;
++  } else if (p.sketch.mode !== 'class' || group) return false;
++  try {
++    assertCanPostInSection(b, identity, s.id);
++    return true;
++  } catch {
++    return false;
++  }
++}
++
++function publicSketch(b, p, identity) {
++  if (b.interactions?.sketchBoard !== true) return { disabled: true };
++  const { rev, epoch, mode, marks, next, groupId, height } = p.sketch;
++  const write = sketchAccess(b, identity, p);
++  const groupName = (b.studentGroups?.groups || []).find((g) => g.id === groupId)?.name;
++  return {
++    rev,
++    epoch,
++    mode,
++    next,
++    height,
++    write,
++    groupId: groupId || null,
++    groupName: groupName || '',
++    // 只回傳驗證過的繪圖資料和本人的所有權，原始身分與重送紀錄留在伺服器。
++    marks: sketchMarks(marks, height).map((mark, i) => ({
++      ...mark,
++      id: marks[i].id,
++      mine: !!marks[i].by && marks[i].by === identity.sub,
++    })),
++  };
++}
++
++function sketchScope(b, sectionId, input) {
++  const section = b.sections.find((s) => s.id === sectionId && !s.hidden);
++  if (!section) fail('SECTION_NOT_FOUND', '請重新選擇發文欄位。');
++  const groupId = postingGroup(b, section);
++  if (input.mode === 'teacher') return { mode: 'teacher', groupId: null };
++  if (input.mode === 'class' && !groupId) return { mode: 'class', groupId: null };
++  if (
++    input.mode === 'group' &&
++    groupId &&
++    groupId === input.groupId &&
++    b.studentGroups?.groups?.some((g) => g.id === groupId)
++  )
++    return { mode: 'group', groupId };
++  fail('FORBIDDEN', '欄位分組已變動，請確認共作範圍。');
++}
++
++function saveSketch(b, identity, input) {
++  checkBoard(b);
++  requireMember(b, identity);
++  requireInteraction(b, 'sketchBoard');
++  operation(input);
++  if (input.settingRevision !== settingRevision(b, 'sketchBoard'))
++    fail('SETTINGS_CONFLICT', '共作白板設定已變更，請重新開啟。');
++  const { sketchAction: action, operationId: id } = input;
++  const owner = isOwner(b, identity);
++  if (action === 'create') {
++    if (!owner) fail('FORBIDDEN', '只有授課教師可以建立共作白板。');
++    const scope = sketchScope(b, input.sectionId, input);
++    const height = sketchHeight(input.height);
++    const marks = sketchMarks(input.marks, height).map((m, i) => ({
++      ...m,
++      id: 'start-' + i,
++      by: identity.sub,
++    }));
++    const { post, changed } = submitPost(
++      b,
++      identity,
++      {
++        operationId: id,
++        sectionId: input.sectionId,
++        title: input.title,
++        body: '點選白板即可放大檢視，有共作權限的成員可繼續書寫。',
++      },
++      new Date().toISOString(),
++    );
++    if (changed)
++      post.sketch = { ...scope, height, rev: 1, epoch: 1, next: nextStep(marks), marks, receipts: [] };
++    if (!post.sketch) fail('OPERATION_CONFLICT', '請重新建立白板。');
++    return { saved: changed, postId: post.id, sketch: publicSketch(b, post, identity) };
++  }
++  const p = b.posts.find((p) => p.id === input.postId);
++  if (!p?.sketch || !canReadPost(b, identity, p) || !sketchAccess(b, identity, p))
++    fail('FORBIDDEN', '此白板目前無法編輯，請確認組別及教師設定。');
++  const x = p.sketch;
++  const result = (saved) => ({ saved, postId: p.id, sketch: publicSketch(b, p, identity) });
++  // 斷線重送不可重複加入同一筆，或把橡皮擦已刪除的筆畫加回去。
++  if (x.receipts.includes(id)) return result(false);
++  if (input.epoch !== x.epoch) fail('SETTINGS_CONFLICT', '白板已清空或調整共作範圍，請重新開啟。');
++  if (action === 'append') {
++    if (x.marks.some((m) => m.id === id)) return result(false);
++    const [mark] = sketchMarks([input.mark], x.height);
++    if (mark.type === 'step') mark.number = x.next;
++    // 只追加這次傳來的筆畫，依服務端順序編號，保留其他裝置已提交的作品。
++    sketchMarks([...x.marks, mark], x.height);
++    x.marks.push({ ...mark, id, by: identity.sub });
++    if (mark.type === 'step') x.next++;
++  } else if (action === 'erase') {
++    const mark = x.marks.find((m) => m.id === input.markId);
++    if (!mark) return result(false);
++    if (mark.by !== identity.sub && !isTeacher(b, identity)) fail('FORBIDDEN', '只能擦除自己的筆跡。');
++    x.marks = x.marks.filter((m) => m !== mark);
++  } else if (action === 'clear' || action === 'scope') {
++    if (!owner) fail('FORBIDDEN', '只有授課教師可以清空白板或變更共作範圍。');
++    if (action === 'clear') {
++      if (input.rev !== x.rev) fail('OPERATION_CONFLICT', '剛有新筆跡，請先確認再清空。');
++      x.marks = [];
++      x.next = 1;
++    } else Object.assign(x, sketchScope(b, p.sectionId, input));
++    x.epoch++;
++  } else fail('INVALID_INPUT', '不支援的白板操作。');
++  x.receipts = [...x.receipts.slice(-127), id];
++  x.rev++;
++  b.version++;
++  return result(true);
++}
+diff --git a/src/web/feature-settings.js b/src/web/feature-settings.js
+--- a/src/web/feature-settings.js
++++ b/src/web/feature-settings.js
+@@ -77,4 +77,11 @@
+   },
+   {
++    key: 'sketchBoard',
++    label: '共作白板',
++    group: 'activities',
++    icon: '✎',
++    hint: '僅授課教師可切換。開啟後，從「畫筆」建立白板貼文並指定共作範圍。關閉會暫停使用並保留作品。',
++  },
++  {
+     key: 'stickyCollaboration',
+     label: '多人共貼便利貼',
+@@ -109,3 +116,4 @@
+   FEATURES.map((f) => [f.key, f.label]),
+ );
+-export const enabledFeature = (board, key) => board?.settings?.[key] !== false;
++export const enabledFeature = (board, key) =>
++  key === 'sketchBoard' ? board?.settings?.[key] === true : board?.settings?.[key] !== false;
+diff --git a/src/web/menu-client.js b/src/web/menu-client.js
+--- a/src/web/menu-client.js
++++ b/src/web/menu-client.js
+@@ -122,8 +122,9 @@
+             : key === 'moderation'
+               ? board?.moderationRequired !== false
+-              : true);
++              : key !== 'sketchBoard');
+       button.setAttribute('aria-checked', String(enabled));
+       button.querySelector('.setting-value').textContent = enabled ? '開啟' : '關閉';
+-      button.disabled = busy || !!pending || !teacher;
++      button.disabled = busy || !!pending || !teacher ||
++        (key === 'sketchBoard' && !board?.isBoardOwner);
+     }
+     $('settingRetry').hidden = !pending || busy;
+@@ -194,4 +195,5 @@
+         key = button.dataset.setting;
+       if (busy || pending || board?.role !== 'teacher') return;
++      if (key === 'sketchBoard' && !board.isBoardOwner) return;
+       pending = {
+         key,
+diff --git a/src/web/client.js b/src/web/client.js
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1254,4 +1254,5 @@
+       const sticky = stickyUI.card(p);
+       if (sticky) card.append(sticky);
++      if (p.sketch) card.append(inkUI.sketchCard(p));
+       const gallery = albumUI.card(p);
+       if (gallery) card.append(gallery);
+diff --git a/src/web/wall-ink-client.js b/src/web/wall-ink-client.js
+--- a/src/web/wall-ink-client.js
++++ b/src/web/wall-ink-client.js
+@@ -1,2 +1,3 @@
++import { setupSketch } from './sketch-client.js';
+ import {emptyInk,cleanInk} from './wall-ink.js';
+ export function setupWallInk(api,getContext,refresh){
+@@ -209,4 +210,5 @@
+ window.addEventListener('online',flush);
+ function reset(){
++ sketch.reset();
+  document.body.style.removeProperty('--ink-page-height');
+  board.classList.remove('has-ink');board.style.removeProperty('--ink-height');board.style.removeProperty('--ink-width');
+@@ -222,4 +224,5 @@
+  if(c.key===scope&&x.rev<rev)return;
+  if(c.key!==scope){reset();scope=c.key;receive(x)}
++ sketch.update();
+  active=true;
+  owner=b.role==='teacher'&&b.isBoardOwner===true&&!b.studentView;
+@@ -477,5 +480,7 @@
+  }
+ });
++const sketch = setupSketch({ api, getContext, refresh, path, tools, palette, badges, icon,
++ choices: $('choices'), closeTools: () => edit(false) });
+ sync();
+-return {update,reset};
+-}
++return {update,reset,sketchCard:sketch.card};
++}
+diff --git a/src/web/course-package.js b/src/web/course-package.js
+--- a/src/web/course-package.js
++++ b/src/web/course-package.js
+@@ -1,2 +1,3 @@
++import { portableSketch, copySketch } from './sketch-board.js';
+ import {packInk,unpackInk} from './wall-ink.js';
+ import { validMapPin } from './map-pin.js';
+@@ -109,4 +110,5 @@
+           : null,
+         whiteboardEnabled: !!p.whiteboardEnabled,
++        ...(p.sketch ? { sketch: portableSketch(p.sketch) } : {}),
+         ...(p.stickyCollaboration === false ? { stickyCollaboration: false } : {}),
+         notes: p.whiteboardEnabled
+@@ -274,4 +276,5 @@
+           ),
+           whiteboardEnabled: bool(p.whiteboardEnabled),
++          ...(p.sketch ? { sketch: portableSketch(p.sketch) } : {}),
+           stickyCollaboration: p.stickyCollaboration === undefined ? true : bool(p.stickyCollaboration),
+           notes,
+@@ -284,5 +287,5 @@
+       interactions[k] = field("功能開關 " + k, () =>
+         bool(
+-          (['studentMedia','studentMediaDownload'].includes(k) && raw.interactions?.[k] === undefined) ? false : (k === 'teacherMedia' || ['peerReview', 'stickyCollaboration'].includes(k)) && raw.interactions?.[k] === undefined
++          (['studentMedia','studentMediaDownload','sketchBoard'].includes(k) && raw.interactions?.[k] === undefined) ? false : (k === 'teacherMedia' || ['peerReview', 'stickyCollaboration'].includes(k)) && raw.interactions?.[k] === undefined
+             ? true
+             : raw.interactions?.[k],
+@@ -413,4 +416,5 @@
+     r.post.status = p.status;
+     delete r.post.stickyDraftSignature;
++    if (p.sketch) r.post.sketch = copySketch(p.sketch);
+   }
+   // 先在記憶體重建貼文，整份看板保存前再套用欄位顯示設定。
+diff --git a/src/web/board-copy.js b/src/web/board-copy.js
+--- a/src/web/board-copy.js
++++ b/src/web/board-copy.js
+@@ -1,2 +1,3 @@
++import { copySketch } from './sketch-board.js';
+ /**
+  * 【繁體中文註解版】新空白牆與整板複製的資料轉換
+@@ -135,4 +136,5 @@
+         authorSub: identity.sub,
+         authorName: identity.name || p.authorName,
++        ...(p.sketch ? { sketch: copySketch(p.sketch) } : {}),
+         ...cloneStickyNotes(p, identity, id, now),
+         copiedFromName: p.copiedFromName || p.authorName,
+diff --git a/src/web/copying.js b/src/web/copying.js
+--- a/src/web/copying.js
++++ b/src/web/copying.js
+@@ -1,2 +1,3 @@
++import { copySketch } from './sketch-board.js';
+ /**
+  * 【繁體中文註解版】同一看板內複製欄位與貼文的規則
+@@ -208,4 +209,5 @@
+             }
+           : null,
++        ...(source.sketch ? { sketch: copySketch(source.sketch) } : {}),
+         ...cloneStickyNotes(source, identity, id, now),
+         copiedFromName: source.copiedFromName || source.authorName,

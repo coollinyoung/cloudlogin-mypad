@@ -101,7 +101,7 @@ if (!process.argv.includes("--extract")) {
   for (const name of ["media-source.js","media-client.js","media-policy.js"]) rmSync(path.join(dir,"src/web",name),{force:true});
   // 以此版登入及權限補丁完成後的程式為準，勿直接修改建置副本。
   // 來源封存可能使用 CRLF，套用差異前只統一這些建置副本的換行。
-  for (const name of ["server/boards.mjs","server/server.mjs","server/database.mjs","web/Index.html","web/client.js","web/copying.js","web/core.js","web/course-archive.js","web/course-package.js","web/feature-settings.js","web/account-identity-client.js","web/map-client.js","web/post-viewer.js","web/share-client.js","web/styles.css","web/transfer-client.js"]) {
+  for (const name of ["server/boards.mjs","server/server.mjs","server/database.mjs","web/Index.html","web/menu-client.js","web/board-copy.js","web/client.js","web/copying.js","web/core.js","web/course-archive.js","web/course-package.js","web/feature-settings.js","web/account-identity-client.js","web/map-client.js","web/post-viewer.js","web/share-client.js","web/styles.css","web/transfer-client.js"]) {
     const f=path.join(dir,"src",name);
     writeFileSync(f, readFileSync(f,"utf8").replaceAll("\r\n","\n"));
   }
@@ -109,6 +109,10 @@ if (!process.argv.includes("--extract")) {
   // 固定來源依序套用影音及電子白板補丁，重新建置不會遺失畫筆。
   for (const name of ["wall-ink-client.js","wall-ink.js"]) rmSync(path.join(dir,"src/web",name),{force:true});
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-ink.patch"], {cwd: root, stdio:"inherit"});
+  // 共作白板沿用原畫筆及權限，必須在牆面畫筆之後套用。
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sketch.patch"], {cwd: root, stdio:"inherit"});
+  for (const name of ["sketch-client.js","sketch-board.js"])
+    writeFileSync(path.join(dir,"src/web",name), readFileSync(path.join(root,"pilot",name)));
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
