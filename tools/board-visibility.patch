@@ -1,0 +1,449 @@
+diff --git a/src/web/core.js b/src/web/core.js
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -10,5 +10,5 @@
+  * 閱讀索引：README.md、docs/ARCHITECTURE.md；沿用 MyPad 共用資料規則，Windows 持久化見 src/server。
+  */
+-import { postVisibleAt, validDisplayWindow, nextPostChangeAt } from './post-time.js';
++import { postInWindow, postVisibleAt, validDisplayWindow, nextPostChangeAt } from './post-time.js';
+ export { postVisibleAt, boardUnchanged } from './post-time.js';
+ import { activityWindow, requireActivityTime } from "./activity-time.js";
+@@ -288,5 +288,5 @@
+ function displayedBoard(b, teacher = false, now = Date.now()) {
+   const hidden = new Set(b.sections.filter((s) => s.hidden === true).map((s) => s.id));
+-  if (!hidden.size && (teacher || !b.posts.some((p) => p.displayWindow))) return b;
++  if (!hidden.size && (teacher || !b.posts.some((p) => p.displayWindow || p.hiddenByTeacher === true))) return b;
+   return {
+     ...b,
+@@ -298,10 +298,10 @@
+ /** 首頁數量與進入看板後可見的內容一致。 */
+ export function boardContentCounts(board, identity) {
+-  const b = displayedBoard(board);
+-  const teacher = isTeacher(b, identity);
++  const teacher = isTeacher(board, identity), now = Date.now();
++  const b = displayedBoard(board, teacher, now);
+   return {
+     sectionCount: b.sections.length,
+     postCount: b.posts.filter((p) =>
+-      !p.deletedAt && (teacher || p.status === 'published' || p.authorSub === identity.sub),
++      !p.deletedAt && (teacher ? postInWindow(p, now) : p.status === 'published' || p.authorSub === identity.sub),
+     ).length,
+   };
+@@ -765,5 +765,5 @@
+   if (old) {
+     if (
+-      old.deletedAt ||
++      old.deletedAt || (old.hiddenByTeacher === true && !isTeacher(b, identity)) ||
+       old.authorSub !== identity.sub ||
+       !sameContent(old, fields)
+@@ -831,5 +831,6 @@
+   operation(input);
+   const p = b.posts.find((p) => p.id === input.postId);
+-  if (!p || isSectionHidden(b, p.sectionId)) fail("NOT_FOUND", "找不到這篇貼文。");
++  if (!p || isSectionHidden(b, p.sectionId) || (p.hiddenByTeacher === true && !isTeacher(b, identity)))
++    fail("NOT_FOUND", "找不到這篇貼文。");
+   if (p.authorSub !== identity.sub) {
+     if (kind !== "delete") fail("FORBIDDEN", "只有原作者可以編輯或還原這篇貼文。");
+@@ -967,5 +968,5 @@
+ // make a retry safe even when Drive saved successfully but the reply was lost.
+ /**
+- * setPostHighlight：教師設定置頂或推薦標記，使用專用版號避免衝突。
++ * setPostHighlight：教師設定隱藏、置頂或推薦標記，使用專用版號避免衝突。
+  */
+ export function setPostHighlight(b, identity, input) {
+@@ -975,5 +976,5 @@
+   if (
+     typeof postId !== "string" ||
+-    !["pinned", "recommended"].includes(kind) ||
++    !["pinned", "recommended", "hiddenByTeacher"].includes(kind) ||
+     typeof value !== "boolean" ||
+     !Number.isInteger(baseRevision) ||
+@@ -1039,5 +1040,6 @@
+     fail("INVALID_INPUT", "貼文移動設定不正確。");
+   const p = b.posts.find((p) => p.id === postId);
+-  if (!p || isSectionHidden(b, p.sectionId)) fail("NOT_FOUND", "找不到這篇貼文。");
++  if (!p || isSectionHidden(b, p.sectionId) || (p.hiddenByTeacher === true && !isTeacher(b, identity)))
++    fail("NOT_FOUND", "找不到這篇貼文。");
+   if (!isTeacher(b, identity) && p.authorSub !== identity.sub)
+     fail("FORBIDDEN", "學生只能移動自己的貼文。");
+@@ -1590,4 +1592,5 @@
+         ...(p.mapPin ? { mapPin: { ...p.mapPin } } : {}),
+         ...(p.displayWindow ? { displayWindow: { ...p.displayWindow } } : {}),
++        ...(owner && p.hiddenByTeacher === true ? { hiddenByTeacher: true } : {}),
+         pinned: p.pinned === true,
+         recommended: p.recommended === true,
+diff --git a/src/web/post-time.js b/src/web/post-time.js
+--- a/src/web/post-time.js
++++ b/src/web/post-time.js
+@@ -17,4 +17,9 @@
+
+ export function postVisibleAt(post, now = Date.now()) {
++  // 隱藏優先於排程。所有學生資料、附件及分享均須使用此判斷。
++  return post.hiddenByTeacher !== true && postInWindow(post, now);
++}
++
++export function postInWindow(post, now = Date.now()) {
+   return !post.displayWindow || windowState(post.displayWindow, now).open;
+ }
+diff --git a/src/web/post-time-client.js b/src/web/post-time-client.js
+--- a/src/web/post-time-client.js
++++ b/src/web/post-time-client.js
+@@ -1,4 +1,4 @@
+ import { activityNow, inputInstant, taipeiInput, windowState } from './activity-time.js';
+-import { nextPostChangeAt, postVisibleAt } from './post-time.js';
++import { nextPostChangeAt, postInWindow, postVisibleAt } from './post-time.js';
+
+ const byId = (id) => document.getElementById(id);
+@@ -72,6 +72,8 @@
+     if (teacher) board.teacherPosts = all;
+     function partition(now) {
+-      board.posts = all.filter((post) => postVisibleAt(post, now));
+-      if (teacher) board.scheduledPosts = all.filter((post) => !postVisibleAt(post, now));
++      // 教師的隱藏卡片留在原位。排程仍獨立生效，解除隱藏不會提前發布。
++      const visible = teacher ? postInWindow : postVisibleAt;
++      board.posts = all.filter((post) => visible(post, now));
++      if (teacher) board.scheduledPosts = all.filter((post) => !postInWindow(post, now));
+     }
+     // 即使重新讀取暫時失敗，已取得的貼文仍要按時撤下。
+diff --git a/src/web/copying.js b/src/web/copying.js
+--- a/src/web/copying.js
++++ b/src/web/copying.js
+@@ -123,5 +123,6 @@
+   } else {
+     const source = b.posts.find((p) => p.id === input.sourceId);
+-    if (!source || source.deletedAt) fail('NOT_FOUND', '來源貼文已不存在或已移到回收區。');
++    if (!source || source.deletedAt || (!teacher && source.hiddenByTeacher === true))
++      fail('NOT_FOUND', '來源貼文已不存在或已移到回收區。');
+     if (!teacher && source.authorSub !== identity.sub)
+       fail('FORBIDDEN', '學生只能複製自己的貼文。');
+@@ -194,4 +195,5 @@
+         attachments,
+         photoLayout: source.photoLayout || 'list',
++        ...(teacher && source.hiddenByTeacher === true ? { hiddenByTeacher: true } : {}),
+         pinned: teacher && source.pinned === true,
+         recommended: teacher && source.recommended === true,
+diff --git a/src/web/course-package.js b/src/web/course-package.js
+--- a/src/web/course-package.js
++++ b/src/web/course-package.js
+@@ -93,4 +93,5 @@
+         ...(p.displayWindow ? { displayWindow: { ...p.displayWindow } } : {}),
+         section: board.sections.findIndex((s) => s.id === p.sectionId),
++        ...(p.hiddenByTeacher === true ? { hiddenByTeacher: true } : {}),
+         pinned: p.pinned === true,
+         recommended: p.recommended === true,
+@@ -253,4 +254,5 @@
+         if (notesCount > 5000 || (!p.whiteboardEnabled && notes.length)) bad();
+         return {
++          hiddenByTeacher: p.hiddenByTeacher === undefined ? false : bool(p.hiddenByTeacher),
+           pinned: p.pinned === undefined ? false : bool(p.pinned),
+           recommended:
+@@ -412,4 +414,5 @@
+     );
+     inkPosts.push(r.post);
++    if (p.hiddenByTeacher) r.post.hiddenByTeacher = true;
+     r.post.pinned = p.pinned;
+     r.post.recommended = p.recommended;
+diff --git a/src/web/board-copy.js b/src/web/board-copy.js
+--- a/src/web/board-copy.js
++++ b/src/web/board-copy.js
+@@ -145,4 +145,5 @@
+         sectionId,
+         color: p.color || "ink",
++        ...(p.hiddenByTeacher === true ? { hiddenByTeacher: true } : {}),
+         pinned: p.pinned === true,
+         recommended: p.recommended === true,
+diff --git a/src/web/post-highlights-client.js b/src/web/post-highlights-client.js
+--- a/src/web/post-highlights-client.js
++++ b/src/web/post-highlights-client.js
+@@ -1,4 +1,4 @@
+ /**
+- * 【繁體中文註解版】教師置頂及推薦操作
++ * 【繁體中文註解版】教師隱藏、置頂及推薦操作
+  * 在貼文上直接切換置頂，也保留選單標記，提交明確目標狀態、版號與操作識別。
+  * 學生只看結果，無法取得管理入口；操作成功後重新讀取看板，失敗保留原畫面狀態。
+@@ -43,12 +43,13 @@
+     'STUDENT_VIEW_READ_ONLY',
+   ]);
+-  // 快捷圖釘和選單共用同一筆操作。完成後再找重繪過的按鈕，避免焦點留在舊卡片。
+-  function pinButton(post, toggle, disabled) {
+-    const pin = element('button', 'post-pin-toggle', '');
+-    pin.type = 'button';
+-    pin.title = post.pinned ? '解除置頂' : '置頂';
+-    pin.setAttribute('aria-label', pin.title + '：' + post.title);
+-    pin.setAttribute('aria-pressed', String(post.pinned === true));
+-    pin.disabled = disabled;
++  // 隱藏和置頂共用快捷按鈕與儲存流程。完成後再找重繪過的按鈕，避免焦點留在舊卡片。
++  function quickButton(post, toggle, disabled, visibility = false) {
++    const control = element('button', visibility ? 'post-visibility-toggle' : 'post-pin-toggle', '');
++    const hidden = post.hiddenByTeacher === true;
++    control.type = 'button';
++    control.title = visibility ? (hidden ? '解除隱藏' : '隱藏貼文') : post.pinned ? '解除置頂' : '置頂';
++    control.setAttribute('aria-label', control.title + '：' + post.title);
++    control.setAttribute('aria-pressed', String(visibility ? hidden : post.pinned === true));
++    control.disabled = disabled;
+     const ns = 'http://www.w3.org/2000/svg';
+     const svg = document.createElementNS(ns, 'svg');
+@@ -56,12 +57,15 @@
+     svg.setAttribute('aria-hidden', 'true');
+     const shape = document.createElementNS(ns, 'path');
+-    shape.setAttribute('d', 'M6 3h12l-2 3v5l3 3v1H5v-1l3-3V6zM12 15v7');
++    const eye = hidden
++      ? 'M3 3l18 18M9 5.5Q10.5 5 12 5q6 0 10 7l-2 3M6 6.5Q3 9 2 12q4 7 10 7 3 0 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2'
++      : 'M2 12Q6 5 12 5t10 7q-4 7-10 7T2 12zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0';
++    shape.setAttribute('d', visibility ? eye : 'M6 3h12l-2 3v5l3 3v1H5v-1l3-3V6zM12 15v7');
+     svg.append(shape);
+-    pin.append(svg);
+-    pin.onclick = (e) => {
++    control.append(svg);
++    control.onclick = (e) => {
+       e.stopPropagation();
+-      if (!pin.disabled) toggle(true);
++      if (!control.disabled) toggle();
+     };
+-    return pin;
++    return control;
+   }
+   async function commit(input, follow = false) {
+@@ -85,5 +89,7 @@
+       saved = true;
+       tell(
+-        (input.kind === 'pinned' ? '置頂' : '教師推薦') + (input.value ? '已設定。' : '已取消。'),
++        input.kind === 'hiddenByTeacher'
++          ? (input.value ? '已隱藏貼文，學生看不到。' : '已解除隱藏。')
++          : (input.kind === 'pinned' ? '置頂' : '教師推薦') + (input.value ? '已設定。' : '已取消。'),
+       );
+     } catch (error) {
+@@ -111,5 +117,7 @@
+         render(true);
+         if (follow && token === context().token && document.activeElement === document.body) {
+-          const pin = [...document.querySelectorAll('.post-pin-toggle')].find(
++          const pin = [...document.querySelectorAll(
++            input.kind === 'hiddenByTeacher' ? '.post-visibility-toggle' : '.post-pin-toggle',
++          )].find(
+             (button) => button.closest('.card')?.dataset.postId === postId,
+           );
+@@ -138,4 +146,16 @@
+       card.prepend(menu);
+     }
++    const disabled = pending.has(post.id) || requests.has(post.id);
++    const toggle = (kind, follow) => {
++      menu.open = false;
++      commit({
++        operationId: id(),
++        postId: post.id,
++        kind,
++        value: post[kind] !== true,
++        baseRevision: highlightRevision(post),
++      }, follow);
++    };
++    menu.after(quickButton(post, () => toggle('hiddenByTeacher', true), disabled, true));
+     for (const [kind, on, off] of [
+       ['pinned', '置頂至欄位上方', '取消置頂'],
+@@ -146,17 +166,7 @@
+       button.dataset.highlight = kind;
+       button.setAttribute('aria-pressed', String(post[kind] === true));
+-      button.disabled = pending.has(post.id) || requests.has(post.id);
+-      const toggle = (follow) => {
+-        menu.open = false;
+-        commit({
+-          operationId: id(),
+-          postId: post.id,
+-          kind,
+-          value: post[kind] !== true,
+-          baseRevision: highlightRevision(post),
+-        }, follow);
+-      };
+-      button.onclick = () => toggle(false);
+-      if (kind === 'pinned') menu.after(pinButton(post, toggle, button.disabled));
++      button.disabled = disabled;
++      button.onclick = () => toggle(kind, false);
++      if (kind === 'pinned') menu.after(quickButton(post, () => toggle(kind, true), disabled));
+       actions.append(button);
+     }
+diff --git a/src/web/post-viewer.css b/src/web/post-viewer.css
+--- a/src/web/post-viewer.css
++++ b/src/web/post-viewer.css
+@@ -117,4 +117,5 @@
+ }
+ /* 與放大、選單同列，圖釘尖端向下及實心底色表示已置頂。 */
++.card .post-visibility-toggle,
+ .card .post-pin-toggle {
+   float: right;
+@@ -131,4 +132,5 @@
+   touch-action: manipulation;
+ }
++.post-visibility-toggle svg,
+ .post-pin-toggle svg {
+   width: 19px;
+@@ -139,5 +141,26 @@
+   stroke-linejoin: round;
+   stroke-linecap: round;
+-  transform: rotate(35deg);
++}
++.post-pin-toggle svg { transform: rotate(35deg); }
++.card .post-visibility-toggle:enabled:hover { background: #8883; }
++.card .post-visibility-toggle[aria-pressed="true"] { background: #21364a; color: white; }
++.card .post-visibility-toggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
++.card .post-visibility-toggle:disabled { opacity: .5; cursor: wait; }
++.card .post-hidden-label {
++  clear: both;
++  width: fit-content;
++  margin: 0 auto 7px;
++  padding: 4px 10px;
++  border-radius: 16px;
++  background: #21364a;
++  color: white;
++  font-size: 13px;
++  font-weight: 600;
++}
++.card .post-fog {
++  filter: blur(5px);
++  opacity: .48;
++  pointer-events: none;
++  user-select: none;
+ }
+ .card .post-pin-toggle:enabled:hover { background: #8883; }
+@@ -216,4 +239,13 @@
+   opacity: 1;
+   background: #8882;
++}
++/* 六個控制項在標準欄寬共用一列，眼睛的位置不隨內容收合而改變。 */
++.card:has(.post-visibility-toggle) :is(.post-drag-handle, .post-menu, .post-pin-toggle, .post-visibility-toggle, .post-open, .post-delete) {
++  width: 30px;
++  margin-inline: 1px;
++}
++.card:has(.post-visibility-toggle) .post-menu > summary {
++  padding-inline: 0;
++  text-align: center;
+ }
+ /* 窄欄的拖曳、放大與選單按鈕共用一列，標題保有整行寬度。 */
+diff --git a/src/web/board-layout.js b/src/web/board-layout.js
+--- a/src/web/board-layout.js
++++ b/src/web/board-layout.js
+@@ -40,5 +40,5 @@
+     let index = 2;
+     if (item.matches('.card-meta,.post-time-badge')) index = 0;
+-    else if (item.matches('h3,.badge,.post-menu,.post-drag-handle,.post-highlights,.post-pin-toggle,.post-delete,.post-open,.post-highlight-status')) index = 1;
++    else if (item.matches('h3,.badge,.post-menu,.post-drag-handle,.post-highlights,.post-pin-toggle,.post-visibility-toggle,.post-hidden-label,.post-delete,.post-open,.post-highlight-status')) index = 1;
+     else if (item.matches('p,.poll-results')) index = 3;
+     else if (item.matches('.post-responses,.card-actions')) index = 4;
+@@ -52,4 +52,14 @@
+
+ export function layoutCard(layout, card, section, post) {
++  // 先處理內容再分配表格儲存格，避免把解除隱藏按鈕一起霧化。
++  if (post.hiddenByTeacher === true) {
++    card.classList.add('post-concealed');
++    card.querySelector('.badge, .post-highlights, h3')?.before(node('div', 'post-hidden-label', '已隱藏 · 學生看不到'));
++    for (const child of card.children) {
++      if (child.matches('.post-menu,.post-drag-handle,.post-pin-toggle,.post-visibility-toggle,.post-delete,.post-hidden-label,.post-highlight-status')) continue;
++      child.classList.add('post-fog');
++      child.inert = true;
++    }
++  }
+   if (layout === 'wall') {
+     card.querySelector('h3').before(node('span', 'wall-section-name', section.name));
+diff --git a/src/web/post-viewer.js b/src/web/post-viewer.js
+--- a/src/web/post-viewer.js
++++ b/src/web/post-viewer.js
+@@ -20,6 +20,7 @@
+  */
+ export function orderedVisiblePosts(board) {
++  const readable = (board?.posts || []).filter((p) => !p.hiddenByTeacher);
+   const posts = (board?.sections || []).flatMap((s) =>
+-    sectionPosts(board.posts || [], s.id, board.appearance?.boardLayout),
++    sectionPosts(readable, s.id, board.appearance?.boardLayout),
+   );
+   return board?.appearance?.boardLayout === 'wall' ? pinnedFirst(posts) : posts;
+@@ -66,5 +67,5 @@
+     scroll = null,
+     resizeTimer = null;
+-  const current = () => context().board?.posts.find((p) => p.id === selected);
++  const current = () => context().board?.posts.find((p) => p.id === selected && !p.hiddenByTeacher);
+   function clearMedia() {
+     generation++;
+@@ -253,5 +254,5 @@
+   }
+   function open(post, asset) {
+-    if (!context().board?.posts.some((p) => p.id === post.id)) return;
++    if (!context().board?.posts.some((p) => p.id === post.id && !p.hiddenByTeacher)) return;
+     if (!dialog.open) {
+       focus = document.activeElement;
+@@ -286,4 +287,5 @@
+   }
+   function decorate(node, post) {
++    if (post.hiddenByTeacher) return;
+     node.dataset.postId = post.id;
+     const button = el('button', 'post-open', '⤢');
+diff --git a/src/web/map-client.js b/src/web/map-client.js
+--- a/src/web/map-client.js
++++ b/src/web/map-client.js
+@@ -2,4 +2,6 @@
+ import { pinColors, validMapPin } from './map-pin.js';
+ import { createMap, button, make, coords, pinIcon } from './map-surface.js';
++
++const markerTitle = (post) => post.hiddenByTeacher ? '已隱藏貼文' : post.title;
+
+ // 編輯地點時先保留工作副本，按取消或 Esc 不覆寫原貼文或草稿。
+@@ -113,15 +115,15 @@
+   const row = button('map-post-row', '', () => select(post.id, true));
+   const name = make('span', 'map-post-name');
+-  const pin = post.mapPin;
++  const pin = post.hiddenByTeacher ? null : post.mapPin;
+   if (pin) name.append(make('small', '', pin.label || coords(pin)));
+   if (post.pinned) name.append(make('small', 'map-post-pinned', '📌 置頂'));
+-  name.append(make('strong', '', post.title));
++  name.append(make('strong', '', markerTitle(post)));
+   if (post.status !== 'published')
+     name.append(make('small', 'map-review', post.status === 'pending' ? '等待老師審核' : '老師未核准'));
+-  row.title = (pin ? (pin.label || coords(pin)) + ' · ' : '') + post.title;
++  row.title = (pin ? (pin.label || coords(pin)) + ' · ' : '') + markerTitle(post);
+   row.setAttribute('aria-haspopup', 'dialog');
+   row.setAttribute('aria-expanded', 'false');
+   row.append(name);
+-  const files = post.attachments || [];
++  const files = post.hiddenByTeacher ? [] : post.attachments || [];
+   const photo = files.find(a => /^image\/(png|jpeg|webp|gif)$/.test(a.mime) && a.size <= 5 * 1024 * 1024);
+   if (photo) {
+@@ -263,9 +265,9 @@
+         const where = make('div', 'map-location');
+         where.append(pinIcon(loc.color), make('span', '', loc.label || coords(loc)));
+-        card.querySelector('h3')?.after(where);
+-        pins.push({ id: post.id, pin: loc, title: post.title });
++        if (!post.hiddenByTeacher) card.querySelector('h3')?.after(where);
++        pins.push({ id: post.id, pin: loc, title: markerTitle(post) });
+       } else {
+         marker = button('map-loose-pin', '', () => select(post.id));
+-        marker.title = '未定位 · ' + post.title;
++        marker.title = '未定位 · ' + markerTitle(post);
+         marker.setAttribute('aria-label', marker.title);
+         marker.setAttribute('aria-pressed', 'false');
+@@ -294,5 +296,5 @@
+       active = id;
+       surface.select(id);
+-      surface.show(post.mapPin || marker, card, post.title, () => {
++      surface.show(post.mapPin || marker, card, markerTitle(post), () => {
+         active = null;
+         row.setAttribute('aria-expanded', 'false');
+diff --git a/src/web/client.js b/src/web/client.js
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1095,4 +1095,10 @@
+     renderDeletedBoard();
+     return;
++  }
++  // 學生編輯中若貼文已不可見，保留個人草稿並收起編輯器。
++  if (b.role === 'student' && state.editingPostId && !state.busy &&
++      !$('editorOverlay').hidden && !editingPost()) {
++    closeEditor();
++    tell('這篇貼文目前無法檢視，已收起編輯器。');
+   }
+   state.showingDeleted = false;
+diff --git a/src/web/teacher-course.js b/src/web/teacher-course.js
+--- a/src/web/teacher-course.js
++++ b/src/web/teacher-course.js
+@@ -196,4 +196,5 @@
+   for (const p of board.posts) {
+     if (
++      (p.hiddenByTeacher !== undefined && typeof p.hiddenByTeacher !== "boolean") ||
+       !validMapPin(p.mapPin) || !validDisplayWindow(p.displayWindow) ||
+       !text(p.title, 200) ||

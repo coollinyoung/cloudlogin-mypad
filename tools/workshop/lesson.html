@@ -127,7 +127,7 @@ name|把顯示名稱改成組名|讓全班看得出作品來自哪一組|開啟�
 #設計看板
 home|從「我的看板」開始備課|找出自己擁有或協同管理的課程|切換「我擁有的」或「協同教學」，選一面看板進入。|從現有看板按「空白看板」，輸入新名稱，按「建立空白看板」。|先確認看板名稱和班級代碼，再分享。往下捲動可以在側欄底部查看版權宣告。|練習課程可取名為「校園微氣候觀察」。空白看板只有一個空欄位。若想沿用舊教材，可以改用「複製看板」。
 tools|欄寬隨欄名自動調整|短欄名保留原寬，長欄名也能排成一行|從「看板工具」選「增加欄位」，輸入欄名後按「新增」。|按欄名旁的「⋯」選「修改名稱」。把「提問」改成「結構化提示詞」，再改回來。|改短就恢復原寬。放大後按底部箭頭逐欄移動，超寬欄位可分段捲動。|切換下方兩張圖，比較操作位置與實際效果。請學員用「引導提問」「結構化提示詞」「各組討論結果與課堂心得分享」試排一堂課。拖曳把手可調整順序。
-sectionVisibilityButton|讓提示與解答分階段出現|隱藏欄位會保留原有貼文及附件|在「看板工具」選「欄位顯示設定」。|先取消勾選解答欄，按「套用設定」。老師與學生的看板會一起隱藏這一欄。|討論結束後重新勾選並套用，或按「全部顯示」再套用。|可以在備課時先準備參考答案。若只想延後一篇貼文出現，請改用貼文的「顯示時間」。
+sectionVisibilityButton|先隱藏解答，討論後再揭曉|教師與協同教師可以隱藏一篇貼文，也能收起整欄|按解答貼文上方的眼睛按鈕。老師看到霧化卡片，學生同步後看不到這篇貼文。|再按一次眼睛按鈕。貼文在原位恢復，留言和附件都保留。|要一起隱藏多篇貼文，請在「看板工具」開啟「欄位顯示設定」，取消勾選後套用。|隱藏單篇時，只有教師看到霧化卡片。隱藏整欄時，教師和學生都看不到這一欄。解除隱藏仍遵守原來的審核和排程。
 appearance2|用鮮豔配色整理想法|6 款純色、6 款漸層，貼文和便利貼也能用新色|開啟「看板外觀」，在純色或漸層選一款鮮豔布景。|在貼文顏色選單找到「鮮豔配色」，用向日黃寫下問題。|挑亮海藍寫解法，用鮮翠綠補充例子。加上文字標籤，讓大家都能辨識。|原有布景和淡色仍可使用，更新不會改動舊作品。儲存後可重新整理核對顏色。搬移課程時，請在新電腦上先更新 MyPad，再匯入 ZIP。
 appearance|同一批作品，切換五種版面|在「看板外觀」選「版面配置」|「欄位」依任務分組。「電子牆」把作品排成一面展示牆。|「表格」並排比較作者、主題和內容。「時間軸」適合追蹤觀察紀錄。|「地圖」用圖釘表示位置。點選圖下的版面名稱，比較排列方式。|請學員各選一種版面說明理由。這裡只切換示範畫面，實際看板要由老師從「看板外觀」更改。
 mapselect|把觀察貼到地圖上|用地圖呈現各組的觀察位置|選「地圖」版面後新增貼文，按「在地圖上選擇地點」。用滑桿縮放，搜尋地名或拖曳圖釘。|挑選附近地名和圖釘顏色，按「使用這個地點」，補上文字後發布。|按圖釘讀取貼文。需要換位置或顏色時，再次編輯地點。|「查附近門牌」需要網路，也會送出約略座標。課堂請用公共地標，避免標示個人住址。圖資含 OpenFreeMap、OpenMapTiles 與 OpenStreetMap，詳見畫面中的圖資來源。
@@ -253,7 +253,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.27</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.28</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance', sizing=l.key==='tools';
@@ -294,7 +294,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.27 的示範教室。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.28 的示範教室。</p>';
  const refs=[];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);
  if(l.key==='mapselect'||l.key==='appearance')refs.push(['OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright'],['圖資來源','https://openfreemap.org/']);

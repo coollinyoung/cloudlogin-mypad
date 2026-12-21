@@ -120,6 +120,12 @@ if (!process.argv.includes("--extract")) {
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-vivid.patch"], {cwd: root, stdio:"inherit"});
   writeFileSync(path.join(dir, "src/web/vivid-colors.js"), readFileSync(path.join(root, "pilot/vivid-colors.js")));
+  // 保留固定來源封存檔，在既有看板修補後加入貼文隱藏功能。
+  for (const name of ["core.js", "post-time.js", "post-time-client.js", "copying.js", "course-package.js", "board-copy.js", "post-highlights-client.js", "post-viewer.css", "board-layout.js", "post-viewer.js", "map-client.js", "client.js", "teacher-course.js"]) {
+    const file = path.join(dir, "src/web", name);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-visibility.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

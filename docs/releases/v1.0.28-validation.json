@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.28",
+  "documentationRevision": 1,
+  "tests": 140,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.28",
+    "exe": "MyPad-School-Login-Setup-1.0.28-x64.exe",
+    "bytes": 152986707,
+    "sha256": "0187a14e248c42a550d1107bf4b7bdc931e22b4ee6f4b26d3682576b78737c1a",
+    "appAsar": "189a85fa0132b8dad7df1847aab65f0f1725b0485a7e6ceff5b561b054bd08a3",
+    "embeddedDeck": "07224e2c1128f27a4ed63ac7da041adf8fb2d71e071ec92588c0a15a2fe4be2d",
+    "credits": 3
+  },
+  "checks": "140 項自動測試通過。解開 Windows 安裝檔後核對 80 個檔案。以教師與模擬學生分別登入，驗證單篇貼文隱藏、霧化、解除隱藏、學生閱讀器關閉與草稿保留。欄位、電子牆、表格、時間軸和地圖均通過。另核對附件權限、排程、課程 ZIP 還原及複製後的隱藏狀態。未使用真人學生或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}
