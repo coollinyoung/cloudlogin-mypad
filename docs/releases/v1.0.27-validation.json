@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.27",
+  "documentationRevision": 1,
+  "tests": 134,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.27",
+    "exe": "MyPad-School-Login-Setup-1.0.27-x64.exe",
+    "bytes": 152984879,
+    "sha256": "d5dd64dffbb730e509f320d48e0544494d334896ffa031ec67e17cb772f7439a",
+    "appAsar": "ea21a6d019667917478e2f057bdef8316326a6be6d09e58434386eefc15ac17c",
+    "embeddedDeck": "d87cf895edcc70788236b8fae086af4cd9a1cee91ce6ddd0ff48937b7b26501b",
+    "credits": 3
+  },
+  "checks": "134 項自動測試通過。解開 Windows 安裝檔後核對 80 個檔案。以測試課程建立六色貼文與便利貼，匯出 ZIP 再匯入，核對鮮豔漸層及六色作品。檢查新布景文字對比及舊色相容性。未使用真人學生或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}

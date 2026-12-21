@@ -113,6 +113,13 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sketch.patch"], {cwd: root, stdio:"inherit"});
   for (const name of ["sketch-client.js","sketch-board.js"])
     writeFileSync(path.join(dir,"src/web",name), readFileSync(path.join(root,"pilot",name)));
+  // 舊版封存檔和 Windows 工作目錄可能使用不同換行，先統一補丁涉及的來源。
+  for (const name of ['backgrounds.js', 'background-picker.js', 'Index.html', 'core.js', 'client.js', 'sticky-layout.js', 'sticky-client.js', 'styles.css', 'map-client.js', 'ai-client.js', 'ai-format.js']) {
+    const file = path.join(dir, "src/web", name);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-vivid.patch"], {cwd: root, stdio:"inherit"});
+  writeFileSync(path.join(dir, "src/web/vivid-colors.js"), readFileSync(path.join(root, "pilot/vivid-colors.js")));
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

@@ -1,0 +1,292 @@
+diff --git a/src/web/backgrounds.js b/src/web/backgrounds.js
+--- a/src/web/backgrounds.js
++++ b/src/web/backgrounds.js
+@@ -5,4 +5,5 @@
+  * 閱讀索引：README.md、docs/ARCHITECTURE.md；沿用 MyPad 共用資料規則，Windows 持久化見 src/server。
+  */
++import { VIVID, vividInk } from './vivid-colors.js';
+ import { ART_BACKGROUNDS } from './background-art.js';
+
+@@ -72,4 +73,5 @@
+   { name: '覆盆莓', color: '#ef8bb1' },
+   { name: '酒紅', color: '#923354' },
++  ...VIVID.map(({ name, color }) => ({ name, color, vivid: true })),
+ ];
+ export const TEXTURE_BACKGROUNDS = [
+@@ -199,4 +201,11 @@
+   { id: 'orchid', name: '夜蘭', dark: true, image: 'radial-gradient(ellipse at 80% 95%,#c0719f,transparent 66%),linear-gradient(130deg,#422b60,#793872)' },
+   { id: 'maple', name: '紅楓', dark: true, image: 'radial-gradient(ellipse at 75% 92%,#ed9c68,transparent 56%),linear-gradient(120deg,#73364b,#b54f48)' },
++  // 鮮豔漸層在所有色段使用同一種對比字色。僅儲存預設代號。
++  { id: 'pop-sunset', vivid: true, name: '蜜桃日落', image: 'linear-gradient(125deg,#ff608c,#ff9128 54%,#ffdc15)' },
++  { id: 'pop-lime', vivid: true, name: '青檸蘇打', image: 'linear-gradient(130deg,#ffe41b,#92ef39 54%,#12df9c)' },
++  { id: 'pop-bay', vivid: true, name: '南島晴空', image: 'linear-gradient(125deg,#13e7a5,#0ddcea 48%,#30abff)' },
++  { id: 'pop-space', vivid: true, dark: true, name: '星際藍紫', image: 'linear-gradient(128deg,#003cc5,#5730da 52%,#9414ba)' },
++  { id: 'pop-plum', vivid: true, dark: true, name: '莓果花火', image: 'linear-gradient(120deg,#6111b8,#af087e 55%,#c60946)' },
++  { id: 'pop-deep', vivid: true, dark: true, name: '深海極光', image: 'linear-gradient(120deg,#3325c4,#0043b4 50%,#006c73)' },
+ ];
+ export const PHOTO_BACKGROUNDS = [
+@@ -405,4 +414,8 @@
+   // 照片依標題所在的天空明暗選字色。既有三張照片與使用者上傳圖沿用白字加陰影。
+   const preset = BACKGROUND_PRESETS[theme.type]?.find((p) => p.id === theme.preset);
++  if (preset?.vivid || (theme.type === 'solid' && VIVID.some((p) => p.color === theme.color))) {
++    const ink = preset?.dark ? '#ffffff' : vividInk;
++    return { '--board-heading-color': ink, '--board-heading-muted': ink, '--board-heading-shadow': 'none' };
++  }
+   let lightText = preset?.dark ?? picture;
+   if (theme.type === 'solid') {
+diff --git a/src/web/background-picker.js b/src/web/background-picker.js
+--- a/src/web/background-picker.js
++++ b/src/web/background-picker.js
+@@ -82,5 +82,10 @@
+
+   for (const [type, list] of Object.entries(BACKGROUND_PRESETS)) {
+-    const grid = $('background-options-' + type);
++    // 分開呈現兩組色票，讓原有選色順序與方向鍵導覽維持一致。
++    const bright = list.filter((p) => p.vivid);
++    if (bright.length) fillGrid(type, bright, $('background-vivid-' + type));
++    fillGrid(type, list.filter((p) => !p.vivid), $('background-options-' + type));
++  }
++  function fillGrid(type, list, grid) {
+     list.forEach((preset, index) => {
+       const theme = type === 'solid' ? { type, color: preset.color } : { type, preset: preset.id };
+@@ -95,4 +100,8 @@
+       swatch.setAttribute('aria-hidden', 'true');
+       Object.assign(swatch.style, backgroundStyle(theme, photos), { backgroundAttachment: 'scroll' });
++      if (preset.vivid) {
++        swatch.textContent = preset.name;
++        if (preset.dark) swatch.className += ' vivid-dark';
++      }
+       button.append(swatch);
+       button.onclick = () => choose(theme);
+diff --git a/src/web/Index.html b/src/web/Index.html
+--- a/src/web/Index.html
++++ b/src/web/Index.html
+@@ -594,8 +594,8 @@
+                       <output id="backgroundColorValue" for="backgroundColor">#F8DC99</output>
+                     </label>
+-                    <div id="background-options-solid" class="background-options"></div>
++                    <p class="background-vivid-label">鮮豔純色</p><div id="background-vivid-solid" class="background-options background-vivid" role="group" aria-label="鮮豔純色"></div><p class="background-vivid-label">經典純色</p><div id="background-options-solid" class="background-options"></div>
+                   </div>
+                   <div id="background-panel-gradient" class="background-panel" hidden>
+-                    <div id="background-options-gradient" class="background-options"></div>
++                    <p class="background-vivid-label">鮮豔漸層</p><div id="background-vivid-gradient" class="background-options background-vivid" role="group" aria-label="鮮豔漸層"></div><p class="background-vivid-label">經典漸層</p><div id="background-options-gradient" class="background-options"></div>
+                   </div>
+                   <div id="background-panel-texture" class="background-panel" hidden>
+diff --git a/src/web/core.js b/src/web/core.js
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -1,2 +1,3 @@
++import { vividPaper } from './vivid-colors.js';
+ import { nextStep, sketchMarks, sketchHeight } from './sketch-board.js';
+ import {projectInk,cleanInk,emptyInk} from './wall-ink.js';
+@@ -225,5 +226,5 @@
+   "mint",
+   "blue",
+-  "violet",
++  "violet", ...Object.keys(vividPaper)
+ ];
+ /**
+diff --git a/src/web/client.js b/src/web/client.js
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1,2 +1,3 @@
++import { vividPaper, addVividOptions, paintPaper } from './vivid-colors.js';
+ import {setupWallInk} from './wall-ink-client.js';
+ import {mediaType,MEDIA_BYTES} from './media-policy.js';
+@@ -117,5 +118,7 @@
+     pickerActive: false,
+   };
++addVividOptions($('postColor'));
+ const colorMap = {
++  ...vividPaper,
+   ink: "#202b29",
+   white: "#fffefa",
+@@ -1221,5 +1224,5 @@
+       const card = el(layout === "table" ? "div" : "article", "card");
+       card.dataset.postId = p.id;
+-      card.dataset.color = p.color || "ink";
++      paintPaper(card, p.color || 'ink');
+       appendTimeBadge(card, p, el);
+       if (p.isMine) {
+diff --git a/src/web/sticky-layout.js b/src/web/sticky-layout.js
+--- a/src/web/sticky-layout.js
++++ b/src/web/sticky-layout.js
+@@ -1,2 +1,3 @@
++import { vividPaper, vividNames } from './vivid-colors.js';
+ /**
+  * 【繁體中文註解版】便利貼座標、尺寸與縮圖的共用規則
+@@ -5,6 +6,7 @@
+  * 閱讀索引：README.md、docs/ARCHITECTURE.md；沿用 MyPad 共用資料規則，Windows 持久化見 src/server。
+  */
+-export const STICKY_COLORS = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange'];
++export const STICKY_COLORS = ['yellow', 'pink', 'blue', 'green', 'purple', 'orange', ...Object.keys(vividPaper)];
+ export const STICKY_PALETTE = {
++  ...vividPaper,
+   yellow: '#fff0ad',
+   pink: '#f9d9e0',
+@@ -15,4 +17,5 @@
+ };
+ export const STICKY_LABELS = {
++  ...vividNames,
+   yellow: '奶油黃',
+   pink: '櫻花粉',
+diff --git a/src/web/sticky-client.js b/src/web/sticky-client.js
+--- a/src/web/sticky-client.js
++++ b/src/web/sticky-client.js
+@@ -5,4 +5,5 @@
+  * 閱讀索引：README.md、docs/ARCHITECTURE.md；沿用 MyPad 共用資料規則，Windows 持久化見 src/server。
+  */
++import { vividInk, vividPaper, paintPaper, addVividOptions } from './vivid-colors.js';
+ import { clientWindow, windowLabel, activityNow } from './activity-time.js';
+ import { appendStickyText } from './sticky-links.js';
+@@ -108,8 +109,9 @@
+     }
+   };
++  addVividOptions($('stickyColor'));
+   for (const color of STICKY_COLORS) {
+     const b = el('button', 'sticky-color-choice', STICKY_LABELS[color]);
+     b.type = 'button';
+-    b.dataset.color = color;
++    paintPaper(b, color);
+     b.title = '新增' + STICKY_LABELS[color] + '便利貼';
+     b.setAttribute('aria-label', b.title);
+@@ -470,5 +472,5 @@
+       const card = el('article', 'sticky-note');
+       card.dataset.noteId = note.id;
+-      card.dataset.color = note.color;
++      paintPaper(card, note.color);
+       place(card, { x: note.x, y: note.y, ...stickySize(note) });
+       const head = el('div', 'sticky-note-head'),
+@@ -530,5 +532,5 @@
+     }
+     if (editing) {
+-      form.dataset.color = $('stickyColor').value;
++      paintPaper(form, $('stickyColor').value);
+       place(
+         form,
+@@ -665,5 +667,5 @@
+         text.setAttribute('y', n.y + 28 + i * 24);
+         text.setAttribute('font-size', '18');
+-        text.setAttribute('fill', '#263932');
++        text.setAttribute('fill', vividPaper[n.color] ? vividInk : '#263932');
+         text.textContent = line;
+         svg.append(text);
+@@ -698,5 +700,5 @@
+   $('stickyColor').onchange = () => {
+     operation = null;
+-    form.dataset.color = $('stickyColor').value;
++    paintPaper(form, $('stickyColor').value);
+   };
+   form.onsubmit = (e) => {
+diff --git a/src/web/styles.css b/src/web/styles.css
+--- a/src/web/styles.css
++++ b/src/web/styles.css
+@@ -7428,2 +7428,60 @@
+   width: var(--ink-width, 0); height: 1px; pointer-events: none;
+ }
++
++/* 六個新色使用高對比深字。只套在明確選了新色的節點，不調整舊作品。 */
++.card.vivid-paper,
++.sticky-palette .sticky-color-choice.vivid-paper,
++.sticky-note.vivid-paper {
++  background-color: var(--vivid-paper);
++  color: #11162b;
++}
++.card.vivid-paper .card-meta { opacity: 1; }
++.sticky-note.vivid-paper :is(.sticky-note-actions button, .sticky-drag, .sticky-note-body a, .help) {
++  color: inherit;
++}
++.sticky-palette {
++  display: grid;
++  grid-template-columns: repeat(12, minmax(0, 1fr));
++  width: min(100%, 720px);
++  gap: 7px;
++}
++.sticky-toolbar .sticky-palette .sticky-color-choice {
++  width: 100%;
++  min-width: 0;
++  min-height: 44px;
++  padding: 3px 1px;
++  font-weight: 600;
++}
++@media (max-width: 1100px) {
++  .sticky-palette {
++    grid-template-columns: repeat(6, minmax(0, 1fr));
++    width: min(100%, 395px);
++    gap: 5px;
++  }
++}
++.background-vivid-label {
++  margin: 4px 6px 5px;
++  font-size: 0.85rem;
++  font-weight: 700;
++  color: #28463f;
++}
++.background-options.background-vivid {
++  grid-template-columns: repeat(3, minmax(0, 1fr));
++  margin-bottom: 8px;
++  max-height: none;
++}
++.background-vivid .background-swatch {
++  display: grid;
++  place-items: center;
++  min-height: 48px;
++  aspect-ratio: auto;
++  font-size: 0.83rem;
++  font-weight: 700;
++  color: #11162b;
++}
++.background-vivid .vivid-dark { color: white; }
++.background-vivid .background-option[aria-pressed="true"]::after {
++  inset: auto 2px 2px auto;
++  width: 15px;
++  height: 15px;
++}
+diff --git a/src/web/map-client.js b/src/web/map-client.js
+--- a/src/web/map-client.js
++++ b/src/web/map-client.js
+@@ -1,2 +1,3 @@
++import { vividPaper } from './vivid-colors.js';
+ import { pinColors, validMapPin } from './map-pin.js';
+ import { createMap, button, make, coords, pinIcon } from './map-surface.js';
+@@ -106,4 +107,5 @@
+   ink: '#222327', white: '#ffffff', rose: '#ef4e7e', amber: '#f59000',
+   mint: '#149e76', blue: '#228fdb', violet: '#9657dc',
++  ...vividPaper,
+ };
+
+diff --git a/src/web/ai-client.js b/src/web/ai-client.js
+--- a/src/web/ai-client.js
++++ b/src/web/ai-client.js
+@@ -1,3 +1,4 @@
+ // 只在教師打開工具時建立工作區。所有外部文字用 value/textContent 顯示。
++import { vividPaper } from './vivid-colors.js';
+ import { aiBatch, aiColors, buildAiPrompt, models, parseAiText } from './ai-format.js';
+ import { pinColors } from './map-pin.js';
+@@ -117,4 +118,5 @@
+     blue: '#6ba3ca',
+     violet: '#aa8cd6',
++    ...vividPaper,
+   };
+   const title = field(card, '標題', 'input', p.title, { maxLength: 120 });
+diff --git a/src/web/ai-format.js b/src/web/ai-format.js
+--- a/src/web/ai-format.js
++++ b/src/web/ai-format.js
+@@ -1,3 +1,4 @@
+ // 匯入與兩個模型共用同一份格式。禁止將未知欄位當作看板指令執行。
++import { vividNames } from './vivid-colors.js';
+ import { validMapPin } from './map-pin.js';
+ export const aiColors = {
+@@ -9,4 +10,5 @@
+   blue: '天空',
+   violet: '粉紫',
++  ...vividNames,
+ };
+ export const models = { gemini: 'gemini-4-hydrogen', openai: 'gpt-5-mini' };
+@@ -203,5 +205,5 @@
+   return (
+     format +
+-    'title 限 120 字，body 限 1000 字，color 可用 ink、white、rose、amber、mint、blue、violet。' +
++    'title 限 120 字，body 限 1000 字，color 可用 ' + Object.keys(aiColors).join('、') + '。' +
+     '需要地圖時加入 mapPin，格式為 {"label":"台北車站","lat":25.0478,"lng":121.517,"color":"teal"}，圖釘色可用 coral、orange、gold、green、teal、blue、purple、pink。' +
+     '只有明確指定時間才加入 publishAt、hideAt，使用 YYYY-MM-DDTHH:mm 台北時間。不要虛構連結或個資。教學需求如下\n' +
