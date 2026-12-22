@@ -15,7 +15,7 @@ import { sign } from "../test/harness.mjs";
 import { random, digest } from "../pilot/broker.mjs";
 import { startServer } from "../.local/board/src/server/server.mjs";
 import { completeLogin, loginManager, sessionRole } from "../pilot/roles.mjs";
-import { Store } from "../.local/board/src/server/database.mjs";
+import { Store, randomId } from "../.local/board/src/server/database.mjs";
 import { BoardService } from "../.local/board/src/server/boards.mjs";
 test("Role assignments and student cutoff survive restart, unassigned sessions expire without extra directory records", (t) => {
   const temp = mkdtempSync(path.join(tmpdir(), "mypad-login-roles-"));
@@ -1708,4 +1708,68 @@ test("教師 Windows 桌面與我的看板共用 Google Drive，學生看不到�
   assert.ok(await page.isHidden("#homeDriveAuthorize"));
   assert.ok(await page.isHidden("#homeTeacherDrive"));
   assert.ok(await page.isHidden("#homeDriveExport"));
+});
+
+test('COL-02 教師自己的貼文和他人貼文都能在卡片直接刪除整個便利貼白板', async t => {
+  const { store, auth, enter, boards, origin, pilot } = await setup(t, false, false, false, true);
+  const teacher = await enter("group-teacher");
+  const call = (user, name, args = []) => boards.call("", name, args, auth.session(user.token).identity, origin);
+  pilot.roles.schedule("now");
+  const a = await enter("group-a"), b = await enter("group-b");
+  for (const student of [a, b]) call(student, "joinByCode", [store.board("").meta.joinCode]);
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  async function visit(user) {
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 768, height: 1024 } });
+    await ctx.addCookies([{ name: "mypad_pilot_session", value: user.token, url: origin,
+      httpOnly: true, secure: true, sameSite: "Strict" }]);
+    await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
+    const page = await ctx.newPage();
+    page.setDefaultTimeout(15000);
+    await page.goto(origin + "/?view=board");
+    await page.waitForSelector("#menuButton:visible");
+    return page;
+  }
+  const student = a;
+  const teacherPost = randomId(), studentPost = randomId();
+  for (const [postId, user] of [[teacherPost,teacher], [studentPost,student]]) {
+    call(user,'submitPost', [{operationId:postId, sectionId:'share', title:'請貼文貼上個便利貼白板', body:'請發布便利貼貼文，共作共享你的看法。', whiteboardEnabled:true}]);
+    if (user === student) call(teacher,'moderatePost',[postId,'published',1]);
+    call(user,'saveStickyNote', [{operationId:randomId(), postId, kind:'add', x:35, y:65, width:310, height:260, color:'pink', body:'貼上你的想法'}]);
+  }
+  const page = await visit(teacher);
+  await page.setViewportSize({width:390, height:844});
+  await page.reload();
+  const cardFor = postId => page.locator('#board .card[data-post-id="' + postId + '"]');
+  for (const postId of [teacherPost,studentPost]) {
+    const card = cardFor(postId);
+    const controls = card.locator('.sticky-card-actions');
+    await controls.waitFor();
+    assert.deepEqual(await controls.locator('button').allTextContents(), ['刪除單張便利貼','刪除整個便利貼白板']);
+    assert.ok(await controls.evaluate(el => el.scrollWidth <= el.clientWidth+1 &&
+      [...el.children].every(b => b.offsetHeight >= 44 && b.scrollWidth <= b.clientWidth+1)));
+    await controls.evaluate(el => el.scrollIntoView({block:'center',inline:'center'}));
+    await page.waitForTimeout(220);
+    assert.ok(await controls.evaluate(el => [...el.children].every(b => {
+      const r = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+    })));
+    const remove = controls.locator('.sticky-remove-board');
+    await remove.click();
+    assert.match(await page.innerText('.sticky-remove-confirm'), /全部 1 張/);
+    assert.equal(await page.isVisible('#editorOverlay'),false);
+    await page.click('.sticky-remove-confirm .quiet');
+    assert.equal(call(teacher,'getStickyBoard',[postId]).notes.length,1);
+    await remove.click();
+    await page.click('.sticky-remove-confirm .danger');
+    await controls.waitFor({state:'detached'});
+    assert.equal(call(teacher,'getBoard').posts.find(p=>p.id===postId).whiteboardEnabled,false);
+    if (postId === teacherPost) assert.equal(call(teacher,'getStickyBoard',[studentPost]).notes.length,1);
+  }
+  await page.reload();
+  for (const id of [teacherPost, studentPost]) {
+    await cardFor(id).waitFor();
+    assert.match(await cardFor(id).innerText(),/共作共享/);
+    assert.equal(await cardFor(id).locator('.sticky-card-preview').count(),0);
+  }
 });

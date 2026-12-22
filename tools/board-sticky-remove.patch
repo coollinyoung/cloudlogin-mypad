@@ -52,16 +52,22 @@
    if (kind === 'sharing') return changeSharing(b, identity, p, input);
 --- a/src/web/client.js
 +++ b/src/web/client.js
-@@ -1265,6 +1265,8 @@
+@@ -1265,6 +1265,13 @@
          card.append(sticky);
          const removeNote = stickyUI.deleteButton(p);
-         if (removeNote) card.append(removeNote);
-+        // 他人發表的貼文沒有編輯入口，教師從該篇的縮圖下方管理。
-+        if (!p.isMine && canRemoveStickyBoard(p)) card.append(makeRemoveStickyButton(p));
+-        if (removeNote) card.append(removeNote);
++        // 貼文作者也可能是授課教師。整區權限看目前身分，不受作者或單張張數限制。
++        const removeBoard = canRemoveStickyBoard(p);
++        if (removeNote || removeBoard) {
++          const controls = el('div', 'sticky-card-actions');
++          if (removeNote) controls.append(removeNote);
++          if (removeBoard) controls.append(makeRemoveStickyButton(p));
++          card.append(controls);
++        }
        }
        if (p.sketch) card.append(inkUI.sketchCard(p));
        const gallery = albumUI.card(p);
-@@ -2504,7 +2506,9 @@
+@@ -2504,7 +2511,9 @@
    if (state.whiteboardEnabled) {
      const p = editingPost(),
        notes = state.stickyDraft ?? p?.stickyPreview ?? [];
@@ -72,7 +78,7 @@
      removeEmptySticky.disabled = state.busy;
      const preview = $("stickyDraftPreview");
      preview.replaceChildren(
-@@ -2548,6 +2552,75 @@
+@@ -2548,6 +2557,75 @@
      onClose: renderStickyTool,
    });
  }
@@ -148,7 +154,7 @@
  const removeEmptySticky = el('button', 'quiet sticky-choose-delete', '移除空白便利貼區');
  removeEmptySticky.type = 'button';
  removeEmptySticky.onclick = () => {
-@@ -2557,7 +2630,7 @@
+@@ -2557,7 +2635,7 @@
    changed();
    renderStickyTool();
  };
@@ -159,7 +165,7 @@
  const stickyUI = setupStickyBoard({
 --- a/src/web/styles.css
 +++ b/src/web/styles.css
-@@ -7510,3 +7510,29 @@
+@@ -7510,3 +7510,49 @@
    width: 15px;
    height: 15px;
  }
@@ -176,6 +182,26 @@
 +  margin: 8px 0 4px;
 +}
 +button.sticky-remove-board[hidden] { display: none; }
++.sticky-card-actions {
++  display: flex;
++  flex-wrap: wrap;
++  gap: 8px;
++  margin: 10px 0 4px;
++}
++.sticky-card-actions > button {
++  flex: 1 0 auto;
++  min-height: 44px;
++  margin: 0;
++  padding: 9px 10px;
++  max-width: 100%;
++  font-size: 14px;
++  white-space: normal;
++}
++.sticky-card-actions > button.sticky-remove-board {
++  color: #96271b;
++  border-color: #dc9187;
++  background: #ffede9;
++}
 +dialog.sticky-remove-confirm {
 +  width: min(390px, calc(100vw - 48px));
 +  box-sizing: border-box;
