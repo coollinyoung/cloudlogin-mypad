@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.32",
+  "documentationRevision": 1,
+  "tests": 146,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.32",
+    "exe": "MyPad-School-Login-Setup-1.0.32-x64.exe",
+    "bytes": 153063214,
+    "sha256": "fe41ec3727bbdbe9c94a874aeaa5177dcf2ee8e7237149d66096d2778deb2c1d",
+    "appAsar": "1f61238488622ef614a0151098679c286104549e606c6052e73b399fd0d7a0f8",
+    "embeddedDeck": "984f2d15ce953fcbd743eeeeefedd84f4250da6a160fdc5df4d74798837dce9d",
+    "credits": 3
+  },
+  "checks": "146 項自動測試通過。解開 Windows 安裝檔後核對 80 個檔案。以 Playwright WebKit 模擬五種 iPhone 直橫向設定，驗證看板 QR 解碼、模擬身分回傳、錯碼後直接重試及貼文操作。未使用實體 iPhone、相機或真實帳號授權。未使用真人學生或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}

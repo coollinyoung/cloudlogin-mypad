@@ -1,5 +1,8 @@
 import { PNG } from "pngjs";
 import jsQR from "jsqr";
+import { qr as launcherQR } from "../desktop/service.mjs";
+// 與 iPad 共用隔離教室、兩種模擬登入及實際看板 QR 解碼流程。
+const phone = process.env.MYPAD_IPHONE;
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -882,7 +885,7 @@ function readQR(dataURL) {
   return decoded.data;
 }
 
-test("直接掃描教師看板 QR · 全新 iPad WebKit 登入後保留指定看板與班級資格檢查",
+test("直接掃描教師看板 QR · 全新 WebKit 登入後保留指定看板與班級資格檢查 " + (phone || "iPad Mini"),
   { timeout: 60000 }, async (t) => {
     const { classroom, store, enter, origin, boards, auth, site } =
       await setup(t, false, true, true, true);
@@ -894,7 +897,7 @@ test("直接掃描教師看板 QR · 全新 iPad WebKit 登入後保留指定看
     t.after(() => browser.close());
     async function tablet() {
       const ctx = await browser.newContext({
-        ...devices["iPad Mini"], ignoreHTTPSErrors: true,
+        ...devices[phone || "iPad Mini"], ignoreHTTPSErrors: true,
       });
       ctx.setDefaultTimeout(8000);
       await ctx.route("**/*", (route) => {
@@ -951,14 +954,14 @@ test("直接掃描教師看板 QR · 全新 iPad WebKit 登入後保留指定看
       assert.ok((await ctx.cookies()).some(c => c.name === "__Host-mypad_class" && c.httpOnly && c.secure));
       if (key) {
         const popup = ctx.waitForEvent("page");
-        await page.click("#schoolGoogle");
+        await page[phone ? "tap" : "click"]("#schoolGoogle");
         const win = await popup;
         await win.waitForURL(site + "/begin");
         await submitMockGoogle(win, site);
         await win.locator("[value=yes]").click({ noWaitAfter: true });
       } else {
         await mockNtpc(ctx, origin);
-        await page.click("#ntpcLoginButton");
+        await page[phone ? "tap" : "click"]("#ntpcLoginButton");
       }
       await page.waitForSelector("#joinPanel:visible");
       assert.equal(page.url(), boardPath(key));
@@ -966,6 +969,7 @@ test("直接掃描教師看板 QR · 全新 iPad WebKit 登入後保留指定看
       await page.click("#joinForm button");
       await page.waitForSelector("#joinForm button:enabled");
       assert.ok(await page.isVisible("#joinPanel"));
+      if (phone) await page.waitForSelector("#joinPanel #boardFeedback.error:visible");
       await page.fill("#joinCode", course.meta.joinCode);
       await page.click("#joinForm button");
       await page.waitForSelector("#board:visible");
@@ -1011,7 +1015,7 @@ test("直接掃描教師看板 QR · 全新 iPad WebKit 登入後保留指定看
   },
 );
 
-for (const model of [
+for (const model of phone ? [phone] : [
   "iPad Mini",
   "iPad Pro 11 landscape",
   ...(process.env.PILOT_CHROME ? ["Desktop Chrome"] : []),
@@ -1059,7 +1063,10 @@ for (const model of [
       main.on("pageerror", (e) =>
         console.log("Page error", e.message.slice(0, 140)),
       );
-      await main.goto(classroom?.url ?? origin + "/?view=home");
+      const entry = classroom?.url ?? origin + "/?view=home";
+      const decoded = phone ? readQR(await launcherQR(entry)) : entry;
+      assert.equal(decoded, entry);
+      await main.goto(decoded);
       const google = main.locator("#schoolGoogle"),
         ntpc = main.locator("#ntpcLoginButton");
       await google.waitFor({ state: "visible" });
@@ -1123,12 +1130,12 @@ for (const model of [
         await win
           .locator("main")
           .screenshot({ path: "docs/confirm.png", scale: "css" });
-      if (model === "iPad Mini")
+      if (phone || model === "iPad Mini")
         await win.evaluate(() => {
           window.opener = null;
         });
       await yes.click({ noWaitAfter: true });
-      if (model === "iPad Mini") {
+      if (phone || model === "iPad Mini") {
         await win.waitForURL(site + "/v2/confirm");
         await main.bringToFront();
         await main.locator("#schoolReceive").click();
@@ -1156,7 +1163,7 @@ for (const model of [
       await main.reload();
       await greetingFor("王小明");
       assert.deepEqual(indicators, ["google"]);
-      if (model === "iPad Mini") {
+      if (phone || model === "iPad Mini") {
         await main.locator("#homeLogout").click();
         await ntpc.waitFor({ state: "visible" });
         await mockNtpc(ctx, origin);
@@ -1176,11 +1183,11 @@ for (const model of [
         store
           .board("")
           .data.members.filter((m) =>
-            m.sub.startsWith(model === "iPad Mini" ? "ntpc:" : "google:"),
+            m.sub.startsWith(phone || model === "iPad Mini" ? "ntpc:" : "google:"),
           ).length,
         1,
       );
-      if (model !== "iPad Mini") {
+      if (!phone && model !== "iPad Mini") {
         const record = store.board("");
         const member = record.data.members.find((m) =>
           m.sub.startsWith("google:"),
@@ -1287,7 +1294,7 @@ test("WebKit 教師從班級與資料自動分組，學生看不到他組投稿�
   const browser = await webkit.launch();
   t.after(() => browser.close());
   async function visit(user) {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 768, height: 1024 } });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, ...(phone ? devices[phone] : { viewport: { width: 768, height: 1024 } }) });
     await ctx.addCookies([{ name: "mypad_pilot_session", value: user.token, url: origin,
       httpOnly: true, secure: true, sameSite: "Strict" }]);
     await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
@@ -1468,7 +1475,7 @@ test("12 位測試學生切換、投稿、返回教師與窄螢幕排版", async
   const browser = await webkit.launch();
   t.after(() => browser.close());
   async function visit(user) {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 768, height: 1024 } });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, ...(phone ? devices[phone] : { viewport: { width: 768, height: 1024 } }) });
     await ctx.addCookies([{ name: "mypad_pilot_session", value: user.token, url: origin,
       httpOnly: true, secure: true, sameSite: "Strict" }]);
     await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
@@ -1720,7 +1727,7 @@ test('COL-02 教師自己的貼文和他人貼文都能在卡片直接刪除整�
   const browser = await webkit.launch();
   t.after(() => browser.close());
   async function visit(user) {
-    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 768, height: 1024 } });
+    const ctx = await browser.newContext({ ignoreHTTPSErrors: true, ...(phone ? devices[phone] : { viewport: { width: 768, height: 1024 } }) });
     await ctx.addCookies([{ name: "mypad_pilot_session", value: user.token, url: origin,
       httpOnly: true, secure: true, sameSite: "Strict" }]);
     await ctx.route("**/*", r => new URL(r.request().url()).origin === origin ? r.continue() : r.abort());
@@ -1738,7 +1745,7 @@ test('COL-02 教師自己的貼文和他人貼文都能在卡片直接刪除整�
     call(user,'saveStickyNote', [{operationId:randomId(), postId, kind:'add', x:35, y:65, width:310, height:260, color:'pink', body:'貼上你的想法'}]);
   }
   const page = await visit(teacher);
-  await page.setViewportSize({width:390, height:844});
+  if (!phone) await page.setViewportSize({width:390, height:844});
   await page.reload();
   const cardFor = postId => page.locator('#board .card[data-post-id="' + postId + '"]');
   for (const postId of [teacherPost,studentPost]) {

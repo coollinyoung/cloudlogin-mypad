@@ -3,3 +3,4 @@ tools/board-rosters.patch text eol=lf whitespace=-blank-at-eol
 tools/board-sticky-sharing.patch text eol=lf whitespace=-blank-at-eol
 tools/board-sketch-background.patch text eol=lf whitespace=-blank-at-eol
 tools/board-sticky-remove.patch text eol=lf whitespace=-blank-at-eol
+tools/board-iphone.patch text eol=lf whitespace=-blank-at-eol

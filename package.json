@@ -1,15 +1,16 @@
 {
   "name": "cloudlogin-mypad",
-  "version": "1.0.31",
+  "version": "1.0.32",
   "private": true,
   "description": "MyPad school sign-in for Google and New Taipei education accounts",
   "scripts": {
+    "test:iphone": "node tools/verify-iphone.mjs",
     "build": "node build.mjs",
     "test": "node --test test/*.test.mjs",
     "lan": "node pilot/start.mjs",
     "prepare:board": "node tools/prepare-board.mjs",
     "test:board": "node --test pilot-test/*.test.mjs",
-    "build:windows": "node tools/build-pilot.mjs",
+    "build:windows": "npm run prepare:board && npm run test:iphone && node tools/build-pilot.mjs",
     "test:windows": "node --test desktop-test/*.test.mjs",
     "school": "node tools/school.mjs"
   },
