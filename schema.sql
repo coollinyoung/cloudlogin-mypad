@@ -37,3 +37,12 @@ CREATE TABLE IF NOT EXISTS pilot_devices (
  auth_hash TEXT UNIQUE, activated INTEGER, disabled INTEGER
 );
 CREATE INDEX IF NOT EXISTS pilot_device_campus ON pilot_devices(campus,created);
+
+CREATE TABLE IF NOT EXISTS lan_sites (
+  host TEXT PRIMARY KEY NOT NULL,
+  label TEXT UNIQUE NOT NULL,
+  created INTEGER NOT NULL,
+  window_start INTEGER NOT NULL DEFAULT 0,
+  operations INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS lan_sites_created ON lan_sites(created);

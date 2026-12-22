@@ -1,4 +1,5 @@
 import { CompactEncrypt, importJWK } from "jose";
+import { schoolHost, trialSite, updateRecords } from "./lan-dns.mjs";
 import { approved, publicIP } from "../pilot/address.mjs";
 import { registeredDevice } from "./registry.mjs";
 import { schoolDisplay, roomDisplay, isLocalHost } from "../pilot/product.mjs";
@@ -48,6 +49,8 @@ export function schoolFlow({
   headers,
 }) {
   const db = env.DB;
+  const allowedOrigin = async (h, origin) => approved(h, origin) ||
+    (typeof origin === "string" && trialSite(env, await schoolHost(env, h))?.origin === origin);
   // Local installs prove possession of a per-installation key. They cannot
   // claim a school identity, an existing PC, a public IP or CA hosting.
   async function host(id) {
@@ -133,6 +136,15 @@ export function schoolFlow({
     if (!h) return json({ error: "host_denied" }, 403);
     const f = await form(req);
     if (!f) return json({ error: "format" }, 400);
+    if (path === "/v2/lan") {
+      const assigned = await schoolHost(env, h, f.get("action") === "plan" && f.get("terms") === "1.8");
+      let result;
+      try { result = await updateRecords(env,assigned,f); }
+      catch(err) {
+        return json({error:"dns_unavailable",stage:/^(DNS(_[0-9]{3})?|Zone|Conflict)$/.test(err.message)?err.message:"network"},503);
+      }
+      return result ? json(result) : json({error:"not_enabled"}, 403);
+    }
     if (path === "/v2/network") {
       if (h.desktop !== true) return json({ error: "host_denied" }, 403);
       return json({ extraIP: publicIP(h.extraIP) ? h.extraIP : null });
@@ -192,7 +204,7 @@ export function schoolFlow({
         !proof.test(binding) ||
         !proof.test(x) ||
         !proof.test(y) ||
-        !approved(h, f.get("origin"))
+        !(await allowedOrigin(h, f.get("origin")))
       )
         return json({ error: "invalid_request" }, 400);
       const publicKey = { kty: "EC", crv: "P-256", x, y };
@@ -270,7 +282,7 @@ export function schoolFlow({
       return null;
     if (!h.desktop) return h;
     const origin = JSON.parse(row.pub).origin;
-    return approved(h, origin) ? { ...h, origin } : null;
+    return (await allowedOrigin(h, origin)) ? { ...h, origin } : null;
   }
   async function launch(code, flow) {
     // 把一次性啟動請求綁到瀏覽器流程。兩個分頁同時開啟時，只能由成功轉換狀態的一方繼續。

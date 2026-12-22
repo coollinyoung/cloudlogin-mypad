@@ -29,6 +29,7 @@ export function patch(dir) {
       `const app = express();
  const pilot=authOptions.pilot&&tls?createPilot({broker:authOptions.pilot,auth,store}):null;
  if(!pilot)throw Error("MyPad 需要教師主機及 HTTPS。");
+ const legacyPilot=authOptions.legacyBroker && createPilot({broker:authOptions.legacyBroker,auth,store});
  if(authOptions.workshop) pilot.roles.initialize();
  // While the first account is outstanding, only accept the teacher PC itself.
  app.use((req,res,next)=>{
@@ -39,7 +40,7 @@ export function patch(dir) {
     ],
     [
       'import express from "express";',
-      'import express from "express";\nimport {createPilot} from "../../../../pilot/integration.mjs";\nimport {publicIP} from "../../../../pilot/address.mjs";',
+      'import express from "express";\nimport {createPilot} from "../../../../pilot/integration.mjs";\nimport {publicIP} from "../../../../pilot/address.mjs";\nimport {refuseDevice} from "../../../../pilot/classroom.mjs";',
     ],
     [
       "const store = new Store(directory),",
@@ -53,9 +54,17 @@ export function patch(dir) {
       "req.mypadOrigin = originFor(req);",
       `if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))fail("HOST","此裝置不在核准教學網段。");
  req.mypadOrigin = originFor(req);
- if(req.mypadOrigin!==pilot.broker.origin)fail("HOST","請使用目前的看板網址。");`,
+ if(req.mypadOrigin!==(req.legacyOrigin||pilot.broker.origin))fail("HOST","請使用目前的看板網址。");`,
     ],
     ["mypad_session", "mypad_pilot_session"],
+    [
+      'const url = new URL(scheme + "://" + req.headers.host);',
+      `const url = new URL(scheme + "://" + req.headers.host);
+    if (authOptions.legacyBroker && tls && req.legacyOrigin === authOptions.legacyBroker.origin &&
+        "https://" + req.headers.host === req.legacyOrigin) return req.legacyOrigin;
+    if (authOptions.legacyBroker && tls && "https://" + req.headers.host === pilot.broker.origin)
+      return pilot.broker.origin;`,
+    ],
     [
       '"beginLogin",',
       '"beginSchoolLogin","finishSchoolLogin","cancelSchoolLogin","beginLogin",',
@@ -65,7 +74,7 @@ export function patch(dir) {
       `if(["beginSchoolLogin","finishSchoolLogin","cancelSchoolLogin"].includes(name)){
    if(req.get("Origin")!==req.mypadOrigin)fail("ORIGIN","需要從原看板發起登入。");
    const browser=loginBrowserCookie(listenPort,!!tls).read(req.headers.cookie);
-   value=await pilot.rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
+   value=await (req.legacyOrigin?legacyPilot:pilot).rpc(name,{boardId,browser,origin:req.mypadOrigin,args});
    if(value.token)rememberSession(res,value.token);
  }
  else if (name === "getPublicInfo") {`,
@@ -79,7 +88,7 @@ export function patch(dir) {
       '["getLoginAccounts","finishSchoolLogin","finishLogin", "finishNtpcBrowserLogin",',
     ],
     ["    prepareUpdate:", "    pilot,\n    prepareUpdate:"],
-    ["store.prune();", "store.prune(); pilot.broker.prune();"],
+    ["store.prune();", "store.prune(); pilot.broker.prune(); legacyPilot?.broker.prune();"],
     [
       "res.json({ ok: true, value });",
       `if(value?.token&&value.identity&&["finishSchoolLogin","finishNtpcBrowserLogin","finishLogin"].includes(name)) authOptions.onSignedIn?.(value.identity.authProvider);
@@ -88,7 +97,7 @@ export function patch(dir) {
     [
       "const maintenance = maintenanceGate(app,",
       `if(authOptions.classroom) app.use(authOptions.classroom.middleware);
-    app.use((req,res,next)=>{if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))return res.status(403).end();next()});
+    app.use((req,res,next)=>{if(authOptions.allow&&!authOptions.allow(req.socket.remoteAddress))return refuseDevice(req,res);next()});
     const maintenance = maintenanceGate(app,`,
     ],
   ]);

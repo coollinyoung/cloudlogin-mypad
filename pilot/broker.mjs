@@ -68,6 +68,12 @@ export class Broker {
     }
     deny("暫時無法連線到 Google 共用登入站。可以重試或改用新北市教育帳號。");
   }
+  async lan(action, name, value) {
+    const fields = action === "plan" ? {action,terms:"1.8"} : {action, name, value};
+    const reply = await this.#api("lan", fields, 30000);
+    if (action !== "plan" && reply.ok !== true) deny();
+    return reply;
+  }
   async network() {
     const { extraIP } = await this.#api("network", { check: "1" }, 4000);
     if (extraIP !== null && !publicIP(extraIP)) deny();

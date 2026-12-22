@@ -314,6 +314,7 @@ export function makeService(keys) {
             "/lab/check",
             "/v2/create",
             "/v2/network",
+            "/v2/lan",
             "/v2/cert",
             "/v2/confirm",
             "/v2/return",

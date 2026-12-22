@@ -78,7 +78,18 @@
             <div id="classMode" hidden>
               <strong>全班共用一個看板 QR Code</strong>
             </div>
+            <label id="accessChoice" hidden>學生連線方式
+              <select id="accessMode" aria-describedby="scope">
+                <option value="original">原 IP · 同網段</option>
+                <option value="invite">原 IP · 跨網段邀請</option>
+                <option value="dynv6">專屬網址 · iPad 免裝憑證</option>
+              </select>
+            </label>
             <p id="scope" class="hint"></p>
+            <div id="enrollment" hidden>
+              <label class="choice"><input id="lanConsent" type="checkbox" />我同意 Let’s Encrypt 訂戶協議，並允許 MyPad 公開隨機名稱與所選內網 IP、自動申請及續期。</label>
+              <button id="lanTerms" type="button" class="link">閱讀訂戶協議 v1.8 ↗</button>
+            </div>
             <details id="mode">
               <summary>進階設定　·　iPad 與憑證效期</summary>
               <label id="singleDevice" hidden
@@ -94,7 +105,7 @@
                 ><input id="managed" type="checkbox" />固定內網 IP 的教室使用
                 180 天憑證</label
               >
-              <p class="hint">
+              <p class="hint" id="legacyHint">
                 內網預設沿用 14 天憑證。切換模式或更換 IP
                 會改用另一張憑證，請重新匯出及派送。兩種模式皆可匯出描述檔。
               </p>
@@ -177,7 +188,7 @@
             <span class="num">2</span>
             <div>
               <h3>邀請全班</h3>
-              <p>先設定 iPad 憑證，再投影看板碼。全班掃同一個碼，各自登入。</p>
+              <p>專屬網址通過驗證後即可掃碼。原 IP 模式須先設定 iPad 憑證。每人仍須登入。</p>
             </div>
           </section>
         </div>
@@ -191,8 +202,7 @@
         <section id="needLive">
           <h2>請先啟動看板</h2>
           <p>
-            每張憑證綁定教師主機的
-            IP。請先選擇網卡並啟動，再回到這裡核對憑證或匯出部署檔。
+            請先選擇網卡並啟動，再回到這裡核對憑證。專屬網址不需要匯入描述檔。
           </p>
           <button data-go="Home">回到教學空間</button>
         </section>
@@ -203,7 +213,7 @@
               <button id="trust" class="secondary">設定 Windows 信任</button>
             </div>
             <p id="trustState" role="status"></p>
-            <p>
+            <p id="trustHelp">
               請先核對名稱與指紋。只有您確認後才會加入目前的 Windows
               使用者憑證存放區。
             </p>
@@ -211,7 +221,7 @@
             <div class="hint">SHA-256 指紋</div>
             <code id="fingerprint"></code>
           </section>
-          <section class="certificate">
+          <section class="certificate" id="manualCert">
             <div>
               <h2>iPad 手動安裝</h2>
               <p id="localCert" hidden>平板與教師電腦連上相同網路後，按「產生下載碼」。公開憑證僅透過區域網路 HTTP 提供 10 分鐘。安裝前請逐一比對上方完整 SHA-256 指紋，不符或無法核對就取消。看板仍使用 HTTPS。</p>
@@ -433,7 +443,8 @@
           </p>
           <h3>2　準備平板</h3>
           <p>
-            在「HTTPS 連線」掃描憑證下載碼，核對名稱與 SHA-256 指紋後再安裝。更換 IP
+            使用「專屬網址」時，確認畫面顯示「專屬網址已驗證」後直接掃碼，無需安裝憑證。
+            使用原 IP 時，請在「HTTPS 連線」掃描憑證下載碼，核對名稱與 SHA-256 指紋後再安裝。更換 IP
             或憑證後請重新設定。遇到憑證警告請先停止並核對指紋。
           </p>
           <h3>3　掃碼登入</h3>
@@ -447,7 +458,7 @@
           <h3>5　結束授課</h3>
           <p>
             請從 MyPad
-            登出並停止看板。公網邀請連結隨即失效。停用主機時請依學校規範移除
+            登出並停止看板。本次邀請連結隨即失效。停用主機時請依學校規範移除
             MyPad 描述檔和根憑證。
           </p>
         </section>
@@ -455,7 +466,7 @@
           <h2>連不上看板時</h2>
           <p>
             先確認教師主機的網卡與 IP。若 Wi-Fi 隔離裝置，請確認 iPad
-            能連到所選主機的 TCP 8943。Google
+            能連到所選主機的 TCP 8943。專屬網址還需要校網 DNS 允許解析內網 IP。若出現私人連線警告，請停止瀏覽並核對目前的網址。Google
             登入須符合共用服務的使用資格與學校政策。
           </p>
         </section>

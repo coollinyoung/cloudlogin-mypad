@@ -11,7 +11,7 @@ import {
 } from "node:fs";
 const root = path.resolve(import.meta.dirname, ".."),
   board = path.join(root, ".local", "board"),
-  dest = path.join(root, ".local", "windows");
+  dest = path.join(root, ".local", process.argv.includes("--lan-check") ? "lan-check" : "windows");
 const base = path.join(dest, "base/board");
 const copy = (a, b) => {
   mkdirSync(path.dirname(b), { recursive: true });
@@ -73,6 +73,7 @@ for (const file of [
   "drive-ui.js",
   "service.mjs",
   "tls.mjs",
+  "lan-https.mjs",
   "registration.mjs",
   "local-certificate.mjs",
   "profile.mjs",
@@ -100,14 +101,14 @@ const pkg = {
   type: "module",
   author: "MyPad",
   private: true,
-  dependencies: { ...upstream.dependencies, jose: "6.3.1" },
+  dependencies: { ...upstream.dependencies, "acme-client":"5.4.0", jose: "6.3.1" },
   build: {
     appId: "tw.mypad.school.login.pilot",
     electronVersion: "45.6.1",
     asar: true,
     npmRebuild: false,
     compression: "normal",
-    directories: { output: path.join(root, process.argv.includes("--drive-check") ? "results/drive-check" : "results/windows") },
+    directories: { output: path.join(root, process.argv.includes("--lan-check") ? "results/lan-check" : process.argv.includes("--drive-check") ? "results/drive-check" : "results/windows") },
     // 重用舊建置目錄時也排除已停用的看板更新模組。
     files: ["desktop/**/*", "pilot/**/*", "base/**/*", "!base/board/src/server/software-updates.mjs", "package.json"],
     extraResources: [
@@ -160,7 +161,8 @@ const run = (args) =>
   });
 if (
   !process.argv.includes("--reuse") ||
-  !existsSync(path.join(dest, "node_modules/jose"))
+  !existsSync(path.join(dest, "node_modules/jose")) ||
+  !existsSync(path.join(dest, "node_modules/acme-client"))
 ) {
   run([
     process.env.npm_execpath,
@@ -175,7 +177,7 @@ run(["--input-type=module", "-e", "await import('./desktop/service.mjs')"]);
 run([
   path.join(board, "node_modules/electron-builder/cli.js"),
   "--win",
-  process.argv.includes("--dir") ? "dir" : "nsis",
+  process.argv.includes("--dir") || process.argv.includes("--lan-check") ? "dir" : "nsis",
   "--x64",
   "--publish",
   "never",

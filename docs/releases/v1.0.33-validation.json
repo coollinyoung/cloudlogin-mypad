@@ -1,0 +1,20 @@
+{
+  "version": "v1.0.33",
+  "documentationRevision": 1,
+  "tests": 157,
+  "failed": 0,
+  "iphoneWebKit": 25,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.33",
+    "exe": "MyPad-School-Login-Setup-1.0.33-x64.exe",
+    "bytes": 153290194,
+    "sha256": "f1c08b79c76e911d3718c169cf251f28191031b0052be2b6942f5de546a62a1e",
+    "appAsar": "b51c6323797e7ed70f0792c19a91377c7db730d4892892087c1fd1f0ee36791a",
+    "embeddedDeck": "fb0c776b6eaae2a4b3c8c3dcb300e7f91e97aa8b1e22d505974e59f4c5f5bdd2",
+    "credits": 3
+  },
+  "checks": "免啟用碼版 157 項自動測試全數通過，Windows 安裝程式解開後核對 80 個檔案，兩種隔離啟動測試通過。五款 iPhone WebKit 設定共 25 次模擬通過。實際驗證新主機配發、dynv6 A 與 TXT、公開簽發、DNS 清理及 Windows 信任。使用隔離 ACME 測試提前續期與執行中換證。校內受管 iPad 真人教師分別完成 Google 與新北市教育帳號登入，主機兩次均收到登入回傳並載入清單。管理者指派看板後，主機核對兩個身分各有一面可管理的測試看板。教師在 iPad 重新整理後確認能開啟看板，主機亦收到看板讀取成功紀錄。未測試真人學生。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}

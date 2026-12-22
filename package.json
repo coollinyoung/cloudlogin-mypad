@@ -1,6 +1,6 @@
 {
   "name": "cloudlogin-mypad",
-  "version": "1.0.32",
+  "version": "1.0.33",
   "private": true,
   "description": "MyPad school sign-in for Google and New Taipei education accounts",
   "scripts": {
@@ -32,6 +32,7 @@
     "wrangler": "4.173.1"
   },
   "dependencies": {
+    "acme-client": "5.4.0",
     "jose": "6.3.1"
   }
 }

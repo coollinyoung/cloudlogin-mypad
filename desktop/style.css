@@ -855,3 +855,8 @@ dialog::backdrop {
 #driveRows { max-height: 32vh; overflow-y: auto; }
 .driveRow { padding: 12px 0; border-top: 1px solid #dce5f1; justify-content: space-between; }
 .driveRow span { min-width: 0; }
+
+#accessChoice { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px; font-weight:600 }
+#accessMode { max-width:100%; padding:8px 12px; border:1px solid #adbed6; border-radius:8px; color:#14365b; background:#fff }
+#origin, #name { overflow-wrap:anywhere }
+#enrollment {padding:12px; margin:10px 0; background:#eef5fd; border-radius:10px}

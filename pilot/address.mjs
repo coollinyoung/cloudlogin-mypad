@@ -30,3 +30,9 @@ export function approved(h, origin) {
     return false;
   }
 }
+
+// 只接受維護端核准的獨立名稱。此處僅檢查格式，登入仍須比對主機與完整來源。
+export function trialName(name) {
+  return typeof name === "string" && name.length <= 200 &&
+    /^mp-[a-f0-9]{24}\.(?:mypad\.dns\.army|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:dynv6\.net|dynv6\.com|v6\.rocks|v6\.army|v6\.navy|dynv6\.org))$/.test(name);
+}

@@ -23,6 +23,7 @@ import {
 import { Broker, proof } from "../pilot/broker.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
 import { boardURL, approved, PORT } from "../pilot/address.mjs";
+import { prepareLan, dualTLS } from "./lan-https.mjs";
 import { issue, inspect } from "./tls.mjs";
 import {
   discover,
@@ -95,12 +96,17 @@ export function vault(directory, crypto) {
   }
   return { read, write };
 }
-export async function checkHealth(origin, ca) {
+export async function checkHealth(origin, ca, expected) {
   return new Promise((resolve, reject) => {
     const req = get(
       origin + "/health",
       { ca, agent: false, rejectUnauthorized: true, timeout: 6000 },
       (res) => {
+        if(expected && (res.socket.remoteAddress?.replace(/^::ffff:/,"")!==expected.ip ||
+            res.socket.getPeerCertificate().fingerprint256!==expected.fingerprint)){
+          res.resume();
+          return reject(Error("網址未連到這台教師電腦，請確認網卡及校園 DNS。"));
+        }
         let data = "";
         res.on("data", (b) => (data += b));
         res.on("end", () => {
@@ -199,6 +205,9 @@ export function controller({
       label: roomDisplay(h?.label),
       local: !h || isLocalHost(h.id),
       managed: settings?.managed === true,
+      lanAccepted: !!h && secret.read("lan-consent.bin")?.host === h.id + ":1.8",
+      accessMode: settings?.accessMode || "original",
+      limitedIP: settings?.limitedIP || "",
       preferred: settings?.preferred,
       blocked,
       rows,
@@ -217,6 +226,7 @@ export function controller({
     // 更新下載入口和重新簽發憑證是兩件事。更換短期下載碼時，已信任的憑證不應因此失效。
     const a = active;
     if (!a) throw Error("請先啟動看板。");
+    if (a.info.publicTLS) throw Error("專屬網址無需安裝憑證。");
     if (simulate && simulate !== "fresh") return {};
     if (isLocalHost(a.host.id)) {
       const entry = await shareCertificate(a.ip, a.allow, a.info.der);
@@ -243,7 +253,7 @@ export function controller({
       until: published.expires * 1000,
     };
   }
-  async function start(selection, ipad, managed = false) {
+  async function start(selection, ipad, managed = false, accessMode = "original", consent = false) {
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
     if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
@@ -251,14 +261,32 @@ export function controller({
     const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
     const h = host(true);
-    const origin = new URL(boardURL(ip)).origin;
-    if (!simulate && !approved({ ...h, extraIP }, origin))
+    const ipOrigin = new URL(boardURL(ip)).origin;
+    if (!simulate && !approved({ ...h, extraIP }, ipOrigin))
       throw Error("網路位址已變動，請重新偵測。");
     // 公網以班級邀請進入，內網才套用子網或單機限制。全班共用邀請，各瀏覽器仍須各自登入。
-    const classroom = row.restricted ? createClassroom(origin) : null;
+    if (!["original","invite","dynv6"].includes(accessMode) ||
+        (row.restricted && accessMode !== "original") ||
+        (accessMode === "dynv6" && (managed || simulate || !isLocalHost(h.id))))
+      throw Error("請確認專屬模式、網卡與憑證選項。");
+    const legacy = row.restricted ? null : restrict(row, ipad);
+    if (accessMode === "dynv6") {
+      if (row.hotspot) throw Error("專屬網址請選擇校內實體網卡。");
+      const accepted = h.id + ":1.8";
+      if (secret.read("lan-consent.bin")?.host !== accepted) {
+        if (consent !== true) throw Error("請先閱讀並同意訂戶協議。");
+        secret.write("lan-consent.bin", {host:accepted});
+      }
+    }
+    const ipBroker = new Broker({ ...h, origin:ipOrigin });
+    const lan = accessMode === "dynv6" ? await prepareLan({broker:ipBroker, ip, secret}) : null;
+    const origin = lan?.info.origin ?? ipOrigin;
+    const broker = lan ? new Broker({...h, origin}) : ipBroker;
+    const classroom = row.restricted ? createClassroom(origin) :
+      accessMode === "original" ? null :
+        createClassroom(origin, { localIP:ip, legacy, single:!!ipad });
     const url = classroom?.url ?? boardURL(ip);
-    const access = classroom ? { classroom } : { allow: restrict(row, ipad) };
-    const broker = new Broker({ ...h, origin });
+    const access = classroom ? { classroom, legacyBroker:lan ? ipBroker : undefined } : { allow: legacy };
     if (managed && (row.restricted || simulate))
       throw Error("180 天憑證只適用固定內網 IP。");
     // 同一 IP 的集中管理憑證與一般憑證分開保存，避免切換模式後沿用不同有效期的憑證。
@@ -273,6 +301,7 @@ export function controller({
       info = inspect(material, ip);
       secret.write(file, material);
     }
+    const dual = lan && dualTLS(material,lan);
     const certFile = path.join(directory, info.name + ".cer");
     writeFileSync(certFile, new X509Certificate(material.ca).raw);
     if (!simulate && !connected(row)) throw Error("位址已變動，請重新偵測。");
@@ -300,7 +329,7 @@ export function controller({
       dist: path.join(base, ".local/board/dist"),
       port: PORT,
       host: ip,
-      tls: { cert: material.cert, key: material.key, minVersion: "TLSv1.2" },
+      tls: dual?.options ?? { cert: material.cert, key: material.key, minVersion: "TLSv1.2" },
       authOptions: {
         pilot: broker,
         workshop: true,
@@ -310,7 +339,12 @@ export function controller({
     });
     try {
       // 監聽成功不代表能連線。用本次簽發的 CA 檢查實際 HTTPS 服務，再把網址與 QR 碼交給介面。
-      const version = await checkHealth(origin, material.ca);
+      const version = await checkHealth(ipOrigin, material.ca);
+      if(lan){
+        info = lan.info;
+        try { await checkHealth(origin,undefined,{ip,fingerprint:info.fingerprint}); }
+        catch { throw Error("專屬網址無法驗證，請確認網卡、DNS 及系統時間。請勿忽略憑證警告。"); }
+      }
       const result = {
         origin,
         adapter: name,
@@ -325,17 +359,35 @@ export function controller({
         expiry: info.expiry,
         code: app.store.board("").meta.joinCode,
         managed,
-        limited: !classroom && !!ipad,
+        limited: !row.restricted && !!ipad,
+        publicTLS: !!lan, warning:lan?.warning,
         classroom: !!classroom,
-        canExport: !simulate,
+        canExport: !simulate && !lan,
       };
       if (!simulate && !row.restricted)
-        secret.write("mode.bin", { managed, preferred: { name, ip, bits } });
+        secret.write("mode.bin", { managed, accessMode, limitedIP: accessMode === "original" ? "" : ipad, preferred: { name, ip, bits } });
       let recheckAt = Date.now() + 120000;
+      let nextRenewal = Date.now() + (lan?.warning ? 3600000 : 12*3600000);
+      const legacyExpiry=inspect(material,ip).expiry;
       // 非同步檢查可能在重新啟動後才返回。停止前要確認 active.app 仍是當時檢查的實例。
       const watch = setInterval(async () => {
         let offline =
-          (!simulate && !connected(row)) || Date.now() >= info.expiry;
+          (!simulate && !connected(row)) || Date.now() >= info.expiry || (!lan && Date.now() >= legacyExpiry);
+        // 長時間授課不換班級邀請。只在驗證完整新鏈後替換未來連線的 SNI 憑證。
+        if (!offline && lan && Date.now() >= nextRenewal && active?.app === app) {
+          nextRenewal=Date.now()+12*3600000;
+          try {
+            const next = await prepareLan({broker:ipBroker,ip,secret});
+            if(active?.app !== app) return;
+            dual.replace(next);
+            if (next.warning) nextRenewal=Date.now()+3600000;
+            Object.assign(info,next.info);
+            notify({lanCertificate:next.info,warning:next.warning});
+          } catch {
+            nextRenewal=Date.now()+3600000;
+            if(active?.app === app) notify({warning:"專屬網址暫時無法更新，請檢查網路及憑證效期。"});
+          }
+        }
         if (
           !simulate &&
           !offline &&
@@ -357,12 +409,12 @@ export function controller({
         info,
         broker,
         watch,
-        certFile,
+        certFile: lan ? null : certFile,
         ip,
         host: h,
         row,
         url,
-        allow: access.allow,
+        allow: access.allow ?? legacy,
       };
       Object.assign(result, inventory(h));
       // A new classroom starts locally even when the login service is offline.
@@ -380,7 +432,7 @@ export function controller({
     }
   }
   function profile() {
-    if (!active || !connected(active.row) || simulate)
+    if (!active || active.info.publicTLS || !connected(active.row) || simulate)
       throw Error("請先啟動看板。");
     return exportProfile(directory, active);
   }

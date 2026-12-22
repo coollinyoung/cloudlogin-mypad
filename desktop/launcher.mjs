@@ -3,7 +3,7 @@ import { X509Certificate } from "node:crypto";
 import { isIPv4 } from "node:net";
 import { promisify } from "node:util";
 import path from "node:path";
-import { boardURL } from "../pilot/address.mjs";
+import { boardURL, trialName, PORT } from "../pilot/address.mjs";
 
 const run = promisify(execFile);
 // Use only the validated, in-memory public CA. Neither a path nor certificate
@@ -81,10 +81,12 @@ export async function launchBoard(
   const info = host.activeCertificate();
   if (!isIPv4(info.ip)) throw Error("無法核對教師主機 IP。");
   const url = host.connectionURL();
-  const origin = new URL(boardURL(info.ip)).origin;
+  const origin = info.publicTLS ? info.origin : new URL(boardURL(info.ip)).origin;
+  if(info.publicTLS && (!trialName(info.name) || origin!=="https://"+info.name+":"+PORT || info.expiry<=Date.now()))
+    throw Error("無法核對專屬網址及憑證。");
   const invitationPrefix = origin + "/class#";
   if (
-    url !== boardURL(info.ip) &&
+    (info.publicTLS || url !== boardURL(info.ip)) &&
     !(
       url.startsWith(invitationPrefix) &&
       /^[\w-]{43}$/.test(url.slice(invitationPrefix.length))
@@ -95,7 +97,7 @@ export async function launchBoard(
     if (host.activeCertificate() !== info || host.connectionURL() !== url)
       throw Error("連線已變更，請重新啟動看板。");
   };
-  const trusted = await trust(info);
+  const trusted = info.publicTLS || await trust(info);
   ensureCurrent();
   if (!trusted) {
     if (
