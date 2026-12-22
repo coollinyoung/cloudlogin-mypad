@@ -1,0 +1,19 @@
+{
+  "version": "v1.0.29",
+  "documentationRevision": 1,
+  "tests": 143,
+  "failed": 0,
+  "installer": {
+    "verified": 80,
+    "version": "v1.0.29",
+    "exe": "MyPad-School-Login-Setup-1.0.29-x64.exe",
+    "bytes": 153106518,
+    "sha256": "f2204a99ffe20fd4c4790fa1c6f8b04c4b33ef164bf1d4f65ec78b33fb0cfc37",
+    "appAsar": "7c7f152ab735c94465c229f57f91bb48e866df6e2b9f901b2397155a87b7e9af",
+    "embeddedDeck": "c668d16eb15f4cac7b13b04765a1013fe1dcb99ffd5920f9f24e73685d665b47",
+    "credits": 3
+  },
+  "checks": "143 項自動測試通過。解開 Windows 安裝檔後核對 80 個檔案。已驗證教師設定底圖、PDF 選頁、10% 至 500% 縮放、移動、唯讀權限、整板複製及課程 ZIP 還原。單張便利貼刪除涵蓋取消、作者權限、衝突及保留貼文。未使用真人學生或正式教室。",
+  "productionClassroomTouched": false,
+  "liveStudentTesting": false
+}

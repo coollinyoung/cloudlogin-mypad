@@ -111,7 +111,7 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-ink.patch"], {cwd: root, stdio:"inherit"});
   // 共作白板沿用原畫筆及權限，必須在牆面畫筆之後套用。
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sketch.patch"], {cwd: root, stdio:"inherit"});
-  for (const name of ["sketch-client.js","sketch-board.js"])
+  for (const name of ["sketch-client.js","sketch-board.js","sketch-background.js"])
     writeFileSync(path.join(dir,"src/web",name), readFileSync(path.join(root,"pilot",name)));
   // 舊版封存檔和 Windows 工作目錄可能使用不同換行，先統一補丁涉及的來源。
   for (const name of ['backgrounds.js', 'background-picker.js', 'Index.html', 'core.js', 'client.js', 'sticky-layout.js', 'sticky-client.js', 'styles.css', 'map-client.js', 'ai-client.js', 'ai-format.js']) {
@@ -126,6 +126,12 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(file, readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-visibility.patch"], {cwd: root, stdio:"inherit"});
+  for (const name of ['sticky-board.js','student-lab.js']) {
+    const file = path.join(dir, 'src/web', name);
+    writeFileSync(file, readFileSync(file, 'utf8').replaceAll('\r\n', '\n'));
+  }
+  // 在貼文隱藏規則之後套用共作底圖及單張便利貼管理。
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sketch-background.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
