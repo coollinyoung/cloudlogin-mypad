@@ -1,0 +1,201 @@
+--- a/src/web/sticky-board.js
++++ b/src/web/sticky-board.js
+@@ -176,10 +176,48 @@
+ export function mutateStickyNote(b, identity, input, now) {
+   if (
+     !input ||
+-    !['add', 'edit', 'move', 'resize', 'delete', 'sharing'].includes(input.kind) ||
++    !['add', 'edit', 'move', 'resize', 'delete', 'sharing', 'removeBoard'].includes(input.kind) ||
+     !/^[a-f0-9]{64}$/.test(input.operationId || '')
+   )
+     fail('INVALID_INPUT', '便利貼操作不正確。');
++  // 整區移除只修改這一篇的便利貼資料。貼文與白板各有版號，確認後若有新增、
++  // 移動、共貼設定或貼文變更，就拒絕舊操作。刪除標記沿用單張規則，防止重送復活。
++  if (input.kind === 'removeBoard') {
++    checkBoard(b);
++    requireMember(b, identity);
++    if (!isTeacher(b, identity)) fail('FORBIDDEN', '只有教師可以刪除整個便利貼白板。');
++    const p = b.posts.find(post => post.id === input.postId);
++    if (!p || p.deletedAt || !canReadPost(b, identity, p))
++      fail('WHITEBOARD_UNAVAILABLE', '找不到這篇貼文。');
++    const last = p.lastStickyRemoval;
++    if (last?.id === input.operationId) {
++      if (last.sub !== identity.sub || last.base !== input.baseRevision ||
++          last.board !== input.boardRevision || p.whiteboardEnabled || postRevision(p) !== last.base + 1)
++        fail('OPERATION_CONFLICT', '白板已變更，請重新整理。');
++      return { changed: false, removed: true, postRevision: postRevision(p) };
++    }
++    requireInteraction(b, 'whiteboard');
++    requireActivityTime(b, 'whiteboard', p.id, now);
++    if (!p.whiteboardEnabled || input.baseRevision !== postRevision(p) ||
++        input.boardRevision !== (p.whiteboardRevision || 0))
++      fail('NOTE_CONFLICT', '便利貼或貼文已變更，請重新確認最新內容後再刪除。');
++    for (const note of p.stickyNotes || []) {
++      if (!note.deletedAt) {
++        note.deletedAt = note.updatedAt = now;
++        note.revision++;
++      }
++    }
++    p.whiteboardEnabled = false;
++    p.whiteboardRevision = input.boardRevision + 1;
++    p.revision = input.baseRevision + 1;
++    p.lastStickyRemoval = { id: input.operationId, sub: identity.sub, base: input.baseRevision, board: input.boardRevision };
++    delete p.stickyDraftSignature;
++    delete p.stickyCollaboration;
++    delete p.lastSharing;
++    p.sharingRevision = (p.sharingRevision || 0) + 1;
++    b.version++;
++    return { changed: true, removed: true, postRevision: p.revision };
++  }
+   const p = postFor(b, identity, input.postId),
+     kind = input.kind;
+   if (kind === 'sharing') return changeSharing(b, identity, p, input);
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1265,6 +1265,8 @@
+         card.append(sticky);
+         const removeNote = stickyUI.deleteButton(p);
+         if (removeNote) card.append(removeNote);
++        // 他人發表的貼文沒有編輯入口，教師從該篇的縮圖下方管理。
++        if (!p.isMine && canRemoveStickyBoard(p)) card.append(makeRemoveStickyButton(p));
+       }
+       if (p.sketch) card.append(inkUI.sketchCard(p));
+       const gallery = albumUI.card(p);
+@@ -2504,7 +2506,9 @@
+   if (state.whiteboardEnabled) {
+     const p = editingPost(),
+       notes = state.stickyDraft ?? p?.stickyPreview ?? [];
+-    removeEmptySticky.hidden = !!notes.length || !enabledFeature(state.board, 'whiteboard');
++    removeStickyBoard.hidden = !canRemoveStickyBoard(state.stickyDraft === undefined ? p : null);
++    removeStickyBoard.disabled = state.busy;
++    removeEmptySticky.hidden = state.board.role === 'teacher' || state.board.studentView || !!notes.length || !enabledFeature(state.board, 'whiteboard');
+     removeEmptySticky.disabled = state.busy;
+     const preview = $("stickyDraftPreview");
+     preview.replaceChildren(
+@@ -2548,6 +2552,75 @@
+     onClose: renderStickyTool,
+   });
+ }
++// 整區移除與單張刪除分開。尚未發布的白板只清除本地草稿，已發布的由伺服器
++// 核對兩個版號後一次寫入，不逐張刪除，也不代替老師儲存尚在編輯的貼文。
++function canRemoveStickyBoard(post) {
++  return state.board?.role === 'teacher' && !state.board.studentView &&
++    enabledFeature(state.board, 'whiteboard') &&
++    (!post || clientWindow(state.board, 'whiteboard', post.id).open);
++}
++function makeRemoveStickyButton(post) {
++  const button = el('button', 'sticky-remove-board', '刪除整個便利貼白板');
++  button.type = 'button';
++  button.onclick = (event) => {
++    event.stopPropagation();
++    if (state.busy) return;
++    const inEditor = !post, draft = inEditor && state.stickyDraft !== undefined;
++    const current = draft ? null : post || editingPost();
++    if ((!draft && !current?.whiteboardEnabled) || !canRemoveStickyBoard(current)) return;
++    const count = draft ? state.stickyDraft.length : current.stickyCount;
++    const editor = state.editorIdentity, token = state.token;
++    const dialog = el('dialog', 'sticky-remove-confirm');
++    dialog.setAttribute('aria-label', '刪除整個便利貼白板');
++    const cancel = el('button', 'quiet', '取消'), confirm = el('button', 'danger', '確認刪除');
++    cancel.type = confirm.type = 'button';
++    cancel.autofocus = true;
++    dialog.append(el('strong', '', '刪除整個便利貼白板？'),
++      el('p', '', '將移除這篇的便利貼白板和全部 ' + count + ' 張便利貼。' +
++        (draft ? '其他草稿內容會保留。' : '確認後立即生效，原貼文、附件及留言會保留。')),
++      cancel, confirm);
++    dialog.onclose = () => dialog.remove();
++    cancel.onclick = () => dialog.close();
++    confirm.onclick = async () => {
++      dialog.close();
++      if (state.busy || state.token !== token || !canRemoveStickyBoard(current) ||
++          (inEditor && state.editorIdentity !== editor)) return;
++      let saved;
++      if (!draft) {
++        setBusy(true);
++        try {
++          saved = await api('saveStickyNote', token, {
++            kind: 'removeBoard', postId: current.id, operationId: id(),
++            baseRevision: current.revision, boardRevision: current.whiteboardRevision || 0,
++          });
++          if (!saved?.removed) throw Error('尚未確認刪除，請重新整理看板。');
++        } catch (error) {
++          handle(error);
++          if (inEditor) hint(error.message || '請重新整理看板再試。');
++          await refresh();
++          return;
++        } finally {
++          setBusy(false);
++        }
++      }
++      if (token !== state.token) return;
++      if (inEditor && state.editorIdentity === editor) {
++        if (saved && state.editBaseRevision === current.revision) state.editBaseRevision = saved.postRevision;
++        state.whiteboardEnabled = state.stickyHasNotes = false;
++        state.stickyDraft = [];
++        state.stickyCollaboration = true;
++        changed();
++        renderStickyTool();
++        hint('已刪除便利貼白板，其他內容已保留。');
++      } else tell('已刪除便利貼白板，原貼文已保留。');
++      if (saved) await refresh();
++    };
++    document.body.append(dialog);
++    dialog.showModal();
++  };
++  return button;
++}
++const removeStickyBoard = makeRemoveStickyButton();
+ const removeEmptySticky = el('button', 'quiet sticky-choose-delete', '移除空白便利貼區');
+ removeEmptySticky.type = 'button';
+ removeEmptySticky.onclick = () => {
+@@ -2557,7 +2630,7 @@
+   changed();
+   renderStickyTool();
+ };
+-$("stickyComposerHint").append(removeEmptySticky);
++$("stickyComposerHint").append(removeStickyBoard, removeEmptySticky);
+ $("stickyTool").onclick = openComposerWhiteboard;
+ $("stickyDraftPreview").onclick = openComposerWhiteboard;
+ const stickyUI = setupStickyBoard({
+--- a/src/web/styles.css
++++ b/src/web/styles.css
+@@ -7510,3 +7510,29 @@
+   width: 15px;
+   height: 15px;
+ }
++
++/* 整區刪除放在縮圖旁，與單張操作區分。平板窄視窗保留觸控高度。 */
++button.sticky-remove-board, .sticky-remove-confirm button.danger {
++  background: #fff4f2;
++  border: 1px solid #e5a298;
++  color: #982b20;
++  border-radius: 10px;
++  min-height: 44px;
++  padding: 8px 14px;
++  font-weight: 700;
++  margin: 8px 0 4px;
++}
++button.sticky-remove-board[hidden] { display: none; }
++dialog.sticky-remove-confirm {
++  width: min(390px, calc(100vw - 48px));
++  box-sizing: border-box;
++  padding: 24px;
++  border: 0;
++  border-radius: 18px;
++  color: #223a34;
++  background: white;
++  line-height: 1.65;
++}
++.sticky-remove-confirm::backdrop { background: #14262088; }
++.sticky-remove-confirm button + button { margin-left: 12px; }
++.sticky-remove-confirm button.danger { color: white; background: #ab3223; }
+--- a/src/server/boards.mjs
++++ b/src/server/boards.mjs
+@@ -658,6 +658,7 @@
+     if (name === "saveStickyNote") {
+       const r = C.mutateStickyNote(b, identity, input, now());
+       if (r.changed) save();
++      if (r.removed) return { saved: true, removed: true, postRevision: r.postRevision };
+       return {
+         saved: true,
+         whiteboard: C.publicStickyBoard(b, identity, input.postId),

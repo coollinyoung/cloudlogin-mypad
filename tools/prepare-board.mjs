@@ -132,6 +132,8 @@ if (!process.argv.includes("--extract")) {
   }
   // 在貼文隱藏規則之後套用共作底圖及單張便利貼管理。
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sketch-background.patch"], {cwd: root, stdio:"inherit"});
+  // 整區刪除同時修補瀏覽器與 SQLite 寫入端，固定來源封存檔保持不變。
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sticky-remove.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
