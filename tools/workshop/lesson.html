@@ -123,7 +123,7 @@ d:dual-login|使用自己的帳號加入研習|Google 或新北市教育帳號�
 r:workshop-assistant|按看板名稱指派協同教師|「登入身分」與「我的看板」顯示相同的課程名稱|請對方先登入。在「登入身分」選擇帳號，按「協同教師」。|勾選要一起管理的看板。找不到時，展開「其他可指派的看板」。|標有「我擁有的」的看板免勾選。按「套用身分」，請對方重新整理看板。|先暫停投影再核對名單。擁有的看板只列名稱，已加入或已指派的看板可勾選。協同教師只管理指定的看板。
 r:workshop-time|指定從何時起一律以學生登入|避免學員誤用教師權限|講師與協同教師先完成登入，再開啟「登入身分」。|按「從現在起」，或指定臺北時間。看到「生效中」後再分享看板碼。|先前登入者保留原身分。限制生效後，教師重新登入也會變成學生。|請問學員「講師若在此時登出會發生什麼事？」示範先按「解除限制」，再請受限者登出、重新登入。重開程式不會自動解除限制。
 boardQR|iPhone 與 iPad 掃碼直達看板|只掃一次，請用老師現場投影的 QR 碼|老師開啟指定看板，按「功能與設定」→「班級 QR 碼」→「全螢幕投影」。|學生用 iPhone 或 iPad 掃碼，在 Safari 用 Google 或新北市教育帳號登入。已加入的學生可直接進入看板。|首次加入輸入碼旁的六位數，輸錯可直接重試。想自行選課，才掃啟動程式的碼。|切換下方三個畫面，比較兩個入口。啟動程式顯示的代碼可能屬於另一堂課。公網主機重啟看板後請重新投影，並重新下載圖片或 PDF。簡報裡的碼只供示範。
-name|把顯示名稱改成組名|讓全班看得出作品來自哪一組|開啟齒輪選單，在「我的帳號」按「更改顯示名稱」。|輸入 1 至 20 個字，例如「第一組」，按「儲存」。新舊貼文、留言與回覆都會更新。|要改回去時選「恢復原名」。登入姓名與班級名冊維持原樣。|全班可以約定統一用「組別加座號」。已有新北帳號的老師，若要連結 Google，請先用原帳號登入，再到「登入帳號資訊」操作。
+name|把顯示名稱改成組名|姓名下方分列登入帳號與已連接的 Google Drive，完整信箱請看功能表。|開啟齒輪選單，在「我的帳號」按「更改顯示名稱」。|輸入 1 至 20 個字，例如「第一組」，按「儲存」。新舊貼文、留言與回覆都會更新。|要改回去時選「恢復原名」。登入姓名與班級名冊維持原樣。|全班可以約定統一用「組別加座號」。已有新北帳號的老師，若要連結 Google，請先用原帳號登入，再到「登入帳號資訊」操作。
 #設計看板
 home|從「我的看板」開始備課|找出自己擁有或協同管理的課程|切換「我擁有的」或「協同教學」，選一面看板進入。|從現有看板按「空白看板」，輸入新名稱，按「建立空白看板」。|先確認看板名稱和班級代碼，再分享。往下捲動可以在側欄底部查看版權宣告。|練習課程可取名為「校園微氣候觀察」。空白看板只有一個空欄位。若想沿用舊教材，可以改用「複製看板」。
 tools|欄寬隨欄名自動調整|短欄名保留原寬，長欄名也能排成一行|從「看板工具」選「增加欄位」，輸入欄名後按「新增」。|按欄名旁的「⋯」選「修改名稱」。把「提問」改成「結構化提示詞」，再改回來。|改短就恢復原寬。滾輪捲欄，靠最右捲整頁。雙指或三指橫移看板。|切換下方兩張圖，比較操作位置與實際效果。請學員用「引導提問」「結構化提示詞」「各組討論結果與課堂心得分享」試排一堂課。拖曳把手可調整順序。
@@ -253,7 +253,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.46</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.47</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance', sizing=l.key==='tools';
@@ -294,7 +294,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.46 的示範教室。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.47 的示範教室。</p>';
  const refs=[];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);
  if(l.key==='mapselect'||l.key==='appearance')refs.push(['OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright'],['圖資來源','https://openfreemap.org/']);

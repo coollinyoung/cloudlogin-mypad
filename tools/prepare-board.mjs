@@ -179,6 +179,11 @@ if (!process.argv.includes("--extract")) {
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-web-board-only.patch"], {cwd:root, stdio:"inherit"});
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-box-erase.patch"], {cwd:root, stdio:"inherit"});
+  for (const file of ["account-identity-client.js", "styles.css", "client.js", "teacher-home-client.js"]) {
+    const full = path.join(dir, "src/web", file);
+    writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-account-rows.patch"], {cwd:root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
