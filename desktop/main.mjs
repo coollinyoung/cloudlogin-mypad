@@ -152,6 +152,11 @@ async function run() {
     current: app.getVersion(),
     directory: updatesDirectory,
     running: () => host.running() || quitting || win.isDestroyed(),
+    stop: async () => {
+      if (quitting || win.isDestroyed()) throw Error("已取消安裝。");
+      await host.stopForUpdate();
+      if (!win.isDestroyed()) win.webContents.send("change", { updateStopped: true });
+    },
     progress: (percent) => {
       if (!win.isDestroyed())
         win.webContents.send("change", { updateProgress: percent });
@@ -162,7 +167,7 @@ async function run() {
         title: "MyPad · 軟體更新",
         message: "安裝 MyPad v" + version + "？",
         detail:
-          "將關閉啟動器並開啟 Windows 安裝程式。使用相同的 Windows 帳戶覆蓋安裝，可保留主機設定、憑證與教室資料。請先備份重要資料。",
+          "確認後會自動停止看板、中斷全班連線，並開啟 Windows 安裝程式。使用相同的 Windows 帳戶覆蓋安裝，可保留主機設定、憑證與教室資料。請先備份重要資料。",
         buttons: ["稍後再說", "關閉並安裝"],
         defaultId: 0,
         cancelId: 0,

@@ -134,7 +134,7 @@ export function controller({
 }) {
   // 控制器的生命週期跟著桌面程式，active 只代表本次執行的教室。停止服務不等於刪除教室資料。
   const secret = vault(directory, crypto);
-  let active = null, restoring = false;
+  let active = null, restoring = false, driveTasks = 0;
   const host = (create = false) =>
     simulate && simulate !== "fresh"
       ? {
@@ -450,7 +450,9 @@ export function controller({
     async drive(command, email, arg, checksum) {
       if (!active?.driveActions) throw Error("請先啟動看板，再連接 Google Drive。");
       if (restoring && command !== "driveStatus") throw Error("正在還原，請稍候。");
-      return (await active.driveActions(command, email, arg, checksum)) ?? {};
+      if (command !== "driveStatus") driveTasks++;
+      try { return (await active.driveActions(command, email, arg, checksum)) ?? {}; }
+      finally { if (command !== "driveStatus") driveTasks--; }
     },
     roles(command, data) {
       if (!active) throw Error("請先啟動看板，再管理登入身分。");
@@ -461,6 +463,19 @@ export function controller({
       throw Error("無法使用此功能。");
     },
     running: () => !!active || restoring,
+    async stopForUpdate() {
+      if (restoring || driveTasks) throw Error("正在處理教材，請完成後再安裝更新。");
+      const a = active;
+      if (!a) return;
+      try {
+        await a.app.prepareUpdate();
+        if (active !== a || restoring || driveTasks) throw Error("教室狀態已變更，請重新檢查更新。");
+        await stop();
+      } catch (error) {
+        if (active === a) a.app.cancelUpdate();
+        throw error;
+      }
+    },
     activeCertificate() {
       connectionURL();
       return active.info;

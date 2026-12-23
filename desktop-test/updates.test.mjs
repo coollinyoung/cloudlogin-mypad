@@ -152,7 +152,7 @@ test("Reveal the verified installer, or the most recent download after restart, 
   await restarted.openFolder(shell);
   assert.deepEqual(selected, [verified, other, verified]);
 });
-test("Download while teaching, reuse verified installer after restart, defer or confirm launch only when idle", async (t) => {
+test("Download while teaching, reuse verified installer after restart, keep class on cancellation and stop automatically after confirmation", async (t) => {
   const opts = await fixture(t);
   let live = true,
     allow = false,
@@ -174,8 +174,9 @@ test("Download while teaching, reuse verified installer after restart, defer or 
   await assert.rejects(u.run("updateInstall"), /先下載/);
   assert.equal((await u.run("updateDownload")).state, "ready");
   assert.equal(progress, 100);
-  await assert.rejects(u.run("updateInstall"), /停止看板/);
-  live = false;
+  assert.equal((await u.run("updateInstall")).state, "ready");
+  assert.equal(live, true);
+  opts.stop = async () => { live = false; };
   const restarted = desktopUpdates(opts);
   assert.equal((await restarted.run("updateCheck")).state, "ready");
   assert.equal((await restarted.run("updateInstall")).state, "ready");
@@ -183,6 +184,19 @@ test("Download while teaching, reuse verified installer after restart, defer or 
   allow = true;
   assert.equal((await restarted.run("updateInstall")).state, "installing");
   assert.equal(opened, 1);
+  assert.equal(live, false);
+});
+test("A busy classroom or failed stop cannot start installation", async t => {
+  const opts = await fixture(t);
+  let opened = false, busy = true;
+  const u = desktopUpdates({ ...opts, running: () => true, confirm: async () => true,
+    stop: async () => { if (busy) throw Error("教材儲存中"); }, launch: async () => { opened = true; } });
+  await u.run("updateCheck");
+  await u.run("updateDownload");
+  await assert.rejects(u.run("updateInstall"), /教材儲存中/);
+  busy = false;
+  await assert.rejects(u.run("updateInstall"), /尚未停止/);
+  assert.equal(opened, false);
 });
 test("Interrupted, corrupt, redirected or subsequently modified files never launch", async (t) => {
   const opts = await fixture(t);

@@ -418,11 +418,24 @@
           </div>
           <p class="hint">安裝檔儲存在下方的更新資料夾。下載完成後，按「開啟下載資料夾」即可選取安裝檔。</p>
           <p id="updatesDirectory" class="hint"></p>
-          <p class="hint">檢查與下載不會關閉看板。課後請先備份並停止看板，再按「安裝更新」並確認。</p>
+          <p class="hint">檢查與下載不會關閉看板。課後按「安裝更新」並確認，程式會自動停止看板及學生連線。選「稍後再說」可繼續授課。</p>
+        </section>
+        <section class="card release-notes" aria-labelledby="notesTitle">
+          <h2 id="notesTitle">版本更新說明</h2>
+          <ol><li data-version="1.0.35"><strong>v1.0.35</strong><span>確認安裝後自動停止看板，無須另按停止。這裡可離線查閱歷次更新。</span></li></ol>
+          <details><summary>查看歷次更新（自 v1.0.30 起）</summary>
+            <ol tabindex="0" aria-label="歷次版本，由新到舊">
+              <li data-version="1.0.34"><strong>v1.0.34</strong><span>可清空自己擁有的已刪除看板，或本人的已刪除貼文，釋放教材空間。</span></li>
+              <li data-version="1.0.33"><strong>v1.0.33</strong><span>新增教師專屬網址與自動續期憑證，改善校內 iPad 跨網段登入與白畫面。</span></li>
+              <li data-version="1.0.32"><strong>v1.0.32</strong><span>改善 iPhone Safari 掃碼、登入及班級代碼重試流程。</span></li>
+              <li data-version="1.0.31"><strong>v1.0.31</strong><span>貼文卡片可分別刪除單張便利貼或整個便利貼白板。</span></li>
+              <li data-version="1.0.30"><strong>v1.0.30</strong><span>教師可在編輯貼文時移除整個便利貼白板。</span></li>
+            </ol>
+          </details>
         </section>
         <section>
           <h2>先備份，再更新</h2>
-          <p id="updateHint">請在「資料與備份」匯出完整備份 ZIP，再停止看板。</p>
+          <p id="updateHint">請在「資料與備份」匯出完整備份 ZIP。確認安裝後會自動停止看板。</p>
           <button id="openUpdateBackup" class="secondary">開啟更新前備份</button>
           <p class="hint">此處開啟本機備份資料夾。若尚未備份，請在看板運作時前往「資料與備份」匯出 ZIP。備份含教學資料，請妥善保管。</p>
         </section>

@@ -443,13 +443,13 @@ function updateButtons() {
   );
   $("updateDownload").hidden = updateState !== "available" || pending;
   $("updateInstall").hidden = !ready || pending;
-  $("updateInstall").disabled = busy || live;
+  $("updateInstall").disabled = busy;
   $("updateCancel").hidden = !["updateCheck", "updateDownload"].includes(
     updating,
   );
   $("updateBar").hidden = updating !== "updateDownload";
   $("updateHint").textContent = live
-    ? "看板運作中。請先到「資料與備份」匯出完整備份 ZIP，再按右上角「停止看板」。"
+    ? "看板運作中。建議課後先匯出完整備份 ZIP，確認安裝後會自動停止看板及全班連線。"
     : "請先核對本機備份。按「安裝更新」並確認後，啟動器才會關閉並開啟安裝程式。";
 }
 function updateMessage(message, result = "") {
@@ -457,7 +457,7 @@ function updateMessage(message, result = "") {
   $("updateStatus").dataset.result = result;
 }
 async function update(cmd) {
-  if (busy || updating || (live && cmd === "updateInstall")) return;
+  if (busy || updating) return;
   updating = cmd;
   if (cmd === "updateCheck") {
     updateState = "idle";
@@ -536,6 +536,13 @@ window.pilot.change((m) => {
         ? "正在核對安裝檔…"
         : "已下載 " + m.updateProgress + "%",
     );
+    return;
+  }
+  if (m.updateStopped) {
+    view(false);
+    snapshot = undefined;
+    navigate("Updates");
+    state("已停止");
     return;
   }
   if (m.offline) {

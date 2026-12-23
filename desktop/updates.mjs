@@ -87,6 +87,7 @@ export function desktopUpdates({
   request = fetch,
   progress,
   running,
+  stop,
   confirm,
   launch,
 }) {
@@ -198,7 +199,6 @@ export function desktopUpdates({
         if (!file) await download(signal);
       } else if (cmd === "updateInstall") {
         if (!file) throw Error("請先下載更新。");
-        if (running()) throw Error("請在授課結束後先停止看板，再安裝更新。");
         if (await confirm(target.version)) {
           try {
             await verify(file, target);
@@ -206,7 +206,14 @@ export function desktopUpdates({
             file = undefined;
             throw Error(badFile);
           }
-          if (running() || controller.signal.aborted)
+          signal.throwIfAborted();
+          if (running()) {
+            await stop();
+            signal.throwIfAborted();
+            if (running()) throw Error("看板尚未停止，已取消安裝。");
+            await verify(file, target);
+          }
+          if (running() || signal.aborted)
             throw Error("已取消安裝。");
           await launch(file);
           return { state: "installing", version: target.version };
