@@ -1,0 +1,19 @@
+{
+  "release": "v1.0.37",
+  "edition": "免啟用碼版",
+  "date": "2026-12-23",
+  "documentationRevision": 1,
+  "tests": {
+    "windows": 167
+  },
+  "passed": 167,
+  "failed": 0,
+  "summary": "免啟用碼版 167 項自動測試全數通過。從 Windows 安裝程式解開後核對 80 個檔案。隔離驗證活動捷徑、分組補欄與備份範圍。另以五種 iPhone WebKit 設定進行 25 次模擬。未使用真實學生、正式教室或真人登入。",
+  "installer": {
+    "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.37/MyPad-School-Login-Setup-1.0.37-x64.exe",
+    "sha256": "8140641bc996fed11aebc1be4b11a904a2bc70de99be234b1f532ac960b8f5f9"
+  },
+  "preserveOriginal": true,
+  "productionClassroomTest": false,
+  "studentCrossDevice": false
+}

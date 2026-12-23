@@ -142,6 +142,14 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(file, readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-trash.patch"], {cwd: root, stdio:"inherit"});
+  // 活動捷徑、試教補欄與看板備份。
+  for (const name of ["web/groups-client.js","web/groups.js","web/Index.html","web/menu-client.js","web/styles.css","web/teacher-course-client.js","web/teacher-course.js","server/server.mjs","server/teacher-drive.mjs"]) {
+    const file = path.join(dir, "src", name);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-ops.patch"], {cwd: root, stdio:"inherit"});
+  for (const [part, name] of [["web", "board-backup-client.js"], ["server", "board-backup.mjs"]])
+    writeFileSync(path.join(dir, "src", part, name), readFileSync(path.join(root, "pilot", name)));
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

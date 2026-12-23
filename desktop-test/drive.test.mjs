@@ -59,15 +59,16 @@ function fixture(t, authProvider = "google") {
       if (options.method === "POST") {
         remote.folder = {
           ...JSON.parse(options.body),
-          id: "private",
+          id: JSON.parse(options.body).name === "MyPad" ? "private" : "host",
           ownedByMe: true,
           capabilities: { canAddChildren: true },
         };
+        if (remote.folder.id === "private") remote.rootFolder = remote.folder;
         return Response.json(remote.folder);
       }
       return Response.json({
         files: u.searchParams.get("q").includes("mypadRole")
-          ? [remote.folder].filter(Boolean)
+          ? [remote.rootFolder,remote.folder].filter(Boolean)
           : remote.files,
       });
     }
@@ -324,9 +325,11 @@ test("桌面與我的看板共用 Drive 連接，備份兩端同名且逐位元�
   const prefix = backupDatePrefix();
   const result = await backup();
   assert.equal(result.status, "done", result.message);
-  assert.equal(remote.folder.name, "MyPad");
-  assert.deepEqual(remote.folder.parents, ["root"]);
-  assert.deepEqual(remote.meta.parents, ["private"]);
+  assert.equal(remote.rootFolder.name, "MyPad");
+  assert.deepEqual(remote.rootFolder.parents, ["root"]);
+  assert.deepEqual(remote.folder.parents, ["private"]);
+  assert.equal(remote.folder.name, "主機備份");
+  assert.deepEqual(remote.meta.parents, ["host"]);
   assert.ok(remote.hasLocalBeforeUpload);
   assert.equal(remote.meta.name, prefix + "-1.zip");
   const first = remote.content;

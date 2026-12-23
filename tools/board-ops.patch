@@ -1,0 +1,494 @@
+diff --git a/src/web/groups-client.js b/src/web/groups-client.js
+index 7536355..d4fbd32 100644
+--- a/src/web/groups-client.js
++++ b/src/web/groups-client.js
+@@ -294,6 +294,29 @@ export function setupGroups({ api, context, id, apply, handle, lab, showStudents
+     'SECTION_LIMIT',
+     'OPERATION_CONFLICT',
+   ]);
++  // 只把組數交給主機。重試沿用同一憑據；亂數與學生身分僅在試教副本處理。
++  let layout;
++  async function fillPractice(token, run) {
++    const input = pending;
++    const valid = () => run === generation && token === context().token && allowed() && pending === input;
++    if (layout?.operationId !== input.operationId) {
++      const current = await api('getStudentGroups', token);
++      if (!valid()) return;
++      if (current.sectionsRevision !== context().board.sectionsRevision)
++        throw Object.assign(Error('欄位有異動，請重新載入。'), { code: 'GROUP_CONFLICT' });
++      layout = { action: 'practiceSections', count: input.count, operationId: input.operationId,
++        method: 'sequential', joinedCount: 0, createSections: true,
++        baseRevision: current.revision, sectionsRevision: current.sectionsRevision };
++    }
++    const saved = await api('manageStudentGroups', token, layout);
++    if (!valid() || !saved.saved) return;
++    apply(saved.board);
++    const view = await api('getStudentBoard', token);
++    if (!valid()) return;
++    if (view.version !== saved.board.version || view.version !== context().board.version)
++      throw Object.assign(Error('看板已更新，請重新載入測試名單。'), { code: 'GROUP_CONFLICT' });
++    return lab.assignSections(context(), view, saved.roster.groups, input);
++  }
+   async function commit() {
+     if (busy || !pending || !allowed()) return;
+     const run = ++generation,
+@@ -303,7 +326,8 @@ export function setupGroups({ api, context, id, apply, handle, lab, showStudents
+     status('正在儲存分組設定…');
+     try {
+       const result = practice
+-        ? lab.updateGroups(context(), pending)
++        ? pending.action === 'auto' && pending.createSections
++          ? await fillPractice(token, run) : lab.updateGroups(context(), pending)
+         : await api('manageStudentGroups', token, pending);
+       if (run !== generation || token !== context().token || !allowed()) return;
+       if (!result.saved) throw Error('尚未確認保存，請重試。');
+@@ -321,7 +345,7 @@ export function setupGroups({ api, context, id, apply, handle, lab, showStudents
+       paint();
+       status(action === 'removeStudent' ? '已從目前名單移除。' :
+         action === 'restoreStudent' ? '已還原，請視需要重新指定組別。' : automatic
+-        ? '已將 ' + joined().length + (practice ? ' 位測試學生分為 ' : ' 位學生分為 ') + count + ' 組。請在學生總表查看結果。'
++        ? '已將 ' + joined().length + (practice ? ' 位測試學生分為 ' : ' 位學生分為 ') + count + ' 組。' + (practice && layout?.operationId === result.layoutId && result.layoutId ? '已補齊看板欄位與投稿權限。' : '請在學生總表查看結果。')
+         : practice ? '已更新練習副本，正式看板不受影響。' : '已儲存。欄位投稿權限會同步更新。');
+     } catch (e) {
+       if (run !== generation) return;
+diff --git a/src/web/groups.js b/src/web/groups.js
+index d68d84a..a2c2be5 100644
+--- a/src/web/groups.js
++++ b/src/web/groups.js
+@@ -76,10 +76,14 @@ export function groupRoster(board, identity) {
+ // 自動分組只取本板已加入的學生。服務端在同一筆操作中驗證名單、分組及補建欄位。
+ function autoGroup(board, input, groups, assignments, sections) {
+   const { count, method, createSections, joinedCount } = input;
+-  const joined = students(board).filter(s => s.status === 'joined');
++  // 試教只同步組別與限制，不接受或改派任何正式成員。
++  const layoutOnly = input.action === 'practiceSections';
++  if (layoutOnly && (!createSections || count > 12 || joinedCount !== 0))
++    fail('INVALID_INPUT', '試教只能為 1 至 12 組補齊欄位。');
++  const joined = layoutOnly ? [] : students(board).filter(s => s.status === 'joined');
+   if (joinedCount !== joined.length)
+     fail('INVALID_STUDENT', '已加入的人數有變動，請重新載入名單再分組。');
+-  if (!Number.isInteger(count) || count < 1 || count > 50 || count > joined.length ||
++  if (!Number.isInteger(count) || count < 1 || count > 50 || (!layoutOnly && count > joined.length) ||
+       !['sequential', 'random'].includes(method) || typeof createSections !== 'boolean')
+     fail('INVALID_INPUT', '請選擇分組方式，組數須為 1 至已加入人數之間的整數，最多 50 組。');
+   if (createSections && input.sectionsRevision !== sectionsRevision(board))
+@@ -110,6 +114,7 @@ function autoGroup(board, input, groups, assignments, sections) {
+       sections.push({ id: nextId(true, i), name, postingGroupId: group.id });
+     }
+   }
++  if (layoutOnly) return assignments;
+   if (method === 'random') {
+     for (let i = joined.length - 1; i > 0; i--) {
+       const j = Math.floor(Math.random() * (i + 1));
+@@ -168,7 +173,7 @@ export function manageGroups(board, identity, input) {
+     !/^[a-f0-9]{64}$/.test(input.operationId || '') ||
+     !Number.isInteger(input.baseRevision) ||
+     input.baseRevision < 1 ||
+-    !['create', 'rename', 'delete', 'assign', 'restrict', 'auto', 'removeStudent', 'restoreStudent'].includes(input.action)
++    !['create', 'rename', 'delete', 'assign', 'restrict', 'auto', 'practiceSections', 'removeStudent', 'restoreStudent'].includes(input.action)
+   )
+     fail('INVALID_INPUT', '分組設定不正確，請重新載入。');
+   const { action, groupId = null, sectionId = null } = input;
+@@ -203,7 +208,7 @@ export function manageGroups(board, identity, input) {
+     sectionId,
+     keys,
+     baseRevision: input.baseRevision,
+-    ...(action === 'auto' ? {
++    ...(action === 'auto' || action === 'practiceSections' ? {
+       count: input.count, method: input.method, joinedCount: input.joinedCount,
+       createSections: input.createSections, sectionsRevision: input.sectionsRevision,
+     } : {}),
+@@ -234,7 +239,7 @@ export function manageGroups(board, identity, input) {
+   if (enrollment) {
+     changeEnrollment(board, input);
+     assignments = assignments.filter(a => a.key !== input.studentKey);
+-  } else if (action === 'auto') {
++  } else if (action === 'auto' || action === 'practiceSections') {
+     assignments = autoGroup(board, input, groups, assignments, sections);
+   } else if (action === 'create') {
+     if (groups.length >= 50) fail('GROUP_LIMIT', '每個看板最多 50 組。');
+diff --git a/src/web/Index.html b/src/web/Index.html
+index 8d67e68..06798c7 100644
+--- a/src/web/Index.html
++++ b/src/web/Index.html
+@@ -58,6 +58,8 @@
+           ><span>複製看板</span>
+         </button>
+         <button id="presentationButton" class="role-switch" type="button" hidden>匯出課程簡報</button>
++        <button id="quickWordCloud" type="button" class="role-switch" aria-controls="wordCloudDialog" hidden>文字雲</button>
++        <button id="quickLottery" type="button" class="role-switch" aria-controls="lotteryDialog" hidden>抽籤</button>
+         <div class="header-view-controls">
+           <button
+             id="fullscreenButton"
+@@ -793,6 +795,8 @@
+               <div class="drawer-action-list">
+                 <button id="teacherCourseExport" type="button" hidden>匯出我的完整課程 ZIP</button>
+                 <button id="teacherCourseImport" type="button" hidden>匯入教師課程 ZIP</button>
++                <button type="button" id="saveBoardBackup" hidden>備份看板</button>
++                <button type="button" id="loadBoardBackup" hidden>匯入看板備份</button>
+                 <button id="exportButton" type="button">
+                   匯出完整文字與索引（JSON）
+                 </button>
+@@ -1318,7 +1322,7 @@
+         <button type="button" id="groupsPractice" aria-pressed="false">測試學生</button>
+       </div>
+       <div id="practiceTools" hidden>
+-        <p>12 位測試學生可獨立分組。組別、專屬欄位和移除操作只影響本分頁的練習副本。</p>
++        <p>勾選補齊時，會在看板建立各組專屬欄位並限制投稿。測試名單與作品只留在此分頁，不會重新分配正式學生。</p>
+         <button type="button" class="secondary small" id="groupTryStudent">選擇測試學生</button>
+       </div>
+       <p class="hint">
+diff --git a/src/web/menu-client.js b/src/web/menu-client.js
+index 6224177..e23316b 100644
+--- a/src/web/menu-client.js
++++ b/src/web/menu-client.js
+@@ -1,3 +1,4 @@
++import { setupBoardBackup } from './board-backup-client.js';
+ /**
+  * 【繁體中文註解版】齒輪設定面板的開關與導覽
+  * 以老師／學生角色及學生檢視狀態決定可操作項目；各功能對話框由主控制器傳入回呼開啟。
+@@ -28,6 +29,9 @@ export function setupMenu({
+   const $ = (name) => document.getElementById(name),
+     dialog = $('functionDrawer'),
+     launcher = $('menuButton');
++  const backups = setupBoardBackup({ context, api, id, handle });
++  $('quickWordCloud').onclick = () => $('wordCloudButton').click();
++  $('quickLottery').onclick = () => $('lotteryButton').click();
+   const assistant = createAiAssistant({ context, api, refresh, id });
+   const names = FEATURE_NAMES;
+   const list = $('featureSettingsList');
+@@ -90,6 +94,10 @@ export function setupMenu({
+       embed = !!document.body.dataset.embed,
+       teacher = !embed && board?.role === 'teacher';
+     launcher.hidden = !identity;
++    const active = !!identity && !!board && !board.deleted && !embed;
++    $('quickWordCloud').hidden = !active || board.settings?.wordCloud === false;
++    $('quickLottery').hidden = !active || !teacher || board.settings?.lottery === false;
++    backups.sync(active && teacher && board.isBoardOwner && !board.studentView);
+     showAccountIdentity($('drawerAccountName'), $('drawerAccountEmail'), identity);
+     $('drawerDisplayName').hidden = !identity || embed || !!board?.studentView;
+     $('drawerBoardActions').hidden = !board || embed;
+@@ -257,6 +265,8 @@ export function setupMenu({
+     sync,
+     reset() {
+       assistant.reset();
++      $('quickWordCloud').hidden = $('quickLottery').hidden = true;
++      backups.sync(false);
+       generation++;
+       busy = false;
+       pending = null;
+diff --git a/src/web/styles.css b/src/web/styles.css
+index 2780117..07c30cf 100644
+--- a/src/web/styles.css
++++ b/src/web/styles.css
+@@ -7615,3 +7615,26 @@ dialog.sticky-remove-confirm {
+ .home-feedback { flex-wrap:wrap; }
+ #emptyBoardTrash, #emptyPostTrash, #emptyManagedTrash { min-height:44px; background:#fff4ed; border:1px solid #ecb3a6; color:#96281c; }
+ #trashResult:empty { display:none; }
++/* 兩個活動捷徑與原本頁首共用單列。窄螢幕可左右滑動。 */
++body:has(> #board:not([hidden])) > .topbar:has(#quickLottery:not([hidden]),#quickWordCloud:not([hidden])) {
++  overflow-x:auto; scrollbar-width:thin;
++}
++@media(max-width:1280px){
++  body:has(> #board:not([hidden])) > .topbar:has(#quickWordCloud:not([hidden]),#quickLottery:not([hidden])) {
++    --bar-gap:4px; --bar-pad:7px; --bar-text:12px;
++  }
++}
++@media(max-width:580px), (min-width:741px) and (max-width:830px) {
++  body:has(> #board:not([hidden])) > .topbar:has(#quickWordCloud:not([hidden]),#quickLottery:not([hidden])) {
++    --bar-gap:2px; --bar-pad:3px; --bar-size:34px;
++  }
++}
++@media(max-width:359px) {
++  body:has(> #board:not([hidden])) > .topbar:has(#quickWordCloud:not([hidden]),#quickLottery:not([hidden])) {
++    --bar-text:11px; --bar-pad:2px; --bar-size:32px;
++  }
++}
++#boardVault { width:min(480px,94vw); text-align:left; overflow-wrap:anywhere }
++#boardVault .vault-actions {display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
++#boardVault select {max-width:100%;width:100%;padding:10px}
++#boardVault [role=status] {white-space:pre-line;line-height:1.65}
+diff --git a/src/web/teacher-course-client.js b/src/web/teacher-course-client.js
+index abff67a..f4bd39b 100644
+--- a/src/web/teacher-course-client.js
++++ b/src/web/teacher-course-client.js
+@@ -150,9 +150,15 @@ export function setupTeacherCourse({
+           "。請保存到 MyPad 程式資料目錄以外。",
+       );
+     });
+-  $("teacherCourseFile").onchange = () => {
++  $("teacherCourseFile").onchange = () => loadFile($("teacherCourseFile").files?.[0]);
++  $("loadBoardBackup").addEventListener("board-file", e => {
++    if (!owns() || busy) return;
++    open("import");
++    $("teacherCourseTitle").textContent = "匯入看板備份";
++    if (e.detail) loadFile(e.detail);
++  });
++  function loadFile(file) {
+     archive = null;
+-    const file = $("teacherCourseFile").files?.[0];
+     if (!file) {
+       controls();
+       return;
+diff --git a/src/web/teacher-course.js b/src/web/teacher-course.js
+index a48d4f2..ea44ec1 100644
+--- a/src/web/teacher-course.js
++++ b/src/web/teacher-course.js
+@@ -34,6 +34,7 @@ const FIELDS = [
+   "boardFont",
+   "boardLayout",
+   "postingRevision",
++  "wallInk",
+   "wordClouds",
+   "lottery",
+   "studentGroups",
+diff --git a/src/server/server.mjs b/src/server/server.mjs
+index 20c97e3..def0d4f 100644
+--- a/src/server/server.mjs
++++ b/src/server/server.mjs
+@@ -14,6 +14,7 @@ import { Store, hash } from "./database.mjs";
+ import { LinkPreviews } from "./link-preview.mjs";
+ import { BoardService, mediaStream } from "./boards.mjs";
+ import { Authentication } from "./auth.mjs";
++import { boardBackup } from "./board-backup.mjs";
+ import { TeacherDrive } from "./teacher-drive.mjs";
+ import { Presentations, PRESENTATION_CALLS } from "./presentations.mjs";
+ import { PresentationDrive } from "./presentation-drive.mjs";
+@@ -297,6 +298,8 @@ export async function startServer({
+           args[1],
+           name === "stopPresentationDrive",
+         );
++      else if (name === "boardBackup")
++        value = await boardBackup(drive, args[0], boardId, args[1]);
+       else if (name === "getTeacherDrive")
+         value = drive.status(args[0], localDrive);
+       else if (name === "beginTeacherDrive")
+diff --git a/src/server/teacher-drive.mjs b/src/server/teacher-drive.mjs
+index 578a2ce..0021054 100644
+--- a/src/server/teacher-drive.mjs
++++ b/src/server/teacher-drive.mjs
+@@ -1,3 +1,4 @@
++import { keepCopy, activeBoardBackup } from "./board-backup.mjs";
+ /**
+  * 教師選用的 Google Drive 連接器。
+  * Google 或新北登入由 MyPad 驗證；Drive 權杖不能建立帳號或授予課程權限。
+@@ -942,13 +943,18 @@ export class TeacherDrive {
+    * 以應用程式標記及 ownedByMe 辨識，不能把其他人分享的同名資料夾當成備份目的地。
+    * 每次查雲端，可在重裝或換機後重用；已刪除／無寫入權限者不採用。
+    */
+-  async exportFolder(token, who, grant) {
+-    const lockKey = key(this.clientId + ":" + grant.profile.accountId);
++  async vaultFolder(token, who, grant, boardId = null) {
++    const root = await this.exportFolder(token, who, grant, boardId);
++    const name = boardId === null ? "主機備份" : "看板備份";
++    return this.exportFolder(token, who, grant, boardId, root.id, name);
++  }
++  async exportFolder(token, who, grant, boardId = null, parent = "root", name = "MyPad") {
++    const lockKey = key(this.clientId + ":" + grant.profile.accountId + ":" + parent + ":" + name);
+     if (!this.folderLocks.has(lockKey)) {
+       const task = (async () => {
+         const valid = (f) =>
+           idPattern.test(f?.id || "") &&
+-          f.name === "MyPad" &&
++          f.name === name &&
+           f.shared !== true &&
+           f.mimeType === FOLDER_MIME &&
+           !f.trashed &&
+@@ -960,14 +966,14 @@ export class TeacherDrive {
+             "appProperties has { key='mypadRole' and value='" + role + "' }",
+         );
+         const query =
+-          "trashed = false and name = 'MyPad' and 'root' in parents and mimeType = '" +
++          "trashed = false and name = '" + name + "' and '" + parent + "' in parents and mimeType = '" +
+           FOLDER_MIME +
+           "' and 'me' in owners and (" +
+           roles.join(" or ") +
+           ")";
+         let next;
+         for (let page = 0; page < 10; page++) {
+-          this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++          this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+           const params = new URLSearchParams({
+             q: query,
+             spaces: "drive",
+@@ -979,7 +985,7 @@ export class TeacherDrive {
+           const result = await json(
+             await this.request(grant, "files?" + params),
+           );
+-          this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++          this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+           if (!Array.isArray(result.files) || result.incompleteSearch)
+             fail(
+               "DRIVE_FOLDER",
+@@ -992,7 +998,7 @@ export class TeacherDrive {
+           if (page === 9)
+             fail("DRIVE_FOLDER", "MyPad 資料夾搜尋尚未完成，請稍後重試。");
+         }
+-        this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++        this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+         const created = await json(
+           await this.request(
+             grant,
+@@ -1001,15 +1007,15 @@ export class TeacherDrive {
+               method: "POST",
+               headers: { "Content-Type": "application/json" },
+               body: JSON.stringify({
+-                name: "MyPad",
++                name,
+                 mimeType: FOLDER_MIME,
+-                parents: ["root"],
++                parents: [parent],
+                 appProperties: { mypadRole: FOLDER_ROLE },
+               }),
+             },
+           ),
+         );
+-        this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++        this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+         if (!valid(created))
+           fail(
+             "DRIVE_FOLDER",
+@@ -1020,25 +1026,25 @@ export class TeacherDrive {
+       this.folderLocks.set(lockKey, task);
+     }
+     const folder = await this.folderLocks.get(lockKey);
+-    this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++    this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+     return folder;
+   }
+-  async nextBackupName(token, who, grant, folder, startedAt) {
+-    const base = backupDatePrefix(new Date(startedAt));
+-    const match = new RegExp("^" + base + "(?:-([0-9]+))?\\.zip$", "i");
++  async nextBackupName(token, who, grant, folder, startedAt, prefix, boardId = null) {
++    const base = prefix || backupDatePrefix(new Date(startedAt));
++    const match = new RegExp("^" + Array.from(base.split(""), c => "\\u" + c.charCodeAt(0).toString(16).padStart(4,"0")).join("") + "(?:-([0-9]+))?\\.zip$", "i");
+     // 剛上傳的 ZIP 可能尚未被 Drive 搜尋索引收錄，沿用同資料夾最後驗證成功的序號當下限。
+     const last = this.store.record("teacher-drive-sequence", key(folder.id));
+     let next = "",
+       highest = Number(match.exec(last || "")?.[1] || 0);
+     // Drive 允許同名檔，從已存在的最大序號往後排，不以項目總數或本機計數器猜測。
+     do {
+-      this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++      this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+       const params = new URLSearchParams({
+         q:
+           "trashed = false and 'me' in owners and '" +
+           folder.id +
+           "' in parents and name contains '" +
+-          base +
++          base.replaceAll("'", "\\'") +
+           "'",
+         spaces: "drive",
+         fields: "nextPageToken,incompleteSearch,files(name,trashed)",
+@@ -1046,7 +1052,7 @@ export class TeacherDrive {
+         ...(next ? { pageToken: next } : {}),
+       });
+       const result = await json(await this.request(grant, "files?" + params));
+-      this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++      this.assertCurrent(token, who.sub, grant.connectionId, boardId, boardId === null);
+       if (
+         !Array.isArray(result.files) ||
+         result.incompleteSearch ||
+@@ -1080,7 +1086,7 @@ export class TeacherDrive {
+       try {
+         grant = await this.access(who.sub);
+         this.assertCurrent(token, who.sub, connectionId, null, true);
+-        folder = await this.exportFolder(token, who, grant);
++        folder = await this.vaultFolder(token, who, grant);
+         const remote = await this.nextBackupName(token, who, grant, folder, job.startedAt);
+         minimum = Number(remote.slice(prefix.length + 1, -4));
+       } finally {
+@@ -1091,6 +1097,14 @@ export class TeacherDrive {
+       }
+       this.assertCurrent(token, who.sub, connectionId, null, true);
+       const filename = job.filename = job.localName;
++      await this.uploadZip(token, who, grant, job, report, file, snapshot, folder, filename, length, expected, null);
++    } finally {
++      discardStage(stage, parent);
++    }
++  }
++  // 單板與整機共用分段傳送與遠端校驗。Drive 的備份標記保持互斥。
++  async uploadZip(token, who, grant, job, report, file, snapshot, folder, filename, length, expected, boardId) {
++  const connectionId = grant.connectionId;
+       job.folder = {
+         id: folder.id,
+         name: folder.name,
+@@ -1112,8 +1126,8 @@ export class TeacherDrive {
+             name: filename,
+             mimeType: "application/zip",
+             parents: [folder.id],
+-            description: "MyPad 本機完整 ZIP 備份（不包含登入憑證）",
+-            appProperties: { mypadBackup: "1", operationId: job.operationId },
++            description: boardId === null ? "MyPad 完整備份" : "MyPad 單一看板備份",
++            appProperties: { ...(boardId === null ? { mypadBackup: "1" } : { mypadBoardBackup: "1", teacher: key(who.sub) }), operationId: job.operationId },
+           }),
+         },
+       );
+@@ -1129,9 +1143,9 @@ export class TeacherDrive {
+       let final;
+       try {
+         for (let offset = 0; offset < length;) {
+-          this.assertCurrent(token, who.sub, connectionId, null, true);
++          this.assertCurrent(token, who.sub, connectionId, boardId, boardId === null);
+           grant = await this.access(who.sub);
+-          this.assertCurrent(token, who.sub, connectionId, null, true);
++          this.assertCurrent(token, who.sub, connectionId, boardId, boardId === null);
+           const block = Buffer.alloc(
+             Math.min(4 * 1024 * 1024, length - offset),
+           );
+@@ -1164,7 +1178,7 @@ export class TeacherDrive {
+       } finally {
+         fs.closeSync(fd);
+       }
+-      this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++      this.assertCurrent(token, who.sub, connectionId, boardId, boardId === null);
+       if (!idPattern.test(final?.id || ""))
+         fail("DRIVE_INTEGRITY", "Google 未確認備份檔案。");
+       const verified = await json(
+@@ -1173,7 +1187,7 @@ export class TeacherDrive {
+           `files/${final.id}?fields=id,name,size,sha256Checksum,md5Checksum,parents`,
+         ),
+       );
+-      this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++      this.assertCurrent(token, who.sub, connectionId, boardId, boardId === null);
+       let actualHash = verified.sha256Checksum;
+       if (
+         !Array.isArray(verified.parents) ||
+@@ -1194,7 +1208,7 @@ export class TeacherDrive {
+         const digest = createHash("sha256");
+         let total = 0;
+         for await (const chunk of downloaded.body || []) {
+-          this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++          this.assertCurrent(token, who.sub, connectionId, boardId, boardId === null);
+           total += chunk.length;
+           if (total > length)
+             fail("DRIVE_INTEGRITY", "雲端備份大小不一致，尚未確認成功。");
+@@ -1204,7 +1218,7 @@ export class TeacherDrive {
+           fail("DRIVE_INTEGRITY", "雲端備份讀取不完整，尚未確認成功。");
+         actualHash = digest.digest("hex");
+       }
+-      this.assertCurrent(token, who.sub, grant.connectionId, null, true);
++      this.assertCurrent(token, who.sub, connectionId, boardId, boardId === null);
+       if (actualHash !== expected)
+         fail(
+           "DRIVE_INTEGRITY",
+@@ -1227,17 +1241,15 @@ export class TeacherDrive {
+         files: snapshot.files,
+       };
+       report(
+-        "ZIP 已保存到本機備份資料夾及 Google Drive／" +
++        "ZIP 已保存到本機備份資料夾及 Google Drive／MyPad／" +
+           folder.name +
+           "／" +
+           filename +
+           "，雲端大小及 SHA-256 核對一致。",
+       );
+-    } finally {
+-      discardStage(stage, parent);
+-    }
+   }
+   async close() {
++    await activeBoardBackup(this.store)?.catch(() => {});
+     this.closed = true;
+     this.shutdown.abort();
+     if (this.downloadingBackup) await this.restoreTask;

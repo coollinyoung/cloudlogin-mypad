@@ -1512,6 +1512,8 @@ test("12 位測試學生切換、投稿、返回教師與窄螢幕排版", async
   assert.equal(await rows.count(),12);
   assert.equal(await page.getAttribute('#groupsPractice','aria-pressed'),'true');
   await page.fill('#groupCount','3');
+  // 未勾選時僅在分頁試教，不改動正式看板與名單。
+  await page.uncheck('#groupAutoSections');
   await page.click('#groupAuto');
   await page.waitForSelector('#groupStudents .group-tag.assigned');
   const tags = page.locator('#groupStudents .group-tag');

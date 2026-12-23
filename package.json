@@ -1,6 +1,6 @@
 {
   "name": "cloudlogin-mypad",
-  "version": "1.0.36",
+  "version": "1.0.37",
   "private": true,
   "description": "MyPad school sign-in for Google and New Taipei education accounts",
   "scripts": {

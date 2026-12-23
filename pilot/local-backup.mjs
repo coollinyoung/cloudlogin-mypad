@@ -8,6 +8,8 @@ export function backupFolder(directory) {
     path.dirname(directory),
     "backups",
     path.basename(directory),
+    "MyPad",
+    "主機備份",
   );
 }
 
