@@ -150,6 +150,10 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-ops.patch"], {cwd: root, stdio:"inherit"});
   for (const [part, name] of [["web", "board-backup-client.js"], ["server", "board-backup.mjs"]])
     writeFileSync(path.join(dir, "src", part, name), readFileSync(path.join(root, "pilot", name)));
+  // 文字雲 QR 碼依分享區可用寬高縮放，沿用本版專用連結。
+  const qrClient = path.join(dir, "src/web/word-cloud-client.js");
+  writeFileSync(qrClient, readFileSync(qrClient, "utf8").replaceAll("\r\n", "\n"));
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-cloud-qr.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

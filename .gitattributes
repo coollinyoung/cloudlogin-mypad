@@ -5,3 +5,4 @@ tools/board-sketch-background.patch text eol=lf whitespace=-blank-at-eol
 tools/board-sticky-remove.patch text eol=lf whitespace=-blank-at-eol
 tools/board-iphone.patch text eol=lf whitespace=-blank-at-eol
 tools/board-trash.patch text eol=lf whitespace=-blank-at-eol
+tools/board-cloud-qr.patch text eol=lf whitespace=-blank-at-eol
