@@ -1,4 +1,12 @@
-# MyPad 免啟用碼版 v1.0.41 · 文件修訂 1｜操作說明與驗收
+# MyPad 免啟用碼版 v1.0.42 · 文件修訂 1｜操作說明與驗收
+
+## 看板首頁與選單全面移除整機備份
+
+「我的看板」、齒輪「看板資料」、Drive 管理及貼文都不提供整機操作、前綴、結果或連結。保留 Drive 授權及教材。
+
+看板資料只提供「備份看板」與「匯入看板」。只列自己擁有的看板，存入 MyPad/Pad，匯入建立副本。
+
+整機僅用啟動程式或雲端工具「資料與備份」。保留 MyPad/Server、612-MyPad-YYYYMMDD-1 及舊備份。本機 ZIP 與已授權的 Drive 同結構，換機請匯入整機 ZIP。
 
 ## 看板選單僅備份及匯入單一看板
 
@@ -64,7 +72,7 @@
 
 請先備份並核對數量。按「取消」可保留內容，按「永久刪除」後無法還原。尚在共用的檔案、原始 Drive 教材與既有備份會保留。
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.41) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.41/MyPad-School-Login-Setup-1.0.41-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.41/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.41/MyPad-School-Login-1.0.41-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.41/MyPad-School-Login-1.0.41-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.41/MyPad-School-Login-Workshop-v1.0.41-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.41/MyPad-School-Login-Workshop-v1.0.41-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.41-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.42) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.42/MyPad-School-Login-Setup-1.0.42-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.42/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.42/MyPad-School-Login-1.0.42-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.42/MyPad-School-Login-1.0.42-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.42/MyPad-School-Login-Workshop-v1.0.42-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.42/MyPad-School-Login-Workshop-v1.0.42-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.42-docs-r1-publication.json)
 
 ## 校內 iPad 免裝憑證
 
@@ -175,7 +183,7 @@ iPad 可用 Apple Pencil。開啟「只用觸控筆書寫」後用手指捲動�
 
 1. **本機備份**　啟動看板，以原教室擁有者登入。在「資料與備份」按「匯出完整備份 ZIP」。不用授權 Drive。檔案包含看板、貼文、留言、名單、附件與背景，請妥善保管。
 2. **本機還原**　請先結束授課，保持看板運作。按「匯入備份 ZIP」選檔。程式檢查檔案與原教室擁有者後，請核對摘要。取消會保留現況。確認後看板停止，原教室另存於名稱含有 `-before-restore-` 的資料夾。重新啟動後登入並核對附件。換機後若身分識別碼不同，請改用教師課程 ZIP。
-3. **雙份備份**　先授權 Google Drive，核對「已連接」旁的帳號，再按「匯出備份 ZIP 到 Google Drive」。等到檔案大小與 SHA-256 核對成功，才停止看板。
+3. **雙份備份**　先授權 Google Drive，核對「已連接」旁的帳號，再按「整機備份到本機與 Google Drive」。等到檔案大小與 SHA-256 核對成功，才停止看板。
 4. **更新前核對**　「軟體更新」的「開啟更新前備份」只會開啟本機備份資料夾。請先手動匯出 ZIP，確認檔名及日期。「開啟下載資料夾」則顯示更新安裝檔。
 
 [霧藍版第 54 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html#54) · [墨綠版第 54 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html#54)
@@ -204,7 +212,7 @@ v1.0.16 已修正窄螢幕放大至 150% 時的翻頁距離，欄位放得下時
 
 在教師電腦登入「我的看板」。舊教室若顯示「確認授課教師」，請到啟動程式「資料與備份」核對本次登入的老師，按「授權 Google Drive」並確認。已有可用授權時可沿用。
 
-切回原本的「我的看板」，核對備份帳號。按「備份 ZIP 到本機與 Google Drive」可保存兩份教材。要還原時按「從 Google Drive 匯入備份 ZIP」，核對檔名與日期，再按「匯入並檢查」。最後回教師主機確認還原。
+整機操作只在啟動程式「資料與備份」。核對帳號後選「整機備份到本機與 Google Drive」或「從 Google Drive 匯入備份 ZIP」。網頁的「看板資料」只負責單一看板。
 
 若兩個按鈕仍呈灰色，請核對是否在教師主機使用剛才確認的登入視窗。重新登入、取消確認、變更角色或停止看板後，舊教室須重新確認。僅有相同信箱、另一台裝置或另一個登入工作階段都無法沿用。已有教室擁有者時，整機備份仍由原擁有者操作。看板歸屬與學生、協同教師的權限不變。
 
@@ -218,9 +226,9 @@ v1.0.16 已修正窄螢幕放大至 150% 時的翻頁距離，欄位放得下時
 
 ## 發布前驗收
 
-免啟用碼版 171 項自動測試全數通過。從 Windows 安裝程式解開後核對 80 個檔案。隔離驗證齒輪「看板資料」只提供「備份看板」與「匯入看板」，整機功能、前綴、狀態與連結不出現在此選單。隔離驗證整機自訂檔名前綴、612 和 613 分別編號、留空沿用舊名及拒絕無效輸入。Drive 採模擬測試。隔離驗證教師選板、匯入備份、帳號權限與 Server、Pad 分流及序號。另以五種 iPhone WebKit 設定進行 25 次模擬。未使用真實學生、正式教室或真人登入。
+免啟用碼版 172 項自動測試全數通過。從 Windows 安裝程式解開後核對 80 個檔案。「我的看板」與齒輪只保留單板操作，無整機表單、前綴、結果與連結。三主機另測 Drive 管理與教材，雲端版隔離工具指令。隔離驗證整機自訂檔名前綴、612 和 613 分別編號、留空沿用舊名及拒絕無效輸入。Drive 採模擬測試。隔離驗證教師選板、匯入備份、帳號權限與 Server、Pad 分流及序號。另以五種 iPhone WebKit 設定進行 25 次模擬。未使用真實學生、正式教室或真人登入。
 
-[安裝前驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.41-validation.json) · [公開下載及線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.41-docs-r1-publication.json)
+[安裝前驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.42-validation.json) · [公開下載及線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.42-docs-r1-publication.json)
 
 ## 在哪裡可以看到版權宣告
 
@@ -232,9 +240,9 @@ v1.0.16 已修正窄螢幕放大至 150% 時的翻頁距離，欄位放得下時
 
 ## 2026 年 12 月 18 日更新與回歸驗收
 
-在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後先備份再停止看板，然後按「安裝更新」。若使用舊版且尚未連接 Drive，可先停止看板，再複製整個教室資料夾備份。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.41、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
+在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後先備份再停止看板，然後按「安裝更新」。若使用舊版且尚未連接 Drive，可先停止看板，再複製整個教室資料夾備份。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.42、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
 
-[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.41-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.41-docs-r1-publication.json)
+[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.42-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.42-docs-r1-publication.json)
 
 桌面、網頁看板與設定選單共用 desktop/index.html 署名。tools/patch-board.mjs 建置時匯入署名。desktop/ui.js 與 desktop/main.mjs 將桌面聯絡動作限定於製作者信箱。測試時核對短視窗與平板、手機直橫向，確定捲動到底仍可操作最後一個按鈕，版權宣告不遮住帳號或設定。
 
@@ -248,7 +256,7 @@ Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載�
 
 ## 以下為 v1.0.10 及更早版本的歷史紀錄
 
-舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.41 的驗收檔為準。
+舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.42 的驗收檔為準。
 
 ## 文件修訂 3｜四版維護與追加驗收
 
@@ -316,7 +324,7 @@ Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載�
 | [板橋國小版 v1.0.30](https://github.com/coollinyoung/pcps-mypad-standalone/blob/main/docs/releases/v1.0.30-docs-r1-publication.json) | 282 | 50 | 10 | 13 | 15 | ea53cbc／49b0da6 |
 | 合計 | 1,577 | 221 | 48 | 60 | 67 | 五個 Release |
 
-免啟用碼版 1.0.9 → 1.0.10、本機版 1.0.47 → 1.0.48、板橋國小版 1.0.41 → 1.0.41 均通過更新下載、快取及隔離環境資料保留檢查。四版安裝程式解包後程式內容相符，未在使用中主機覆蓋安裝，未附 Windows Authenticode 簽章。
+免啟用碼版 1.0.9 → 1.0.10、本機版 1.0.47 → 1.0.48、板橋國小版 1.0.42 → 1.0.42 均通過更新下載、快取及隔離環境資料保留檢查。四版安裝程式解包後程式內容相符，未在使用中主機覆蓋安裝，未附 Windows Authenticode 簽章。
 
 雲端看板 0.2.99 → 0.2.100、Windows 工具 0.1.31 → 0.1.32 的更新簽章、下載、快取與最新版不重複提示通過。原 Apps Script 部署由第 38 版更新至 39 版，上傳中斷後核對並接續，原網址、存取權限、授權範圍及 9 個課程檔案不變。原網址 HTTP 回應 200，公開程式與樣式核對一致。
 

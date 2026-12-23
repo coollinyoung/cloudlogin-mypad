@@ -172,6 +172,12 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-pad-only.patch"], {cwd:root, stdio:"inherit"});
+  // 看板資料與整機備份分開，不共用對話框。
+  for (const file of ["src/web/Index.html","src/web/styles.css","src/web/teacher-drive-client.js","src/web/teacher-home-client.js","src/server/server.mjs"]) {
+    const full = path.join(dir, file);
+    writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-web-board-only.patch"], {cwd:root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

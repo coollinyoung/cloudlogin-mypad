@@ -221,7 +221,7 @@ test("舊教室由主機確認授課教師，Drive 可授權、備份及還原�
   }
 });
 
-test("舊教室主機確認後，本機同次登入能從我的看板備份、讀取 ZIP、取消或確認還原", async t => {
+test("舊教室主機確認後，本機同次登入能透過主機備份、讀取 ZIP、取消或確認還原", async t => {
   const { owner, login, store, remote, local, drive, connect } = legacyClassroom(t);
   const token = "second";
   login(token, "teacher", { provider: "ntpc" });

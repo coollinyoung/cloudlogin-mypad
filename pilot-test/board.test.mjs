@@ -344,7 +344,7 @@ test("舊教室的授課教師登入後，看板名稱與首頁相同，啟動�
   assert.deepEqual(store.board(course.boardId), before);
 });
 for (const engine of [chromium, webkit]) {
-  test("舊教室在主機確認後可直接點我的看板的 Drive 匯入與備份，撤銷即失效 " + engine.name(), async t => {
+  test("舊教室授權前、確認後與撤銷後，首頁和 Drive 管理均無整機備份 " + engine.name(), async t => {
     const { app, boards, store, pilot, enter, origin } = await setup(t);
     const { desktopActions } = await import("../desktop/drive.mjs");
     const placeholder = { sub: "pilot:" + "c".repeat(64), name: "共學教室" };
@@ -378,30 +378,31 @@ for (const engine of [chromium, webkit]) {
     page.setDefaultTimeout(15000);
     const focus = () => page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await page.goto(origin + "/");
-    await page.waitForSelector("#homeDriveExport:visible:disabled");
-    assert.match(await page.innerText("#homeDriveHint"), /啟動程式/);
+    await page.click("#homeTeacherDrive");
+    await page.locator("#teacherDriveAccount").filter({hasText:email}).waitFor();
+    assert.equal(await page.locator("#homeDriveBackups,#teacherDriveBackups,#homeDriveExport,#homeDriveImport,#teacherDriveImport,#teacherDriveBackup,#teacherDriveFolderLink,#teacherDriveBackupLink,#homeHostPrefix,#teacherHostPrefix").count(), 0);
+    assert.doesNotMatch(await page.locator("#teacherHome").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    assert.doesNotMatch(await page.locator("#teacherDriveDialog").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    await page.click("#teacherDriveClose");
     await run("driveAuthorize", "", sub);
     assert.equal((await run("driveStatus")).email, email);
     await focus();
-    await page.waitForSelector("#homeDriveExport:visible:enabled");
-    assert.ok(await page.isEnabled("#homeDriveImport"));
-    assert.equal(await page.innerText("#homeDriveAccount"), email);
-    await page.click("#homeDriveImport");
-    await page.locator("#teacherDriveBackupFiles").getByText("MyPad-20261218-1.zip").waitFor();
+    await page.click("#homeTeacherDrive");
+    await page.locator("#teacherDriveAccount").filter({hasText:email}).waitFor();
+    assert.equal(await page.locator("#homeDriveBackups,#teacherDriveBackups,#homeDriveExport,#homeDriveImport,#teacherDriveImport,#teacherDriveBackup,#teacherDriveFolderLink,#teacherDriveBackupLink,#homeHostPrefix,#teacherHostPrefix").count(), 0);
+    assert.doesNotMatch(await page.locator("#teacherHome").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    assert.doesNotMatch(await page.locator("#teacherDriveDialog").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
     await page.click("#teacherDriveClose");
-    const confirm = page.waitForEvent("dialog").then(async d => {
-      const text = d.message();
-      await d.dismiss();
-      return text;
-    });
-    await page.click("#homeDriveExport");
-    assert.ok((await confirm).includes(email));
     assert.equal(app.drive.jobs.size, 0);
-    await page.click("#teacherDriveClose");
     await run("driveCancel");
     await focus();
-    await page.waitForSelector("#homeDriveImport:visible:disabled");
-    assert.ok(await page.isDisabled("#homeDriveExport"));
+    await page.reload();
+    await page.click("#homeTeacherDrive");
+    await page.locator("#teacherDriveAccount").filter({hasText:email}).waitFor();
+    assert.equal(await page.locator("#homeDriveBackups,#teacherDriveBackups,#homeDriveExport,#homeDriveImport,#teacherDriveImport,#teacherDriveBackup,#teacherDriveFolderLink,#teacherDriveBackupLink,#homeHostPrefix,#teacherHostPrefix").count(), 0);
+    assert.doesNotMatch(await page.locator("#teacherHome").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    assert.doesNotMatch(await page.locator("#teacherDriveDialog").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    await page.click("#teacherDriveClose");
     assert.deepEqual(store.setting("owner"), placeholder);
   });
 }
@@ -1633,23 +1634,21 @@ test("教師 Windows 桌面與我的看板共用 Google Drive，學生看不到�
   app.drive.save(owner.identity.sub, {clientId:app.drive.clientId,profile:{name:"教室備份",email,accountId:"mock"},connectionId:"drive1"});
   assert.equal((await run("driveStatus")).email,email);
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
-  await page.waitForSelector("#homeDriveExport:visible:enabled");
-  assert.ok(await page.isEnabled("#homeDriveImport"));
-  assert.equal(await page.innerText("#homeDriveAccount"),email);
+  await page.waitForSelector("#homeDriveSetup", {state:"hidden"});
   for (const width of [390,768,1366]) {
     await page.setViewportSize({width,height:810});
-    assert.ok(await page.evaluate(()=>{
-      const rects=["homeDriveExport","homeDriveImport"].map(id=>document.getElementById(id).getBoundingClientRect());
-      const [a,b]=rects;
-      return rects.every(r=>r.left>=0 && r.right<=innerWidth+1) &&
-        (a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top);
-    }),"兩個備份按鈕應完整且不重疊，寬度 "+width);
+    await page.click("#homeTeacherDrive");
+    await page.locator("#teacherDriveAccount").filter({hasText:email}).waitFor();
+    assert.equal(await page.locator("#homeDriveBackups,#teacherDriveBackups,#homeDriveExport,#homeDriveImport,#teacherDriveImport,#teacherDriveBackup,#teacherDriveFolderLink,#teacherDriveBackupLink,#homeHostPrefix,#teacherHostPrefix").count(), 0);
+    assert.doesNotMatch(await page.locator("#teacherHome").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    assert.doesNotMatch(await page.locator("#teacherDriveDialog").textContent(), /整機|MyPad\s*\/\s*Server|匯入備份 ZIP|備份 ZIP 到|已驗證的 ZIP/);
+    await page.click("#teacherDriveClose");
+    await page.click("#homePadMenu");
+    assert.equal(await page.locator("#padOptions .pad-choice button:visible").count(),2);
+    await page.locator("#padOptions form button").click();
   }
   await page.setViewportSize({width:1200,height:840});
-  page.once("dialog",d=>d.dismiss());
-  await page.click("#homeDriveExport");
-  await page.waitForSelector("#teacherDriveBackup:visible:enabled");
-  assert.ok(await page.isVisible("#teacherDriveImport"));
+  await page.click("#homeTeacherDrive");
   assert.equal(app.drive.jobs.size,0);
   await page.click("#teacherDriveClose");
   await page.goto(origin+"/?view=board");
