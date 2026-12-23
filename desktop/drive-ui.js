@@ -163,6 +163,7 @@ function createDrivePanel() {
   async function run(cmd, ...args) {
     if (waiting || !visible || !active) return;
     const email = current.email || "";
+    if (cmd === "Backup" || cmd === "ExportZip") args = [document.getElementById("hostPrefix").value];
     if (cmd === "Authorize" && current.setup === "legacy") {
       const teacher = el("Teacher").selectedOptions[0];
       if (!teacher?.value || !window.confirm(

@@ -23,10 +23,10 @@ export async function keepLocal(
   const folder = backupFolder(directory);
   await fs.promises.mkdir(folder, { recursive: true });
   const names = await fs.promises.readdir(folder);
-  const pattern = new RegExp("^" + prefix + "-([0-9]+)\\.zip$", "i");
   let next = minimum;
   for (const name of names) {
-    const m = pattern.exec(name);
+    if (name.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) continue;
+    const m = /^-(\d+)\.zip$/i.exec(name.slice(prefix.length));
     if (m) next = Math.max(next, Number(m[1]) + 1);
   }
   // 不覆寫舊檔，也不把磁碟空間不足或中途取消的檔案列為成功。

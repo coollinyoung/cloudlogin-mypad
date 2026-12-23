@@ -165,8 +165,8 @@ function fixture(t, authProvider = "google") {
     await (await fetch(callback, { redirect: "error" })).text();
     return run("driveStatus");
   }
-  async function backup() {
-    await run("driveBackup", email);
+  async function backup(label) {
+    await run("driveBackup", email, label);
     await drive.jobs.get(owner.sub);
     return (await run("driveStatus")).backup;
   }
@@ -495,4 +495,27 @@ test("Drive 匯入先檢查 ZIP，取消保留原資料，確認後還原並另�
   } finally {
     restored.close();
   }
+});
+
+test("整機前綴按班級及日期分別編號，保留原名、拒絕路徑", async t=>{
+  const {run,connect,backup,remote,local}=fixture(t);
+  await connect();
+  const base=backupDatePrefix();
+  for(const bad of ["../612","a\\b","*?",".","a".repeat(41),123]) {
+    await assert.rejects(run("driveExportZip","",bad));
+    await assert.rejects(backup(bad));
+  }
+  const zip=label=>run("driveExportZip","",label);
+  assert.equal((await zip(" 612 ")).name,"612-"+base+"-1.zip");
+  assert.equal((await zip("613")).name,"613-"+base+"-1.zip");
+  assert.equal((await zip("自然(一)")).name,"自然(一)-"+base+"-1.zip");
+  assert.equal((await zip("自然(一)")).name,"自然(一)-"+base+"-2.zip");
+  assert.equal((await zip(" ")).name,base+"-1.zip");
+  const next=await backup("612");
+  assert.equal(next.status,"done",next.message);
+  assert.equal(next.localName,"612-"+base+"-2.zip");
+  assert.equal(remote.meta.name,next.localName);
+  assert.ok(fs.existsSync(path.join(local,next.localName)));
+  remote.files.push({name:"612-"+base+"-9.zip"});
+  assert.equal((await backup("612")).localName,"612-"+base+"-10.zip");
 });

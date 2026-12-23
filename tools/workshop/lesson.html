@@ -164,7 +164,7 @@ shareButton|選擇全班要使用的分享方式|從「看板工具」進入「�
 ppt|把課堂教材變成可下載的簡報|選擇要帶走的內容與配色|按「匯出課程簡報」，勾選欄位。預設匯出教師已發布的教材。|決定是否包含學員作品、姓名或留言，選擇墨綠米金或霧藍光白配色。|核對分享許可後，按「產生簡報與下載 QR 碼」。讓學員現場下載 PowerPoint 和 PDF。|持有連結的人可取得所選內容。現場下載時主機要保持開啟，學員裝置需可連線。更新教材後請重新產生。可停止本機下載。
 copy|下一班沿用教材，重新收集答案|同一台主機可以複製整面看板|按「複製看板」，給新看板一個易辨識的名稱，例如「五年二班自然課」。|檢查欄位、教材、附件及活動題目。新看板使用自己的網址與班級代碼。|學生名單、留言、投票票數與文字雲答案不會一起複製。分享前再查一次貼文內容。|原板保留，附件副本會佔用磁碟空間。貼文和待審內容也會複製，請先清理不適合下一班看到的資料。
 export|把可重用的教材分享給其他老師|用課程分享包保留欄位、作品和附件|在「分享與匯出」選「下載課程分享包」，按「產生課程分享包」。|確認貼文、附件及背景都適合分享，再把 .mypad.zip 交給其他教師。|接收者選「匯入課程分享包」，選檔並命名。完成後會建立獨立看板。|分享包不含留言、按讚、學生名單或班級代碼，但可能包含學生作品。對外分享前務必檢查。若要保留學生歷程交接，請看下一頁。
-backup|換機時保留名單和學習歷程|看板資料 → 備份看板／匯入看板|看板擁有者按「備份看板」。本機先保存，已連接時同步到 Drive。|整機存 MyPad/Server，單板存 MyPad/Pad。依帳號選板，匯入為副本。|只交給獲授權的接手教師。檔案包含這面看板的留言、名單、活動紀錄與附件。|這項功能只匯出自己擁有的單一看板。MyPad 的 Google 登入不包含 Drive 備份授權。需要整台主機備份時，請依「資料與備份」操作。
+backup|換機時保留名單和學習歷程|看板資料 → 備份看板／匯入看板|看板擁有者按「備份看板」。本機先保存，已連接時同步到 Drive。|整機可填班級，例 612-MyPad-YYYYMMDD-1.zip。留空沿用原名，單板匯入為副本。|只交給獲授權的接手教師。檔案包含這面看板的留言、名單、活動紀錄與附件。|這項功能只匯出自己擁有的單一看板。MyPad 的 Google 登入不包含 Drive 備份授權。需要整台主機備份時，請依「資料與備份」操作。
 transfer|在另一台主機接回課程|匯入會建立新看板，原有課程不會被覆寫|登入目的主機，在「班級與資料」選「匯入教師課程 ZIP」，開啟完整課程檔。|檢查摘要並填入新名稱，按「確認匯入為我的看板」。|核對學生名單與作品，重新指派協同教師，再分享新網址與班級代碼。|原機升級可沿用原網址與資料。跨主機匯入則會建立新的網址和代碼。請保留原備份，直到新看板與附件都已核對。
 driveAuth|確認授課教師並授權 Drive|先登入「我的看板」，再到主機確認|在教師電腦登入，開啟啟動程式的「資料與備份」。|舊教室若顯示「確認授課教師」，核對姓名，選擇本次登入的老師。|按「授權 Google Drive」並確認，依畫面完成授權。回到原瀏覽器，核對備份帳號。|若按鈕呈灰色，請確認使用的是教師主機上剛才登入的視窗，再切回「我的看板」。重新登入或停止看板後，舊教室需要重新確認教師。已有教室擁有者時，仍由原擁有者操作。
 driveSave|一次備份，保留兩份教材|在「資料與備份」確認 Google Drive 顯示「已連接」|核對備份帳號，按「匯出備份 ZIP 到 Google Drive」。主機也會保存一份。|等候檔案大小與 SHA-256 核對成功。分別開啟本機備份資料夾與 Drive 的 MyPad 資料夾。|核對兩處的檔名，例如 MyPad-20261218-1.zip。同一天再次備份會接續編號。|在原教師主機的「我的看板」，也可以按「備份 ZIP 到本機與 Google Drive」。若顯示「已保留本機」，請先確認本機檔案，再檢查網路與雲端空間。
@@ -253,7 +253,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.39</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.40</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance', sizing=l.key==='tools';
@@ -294,7 +294,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.39 的示範教室。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.40 的示範教室。</p>';
  const refs=[];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);
  if(l.key==='mapselect'||l.key==='appearance')refs.push(['OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright'],['圖資來源','https://openfreemap.org/']);

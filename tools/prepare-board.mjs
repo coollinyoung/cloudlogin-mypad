@@ -160,6 +160,12 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-server-pad.patch"], {cwd:root, stdio:"inherit"});
+  // 整機檔名前綴在主機驗證，保留原有看板檔名。
+  for (const file of ["src/web/Index.html","src/web/teacher-drive-client.js","src/server/desktop-drive.mjs","src/server/drive-backups.mjs","src/server/server.mjs","src/server/teacher-drive.mjs"]) {
+    const full = path.join(dir, file);
+    writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-host-prefix.patch"], {cwd:root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",

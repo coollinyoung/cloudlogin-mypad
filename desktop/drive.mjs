@@ -30,7 +30,8 @@ export function driveSettings(resources, crypto) {
 }
 
 // 本機備份與雙份備份共用快照、校驗及臺灣日期編號，無須連接 Google。
-async function exportLocal(drive, check) {
+async function exportLocal(drive, check, label) {
+  const prefix = backupDatePrefix(new Date(), label);
   const directory = drive.store.directory;
   const parent = path.dirname(directory);
   const stage = mkdtempSync(path.join(parent, ".mypad-local-"));
@@ -40,7 +41,7 @@ async function exportLocal(drive, check) {
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(source)) hash.update(chunk);
     check();
-    const name = await keepLocal(directory, source, backupDatePrefix(new Date()), hash.digest("hex"));
+    const name = await keepLocal(directory, source, prefix, hash.digest("hex"));
     return { name };
   } finally {
     discardStage(stage, parent);
@@ -90,7 +91,7 @@ export function desktopActions(app, shell, pickZip) {
     };
   }
 
-  async function localZip(importing) {
+  async function localZip(importing, label) {
     const session = manager;
     const { sub } = session.ownerFor(drive);
     const check = () => {
@@ -107,7 +108,7 @@ export function desktopActions(app, shell, pickZip) {
     ensureIdle();
     if (!importing) {
       // 既有的備份工作表也會讓關閉服務時等候寫入完成。
-      const job = exportLocal(drive, check);
+      const job = exportLocal(drive, check, label);
       drive.jobs.set(sub, job);
       try {
         return await job;
@@ -137,7 +138,7 @@ export function desktopActions(app, shell, pickZip) {
     switch (cmd) {
       case "driveExportZip":
       case "driveImportZip":
-        return localZip(cmd === "driveImportZip");
+        return localZip(cmd === "driveImportZip", arg);
       case "driveStatus":
         return status();
       case "driveAuthorize": {
@@ -157,7 +158,7 @@ export function desktopActions(app, shell, pickZip) {
         manager = regular;
         return;
       case "driveBackup":
-        return manager.backup(email);
+        return manager.backup(email, arg);
       case "driveFolder":
         return manager.openFolder(email);
       case "driveLocal": {

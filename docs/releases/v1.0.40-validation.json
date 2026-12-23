@@ -1,0 +1,19 @@
+{
+  "release": "v1.0.40",
+  "edition": "免啟用碼版",
+  "date": "2026-12-23",
+  "documentationRevision": 1,
+  "tests": {
+    "windows": 170
+  },
+  "passed": 170,
+  "failed": 0,
+  "summary": "免啟用碼版 170 項自動測試全數通過。從 Windows 安裝程式解開後核對 80 個檔案。隔離驗證整機自訂檔名前綴、612 和 613 分別編號、留空沿用舊名及拒絕無效輸入。Drive 採模擬測試。隔離驗證教師選板、匯入備份、帳號權限與 Server、Pad 分流及序號。另以五種 iPhone WebKit 設定進行 25 次模擬。未使用真實學生、正式教室或真人登入。",
+  "installer": {
+    "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.40/MyPad-School-Login-Setup-1.0.40-x64.exe",
+    "sha256": "917a0e312c4cdab05e146d9c26a5c52d7e2fa6e00e47a221ee4e27f32617d7fc"
+  },
+  "preserveOriginal": true,
+  "productionClassroomTest": false,
+  "studentCrossDevice": false
+}

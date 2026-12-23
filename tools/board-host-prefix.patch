@@ -1,0 +1,152 @@
+diff --git a/src/server/desktop-drive.mjs b/src/server/desktop-drive.mjs
+index f4f3753..a7c08b9 100644
+--- a/src/server/desktop-drive.mjs
++++ b/src/server/desktop-drive.mjs
+@@ -104,9 +104,9 @@ export class DesktopDrive {
+     return this.#drive.listBackups(this, true, pageToken);
+   }
+ 
+-  async backup(email) {
++  async backup(email, label) {
+     this.#check(email);
+-    await this.#drive.startBackup(this, randomId(), email);
++    await this.#drive.startBackup(this, randomId(), email, false, label);
+   }
+ 
+   restore(email, fileId, checksum) {
+diff --git a/src/server/drive-backups.mjs b/src/server/drive-backups.mjs
+index 863dccc..681de33 100644
+--- a/src/server/drive-backups.mjs
++++ b/src/server/drive-backups.mjs
+@@ -8,7 +8,18 @@ import { fail } from "../web/core.js";
+ export const backupFields =
+   "id,name,mimeType,size,createdTime,ownedByMe,trashed,capabilities(canDownload),appProperties,sha256Checksum,md5Checksum";
+ 
+-export function backupDatePrefix(date = new Date()) {
++// 整機備份的班級或科目是檔名的一部分，不接受路徑或控制字元。
++export function serverLabel(value = "") {
++  if (typeof value !== "string" || /[<>:"/\\|?*\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(value))
++    fail("INVALID_INPUT", "整機備份前綴含有無法使用的檔名字元，請改用班級或科目。");
++  const label = value.trim().normalize("NFC");
++  if (label.length > 40 || /^\.+$/.test(label) || /[\ud800-\udfff]/u.test(label))
++    fail("INVALID_INPUT", "請輸入 40 字以內的有效備份前綴，或留空沿用原名。");
++  return label;
++}
++
++export function backupDatePrefix(date = new Date(), value = "") {
++  const label = serverLabel(value);
+   const day = new Intl.DateTimeFormat("sv-SE", {
+     timeZone: "Asia/Taipei",
+     year: "numeric",
+@@ -17,7 +28,7 @@ export function backupDatePrefix(date = new Date()) {
+   })
+     .format(date)
+     .replaceAll("-", "");
+-  return "MyPad-" + day;
++  return (label ? label + "-" : "") + "MyPad-" + day;
+ }
+ 
+ // 只接受 MyPad 標記的整機備份，或本人用 Google 選檔器明確授權的舊 ZIP。
+diff --git a/src/server/server.mjs b/src/server/server.mjs
+index def0d4f..424da80 100644
+--- a/src/server/server.mjs
++++ b/src/server/server.mjs
+@@ -317,7 +317,7 @@ export async function startServer({
+       else if (name === "restoreTeacherDrive")
+         value = drive.startRestore(args[0], localDrive, args[1]);
+       else if (name === "backupTeacherDrive")
+-        value = await drive.startBackup(args[0], args[1], args[2], localDrive);
++        value = await drive.startBackup(args[0], args[1], args[2], localDrive, args[3]);
+       else if (name === "disconnectTeacherDrive")
+         value = drive.disconnect(args[0]);
+       else if (name === "getLoginAccounts") value = auth.account(args[0]);
+diff --git a/src/server/teacher-drive.mjs b/src/server/teacher-drive.mjs
+index 52fc222..60c9d3f 100644
+--- a/src/server/teacher-drive.mjs
++++ b/src/server/teacher-drive.mjs
+@@ -15,7 +15,7 @@ import { Worker } from "node:worker_threads";
+ import { randomId, hash, md5, fileHash } from "./database.mjs";
+ import {
+   backupFields,
+-  backupDatePrefix,
++  backupDatePrefix, serverLabel,
+   backupInfo,
+   downloadBackup,
+ } from "./drive-backups.mjs";
+@@ -893,7 +893,8 @@ export class TeacherDrive {
+     });
+     return { status: job.status, message: job.message };
+   }
+-  async startBackup(token, operationId, expectedEmail, local = false) {
++  async startBackup(token, operationId, expectedEmail, local = false, value = "") {
++    const label = serverLabel(value);
+     token = localSession(token, local);
+     const who = this.teacher(token, null, true);
+     if (this.restore?.status === "running")
+@@ -919,7 +920,7 @@ export class TeacherDrive {
+     }
+     const job = {
+       email: grant.profile.email,
+-      operationId,
++      operationId, label,
+       status: "running",
+       message: "正在建立完整 ZIP 備份…",
+       startedAt: new Date().toISOString(),
+@@ -1082,13 +1083,13 @@ export class TeacherDrive {
+         expected = fileHash(file);
+       report("ZIP 已通過本機檢查，正在準備 Google Drive 的 MyPad 資料夾…");
+       // 大型備份壓縮可能超過存取權杖有效期；刷新後仍核對原連接，避免中途換帳號。
+-      const prefix = backupDatePrefix(new Date(job.startedAt));
++      const prefix = backupDatePrefix(new Date(job.startedAt), job.label);
+       let folder, minimum = 1;
+       try {
+         grant = await this.access(who.sub);
+         this.assertCurrent(token, who.sub, connectionId, null, true);
+         folder = await this.vaultFolder(token, who, grant);
+-        const remote = await this.nextBackupName(token, who, grant, folder, job.startedAt);
++        const remote = await this.nextBackupName(token, who, grant, folder, job.startedAt, prefix);
+         minimum = Number(remote.slice(prefix.length + 1, -4));
+       } finally {
+         // 同時考慮兩端現有的最大序號。即使 Drive 斷線，已驗證的 ZIP 也不隨暫存檔消失。
+diff --git a/src/web/Index.html b/src/web/Index.html
+index 4fea15f..aa1e917 100644
+--- a/src/web/Index.html
++++ b/src/web/Index.html
+@@ -164,7 +164,7 @@
+           <button id="homeDriveAuthorize" type="button">授權我的 Google Drive</button>
+         </section>
+         <section id="homeDriveBackups" class="home-drive-setup" aria-label="Google Drive 完整教材備份" hidden>
+-          <div><h2>Google Drive／MyPad</h2><p id="homeDriveAccount"></p><p id="homeDriveHint"></p></div>
++          <div><h2>Google Drive／MyPad</h2><p id="homeDriveAccount"></p><p id="homeDriveHint"></p><div class="host-prefix"><label for="homeHostPrefix">整機備份檔名前綴（選填）</label> <input type="text" id="homeHostPrefix" maxlength="40" autocomplete="off" placeholder="例如 612" aria-describedby="homeHostPrefixHelp"><p class="hint" id="homeHostPrefixHelp">輸入 612 可存為 612-MyPad-YYYYMMDD-1.zip。留空沿用原名，同日各班分別編號。</p></div></div>
+           <div class="teacher-drive-actions">
+             <button id="homeDriveImport" type="button" class="secondary">從 Google Drive 匯入備份 ZIP</button>
+             <button id="homeDriveExport" type="button" class="secondary">備份 ZIP 到本機與 Google Drive</button>
+@@ -2753,6 +2753,7 @@
+       </section>
+       <section id="teacherDriveBackups" hidden>
+         <h3>整機備份 · MyPad/Server</h3>
++        <div class="host-prefix"><label for="teacherHostPrefix">整機備份檔名前綴（選填）</label> <input type="text" id="teacherHostPrefix" maxlength="40" autocomplete="off" placeholder="例如 612" aria-describedby="teacherHostPrefixHelp"><p class="hint" id="teacherHostPrefixHelp">輸入 612 可存為 612-MyPad-YYYYMMDD-1.zip。留空沿用原名，同日各班分別編號。</p></div>
+         <p id="teacherDriveBackupHint" class="hint"></p>
+         <div class="teacher-drive-actions">
+           <button id="teacherDriveImport" type="button" aria-controls="teacherDriveChooser" aria-expanded="false">從 Google Drive 匯入備份 ZIP</button>
+diff --git a/src/web/teacher-drive-client.js b/src/web/teacher-drive-client.js
+index 5cb86b4..57277d6 100644
+--- a/src/web/teacher-drive-client.js
++++ b/src/web/teacher-drive-client.js
+@@ -403,6 +403,7 @@ export function setupTeacherDrive({
+       message("連接的帳號已變更，請確認後重新操作。");
+       return;
+     }
++    if (button === "teacherDriveBackup") $("teacherHostPrefix").value = $("homeHostPrefix").value;
+     $(button).click();
+   }
+   $("homeDriveImport").onclick = () => homeAction("teacherDriveImport");
+@@ -440,7 +441,7 @@ export function setupTeacherDrive({
+     if (!snapshot?.account || !confirm("將全部看板、貼文與附件備份到教師電腦及 " + snapshot.account.email + " 的 Google Drive／MyPad？")) return;
+     $("teacherDriveBackup").disabled = true;
+     try {
+-      const result = await api("backupTeacherDrive", token, id(), snapshot.account.email);
++      const result = await api("backupTeacherDrive", token, id(), snapshot.account.email, $("teacherHostPrefix").value);
+       if (epoch !== generation || token !== context().token) return;
+       snapshot.backup = result;
+       syncBackupButtons(snapshot);
