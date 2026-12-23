@@ -136,6 +136,12 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sticky-remove.patch"], {cwd: root, stdio:"inherit"});
   // iPhone 直橫向可重試登入及核對便利貼張數。
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-iphone.patch"], {cwd: root, stdio:"inherit"});
+  // 固定版看板與 SQLite 共同套用清空回收桶。
+  for (const name of ["src/web/board-copy-client.js","src/web/client.js","src/web/core.js","src/web/Index.html","src/web/styles.css","src/web/student-lab.js","src/web/teacher-home-client.js","src/server/boards.mjs"]) {
+    const file = path.join(dir, name);
+    writeFileSync(file, readFileSync(file, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-trash.patch"], {cwd: root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
