@@ -1624,6 +1624,10 @@ test("教師 Windows 桌面與我的看板共用 Google Drive，學生看不到�
   await home(owner);
   await page.waitForSelector("#homeDriveAuthorize:visible:enabled");
   assert.ok(await page.isVisible("#homeTeacherDrive"));
+  await page.click("#homePadMenu");
+  assert.ok(await page.isVisible("#padOptions"));
+  assert.ok(await page.isHidden("#teacherDriveDialog"));
+  await page.locator("#padOptions form button").click();
   assert.ok(await page.isHidden("#homeDriveExport"));
   const email = "drive-backup@example.test";
   app.drive.save(owner.identity.sub, {clientId:app.drive.clientId,profile:{name:"教室備份",email,accountId:"mock"},connectionId:"drive1"});
@@ -1651,6 +1655,12 @@ test("教師 Windows 桌面與我的看板共用 Google Drive，學生看不到�
   await page.goto(origin+"/?view=board");
   await page.click("#menuButton");
   await page.waitForSelector("#teacherDriveButton");
+  await page.click("#teacherDriveButton");
+  await page.locator("#padOptions").waitFor();
+  assert.equal(await page.locator("#padOptions .pad-choice button:visible").count(), 2);
+  assert.doesNotMatch(await page.locator("#padOptions").innerText(), /整機|Server|主機|全部看板/);
+  assert.ok(await page.isHidden("#teacherDriveDialog"));
+  await page.locator("#padOptions form button").click();
   // 先走正式登出流程，單改 Cookie 不會清除同分頁已保存的登入狀態。
   await page.goto(origin+"/?view=home");
   await page.click("#homeLogout");
@@ -1658,6 +1668,7 @@ test("教師 Windows 桌面與我的看板共用 Google Drive，學生看不到�
   await home(student);
   assert.ok(await page.isHidden("#homeDriveAuthorize"));
   assert.ok(await page.isHidden("#homeTeacherDrive"));
+  assert.ok(await page.isHidden("#homePadMenu"));
   assert.ok(await page.isHidden("#homeDriveExport"));
 });
 

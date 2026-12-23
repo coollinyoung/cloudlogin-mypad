@@ -26,3 +26,19 @@ test('Pad 僅列出本人私有單板 ZIP，分段讀取再次核對授權及版
   drive.access=async()=>{throw Error('offline')};
   assert.match((await call({action:'list'})).warning,/Drive/);
 });
+
+
+test('OPS-03 看板資料只有備份與匯入看板，整機控制不在齒輪內', async () => {
+  const { readFileSync } = await import('node:fs');
+  const read = name => readFileSync(new URL('../.local/board/src/web/' + name, import.meta.url), 'utf8');
+  const html = read('Index.html');
+  const panel = html.match(/<dialog id="padOptions"[\s\S]*?<\/dialog>/)?.[0];
+  assert.ok(panel);
+  assert.deepEqual([...panel.matchAll(/<button[^>]*>([^<]+)<\/button>/g)].map(m => m[1]), ['關閉', '備份看板', '匯入看板']);
+  assert.doesNotMatch(panel, /整機|主機|Server|全部看板|hostPrefix|teacherDrive/i);
+  assert.match(panel, /MyPad\/Pad/);
+  const js = read('board-backup-client.js');
+  assert.doesNotMatch(js, /saveHostBackup|loadHostBackup|hostOptions|teacherDriveDialog/);
+  assert.doesNotMatch(js, /hostsave|hostload|整機/);
+  assert.match(html, /id="teacherDriveBackups"/);
+});
