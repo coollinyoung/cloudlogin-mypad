@@ -9,7 +9,7 @@ export function backupFolder(directory) {
     "backups",
     path.basename(directory),
     "MyPad",
-    "主機備份",
+    "Server",
   );
 }
 

@@ -166,6 +166,7 @@ function input() {
   $("managed").disabled = busy || trial || !!selected?.restricted;
   $("launch").disabled = $("start").disabled =
     live || busy || !selected || (trial && !snapshot?.lanAccepted && !$("lanConsent").checked);
+  $("padSave").disabled = $("padLoad").disabled = busy || !live;
   $("openData").disabled = busy || !hasData;
   $("openUpdateBackup").disabled = busy || !hasData;
   $("scope").textContent = !selected
@@ -249,6 +250,8 @@ function applyCertificate(r) {
       "暫時無法產生憑證下載碼。請按「更新下載碼」重試，或選「顯示憑證檔」。",
     );
 }
+$("padSave").onclick = () => execute("openBoard", "save");
+$("padLoad").onclick = () => execute("openBoard", "load");
 async function execute(cmd, value) {
   // 集中處理等待中的操作與錯誤復原。新增早退分支時要確認按鈕在失敗後仍可操作。
   if (busy) return;
@@ -290,7 +293,7 @@ async function execute(cmd, value) {
       // 開啟瀏覽器與安裝信任是兩個步驟。教師取消信任時要保留目前主機狀態。
       $("trustState").textContent = "正在核對 Windows 信任狀態…";
       try {
-        const result = await invoke(action);
+        const result = await invoke(action, action === "openBoard" ? value : undefined);
         if (!live) return;
         $("trustState").textContent = $("trust").hidden
           ? "專屬網址已驗證，iPad 掃碼即可登入，無需安裝憑證。"

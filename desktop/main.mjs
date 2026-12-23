@@ -254,7 +254,15 @@ async function run() {
         return await launchBoard(
           host,
           {
-            open: (url) => shell.openExternal(url),
+            open: (url) => {
+              if (cmd === "openBoard" && ["save", "load"].includes(ip)) {
+                const target = new URL(url);
+                if (target.pathname === "/class") target.hash += "&vault=" + ip;
+                else { target.searchParams.set("view", "home"); target.searchParams.set("vault", ip); }
+                return shell.openExternal(target.href);
+              }
+              return shell.openExternal(url);
+            },
             confirm: async ({ name, fingerprint, ip, expiry }) => {
               const { response } = await dialog.showMessageBox(win, {
                 type: "question",

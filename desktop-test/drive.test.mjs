@@ -328,7 +328,7 @@ test("桌面與我的看板共用 Drive 連接，備份兩端同名且逐位元�
   assert.equal(remote.rootFolder.name, "MyPad");
   assert.deepEqual(remote.rootFolder.parents, ["root"]);
   assert.deepEqual(remote.folder.parents, ["private"]);
-  assert.equal(remote.folder.name, "主機備份");
+  assert.equal(remote.folder.name, "Server");
   assert.deepEqual(remote.meta.parents, ["host"]);
   assert.ok(remote.hasLocalBeforeUpload);
   assert.equal(remote.meta.name, prefix + "-1.zip");

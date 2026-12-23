@@ -79,17 +79,18 @@ export function createClassroom(origin, { localIP, legacy, single = false } = {}
 let attempt=0;
 async function enter(){
  const current=++attempt;
- const entry=/^#([A-Za-z0-9_-]{43})(?:&board=(default|[a-f0-9]{64})(?:&wordcloud=([a-f0-9]{64}))?)?$/.exec(location.hash);
+ const entry=/^#([A-Za-z0-9_-]{43})(?:&board=(default|[a-f0-9]{64})(?:&wordcloud=([a-f0-9]{64}))?|&vault=(save|load))?$/.exec(location.hash);
  const message=document.getElementById('state');
  history.replaceState(null,'','/class');
  message.textContent='正在開啟看板…';
  try {
   if(!entry) throw Error();
-  const [,key,board,activity]=entry;
+  const [,key,board,activity,vault]=entry;
   const target=new URL('/',location.origin);
   if(!board) target.searchParams.set('view','home');
   else if(board==='default') target.searchParams.set('view','board');
   else target.searchParams.set('board',board);
+  if(vault) target.searchParams.set('vault',vault);
   if(activity) target.searchParams.set('wordcloud',activity);
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),15000);

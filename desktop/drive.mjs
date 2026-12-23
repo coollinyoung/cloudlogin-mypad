@@ -219,7 +219,7 @@ export async function restoreClassroom(app, input, confirm, shutdown) {
       );
       if (!owner?.sub || owner.sub !== app.store.setting("owner")?.sub)
         throw Object.assign(
-          Error("僅能還原原教室擁有者的完整備份。跨主機請用教師課程 ZIP。"),
+          Error("僅能還原原教室擁有者的完整備份。換機時請先用同一擁有者登入，再匯入整機 ZIP。"),
           { code: "DRIVE_OWNER" },
         );
     } finally {

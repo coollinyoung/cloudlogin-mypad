@@ -1,0 +1,122 @@
+diff --git a/src/server/teacher-drive.mjs b/src/server/teacher-drive.mjs
+index 0021054..52fc222 100644
+--- a/src/server/teacher-drive.mjs
++++ b/src/server/teacher-drive.mjs
+@@ -353,6 +353,7 @@ export class TeacherDrive {
+     }
+     if (
+       ![200, 201].includes(response.status) &&
++      !(response.status === 206 && options.headers?.Range) &&
+       !(options.method === "DELETE" && response.status === 204) &&
+       !(resumable && response.status === 308)
+     ) {
+@@ -945,7 +946,7 @@ export class TeacherDrive {
+    */
+   async vaultFolder(token, who, grant, boardId = null) {
+     const root = await this.exportFolder(token, who, grant, boardId);
+-    const name = boardId === null ? "主機備份" : "看板備份";
++    const name = boardId === null ? "Server" : "Pad";
+     return this.exportFolder(token, who, grant, boardId, root.id, name);
+   }
+   async exportFolder(token, who, grant, boardId = null, parent = "root", name = "MyPad") {
+diff --git a/src/web/Index.html b/src/web/Index.html
+index 06798c7..4fea15f 100644
+--- a/src/web/Index.html
++++ b/src/web/Index.html
+@@ -128,7 +128,7 @@
+           <p>教材、作品與背景，保存在老師的 Windows 電腦。</p>
+         </div>
+         <div class="home-account-actions" aria-label="帳號與教材">
+-        <button id="homeTeacherDrive" class="secondary" type="button" hidden>Google Drive 教材與備份</button>
++        <button id="homeTeacherDrive" class="secondary" type="button" hidden>看板資料</button>
+         <button id="homeAccountLinks" class="secondary" type="button">
+           登入帳號資訊</button
+         ><button id="homeDisplayName" class="secondary" type="button">更改顯示名稱</button><button id="homeLogout" class="secondary" type="button">
+@@ -434,7 +434,7 @@
+           <button type="button" data-settings-page="account">
+             <span aria-hidden="true">◎</span>我的帳號
+           </button>
+-          <button id="teacherDriveButton" type="button" hidden><span aria-hidden="true">△</span>Google Drive</button>
++          <button id="teacherDriveButton" type="button" hidden><span aria-hidden="true">△</span>看板資料</button>
+           <p class="settings-nav-note">功能開關自動保存<br />看板外觀自動儲存</p>
+         </nav>
+         <footer class="maker-credit" aria-label="版權與製作者">
+@@ -795,8 +795,6 @@
+               <div class="drawer-action-list">
+                 <button id="teacherCourseExport" type="button" hidden>匯出我的完整課程 ZIP</button>
+                 <button id="teacherCourseImport" type="button" hidden>匯入教師課程 ZIP</button>
+-                <button type="button" id="saveBoardBackup" hidden>備份看板</button>
+-                <button type="button" id="loadBoardBackup" hidden>匯入看板備份</button>
+                 <button id="exportButton" type="button">
+                   匯出完整文字與索引（JSON）
+                 </button>
+@@ -2747,12 +2745,14 @@
+     </dialog>
+ 
+     <dialog id="teacherDriveDialog" class="teacher-drive-dialog" aria-labelledby="teacherDriveTitle">
+-      <header><div><p class="hint">教師選用功能 · 連接 Drive 不會切換 MyPad 帳號</p><h2 id="teacherDriveTitle">Google Drive 教材與備份</h2></div><button id="teacherDriveClose" type="button" class="secondary">返回</button></header>
++      <header><div><p class="hint">教師選用功能 · 連接 Drive 不會切換 MyPad 帳號</p><h2 id="teacherDriveTitle">看板資料</h2></div><button id="teacherDriveClose" type="button" class="secondary">返回</button></header>
++      <section class="pad-choice"><h3>備份看板</h3><p>選擇您擁有的看板，存入 MyPad/Pad。已連接 Drive 時同步保存一份。</p><button type="button" id="saveBoardBackup" hidden>備份看板</button></section>
++      <section class="pad-choice"><h3>匯入看板</h3><p>選擇本機或 Drive 的看板 ZIP，建立獨立副本，保留原看板。</p><button type="button" id="loadBoardBackup" class="secondary" hidden>匯入看板</button></section>
+       <section><h3>目前連接的 Google 帳號</h3><p id="teacherDriveAccount">尚未連接</p><p id="teacherDriveLocalHint" class="hint"></p>
+         <div class="teacher-drive-actions"><button id="teacherDriveConnect" type="button">連接 Google Drive</button><button id="teacherDriveDisconnect" class="secondary" type="button" hidden>移除本機連接</button></div>
+       </section>
+       <section id="teacherDriveBackups" hidden>
+-        <h3>完整教材備份 ZIP</h3>
++        <h3>整機備份 · MyPad/Server</h3>
+         <p id="teacherDriveBackupHint" class="hint"></p>
+         <div class="teacher-drive-actions">
+           <button id="teacherDriveImport" type="button" aria-controls="teacherDriveChooser" aria-expanded="false">從 Google Drive 匯入備份 ZIP</button>
+diff --git a/src/web/menu-client.js b/src/web/menu-client.js
+index e23316b..27cff58 100644
+--- a/src/web/menu-client.js
++++ b/src/web/menu-client.js
+@@ -97,7 +97,7 @@ export function setupMenu({
+     const active = !!identity && !!board && !board.deleted && !embed;
+     $('quickWordCloud').hidden = !active || board.settings?.wordCloud === false;
+     $('quickLottery').hidden = !active || !teacher || board.settings?.lottery === false;
+-    backups.sync(active && teacher && board.isBoardOwner && !board.studentView);
++    backups.sync(active && teacher && !board.studentView);
+     showAccountIdentity($('drawerAccountName'), $('drawerAccountEmail'), identity);
+     $('drawerDisplayName').hidden = !identity || embed || !!board?.studentView;
+     $('drawerBoardActions').hidden = !board || embed;
+diff --git a/src/web/styles.css b/src/web/styles.css
+index f7c08d8..e3adbb4 100644
+--- a/src/web/styles.css
++++ b/src/web/styles.css
+@@ -7695,6 +7695,10 @@ body:has(> #board:not([hidden])) > .topbar:has(#quickLottery:not([hidden]),#quic
+     --bar-text:11px; --bar-pad:2px; --bar-size:32px;
+   }
+ }
++#padOptions {width:min(550px,95vw);text-align:left;max-height:90vh;overflow:auto}
++.pad-choice {border:1px solid #80979065;border-radius:14px;padding:16px;margin-block:12px;text-align:left}
++.pad-choice h3 {margin:0;font-size:1.05em}
++.pad-choice p {margin:8px 0 12px;line-height:1.55}
+ #boardVault { width:min(480px,94vw); text-align:left; overflow-wrap:anywhere }
+ #boardVault .vault-actions {display:flex; flex-wrap:wrap; gap:10px; margin-top:18px}
+ #boardVault select {max-width:100%;width:100%;padding:10px}
+diff --git a/src/web/teacher-course-client.js b/src/web/teacher-course-client.js
+index f4bd39b..a6b1b63 100644
+--- a/src/web/teacher-course-client.js
++++ b/src/web/teacher-course-client.js
+@@ -152,7 +152,7 @@ export function setupTeacherCourse({
+     });
+   $("teacherCourseFile").onchange = () => loadFile($("teacherCourseFile").files?.[0]);
+   $("loadBoardBackup").addEventListener("board-file", e => {
+-    if (!owns() || busy) return;
++    if (!allowed() || busy) return;
+     open("import");
+     $("teacherCourseTitle").textContent = "匯入看板備份";
+     if (e.detail) loadFile(e.detail);
+diff --git a/src/web/teacher-home-client.js b/src/web/teacher-home-client.js
+index 0cb1c6e..d7071fb 100644
+--- a/src/web/teacher-home-client.js
++++ b/src/web/teacher-home-client.js
+@@ -296,6 +296,7 @@ export function setupTeacherHome({
+       $('homeJoin').disabled = false;
+       $('homeStatus').textContent = '選擇一個看板進入；已加入的看板不需再次輸入班級代碼。';
+       render();
++      document.dispatchEvent(new document.defaultView.CustomEvent('vault-home', {detail:r}));
+       void onReady(canCreate);
+       return true;
+     } catch (e) {

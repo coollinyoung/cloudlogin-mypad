@@ -154,6 +154,12 @@ if (!process.argv.includes("--extract")) {
   const qrClient = path.join(dir, "src/web/word-cloud-client.js");
   writeFileSync(qrClient, readFileSync(qrClient, "utf8").replaceAll("\r\n", "\n"));
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-cloud-qr.patch"], {cwd: root, stdio:"inherit"});
+  // 依登入身分選板，保留固定來源與既有備份的讀取能力。
+  for (const file of ["src/web/Index.html","src/web/menu-client.js","src/web/styles.css","src/web/teacher-course-client.js","src/web/teacher-home-client.js","src/server/teacher-drive.mjs"]) {
+    const full = path.join(dir, file);
+    writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
+  }
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-server-pad.patch"], {cwd:root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
