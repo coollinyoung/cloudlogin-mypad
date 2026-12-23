@@ -1,5 +1,13 @@
 # MyPad｜校方與維運人員操作手冊
 
+## 畫筆與共作白板直線及框選擦除
+
+在看板畫筆或共作白板選「直線」，拖曳預覽，放開即畫出直線。可調整顏色與粗細。
+
+選「框選擦除」並拖出矩形，放開後會整筆移除碰到選框範圍且有權刪除的筆跡與圖形。框在空心圖形內不碰邊線就會保留。原本的橡皮擦仍可擦除單筆。
+
+網頁只備份單板 MyPad/Pad。整機由啟動程式或雲端工具操作，保留 MyPad/Server、612-MyPad-YYYYMMDD-1 及舊備份。本機 ZIP 與已授權的 Drive 同結構，換機請匯入整機 ZIP。
+
 ## 畫筆與共作白板幾何及文具圖形
 
 按「畫筆」再選「圖形」。點選矩形、梯形、星形等 12 種幾何圖形，或鉛筆、橡皮擦、圓規、兩款三角板、量角器、直尺等 7 種文具圖形。
@@ -215,15 +223,15 @@ iPad 可用 Apple Pencil。開啟「只用觸控筆書寫」後用手指捲動�
 
 關閉單篇共貼後，僅教師和仍有投稿權的原作者可貼。關閉看板的「多人共貼便利貼」會套用到所有貼文。兩項預設開啟，仍受便利貼白板總開關、活動時間、欄位與投稿權限限制。
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.45) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.45/MyPad-School-Login-Setup-1.0.45-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.45/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.45/MyPad-School-Login-1.0.45-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.45/MyPad-School-Login-1.0.45-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.45/MyPad-School-Login-Workshop-v1.0.45-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.45/MyPad-School-Login-Workshop-v1.0.45-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.45-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.46) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.46/MyPad-School-Login-Setup-1.0.46-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.46/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.46/MyPad-School-Login-1.0.46-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.46/MyPad-School-Login-1.0.46-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.46/MyPad-School-Login-Workshop-v1.0.46-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.46/MyPad-School-Login-Workshop-v1.0.46-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.46-docs-r1-publication.json)
 
-[本版驗收範圍](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.45.md)
+[本版驗收範圍](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.46.md)
 
 按「測試學生」再選「測試學生分組」，獨立的 12 位測試學生可手動、依序或亂數分組。按「選擇測試學生」試用，再按「返回授課教師」。練習只留在目前分頁。教師可從「班級與資料」的學生總表按「移除」並確認，取消該生在此看板的資格與分組，保留帳號、作品及其他看板。在「已移除的學生」按「還原」後請重新分組。 [操作說明](TEST-STUDENTS.md)
 
-Windows v1.0.45 請直接使用[本機啟動及 iPad 部署](SCHOOL-ROLLOUT.md)。新主機用本機隨機金鑰的雜湊建立識別碼，僅允許私人 IPv4 的 HTTPS 看板。Google 登入時核對實際來源，確認後才回傳加密身分。這類主機不能代管憑證、冒用舊校名或取得公網授權。以下登記與認領流程只供舊版或命令列主機維護。
+Windows v1.0.46 請直接使用[本機啟動及 iPad 部署](SCHOOL-ROLLOUT.md)。新主機用本機隨機金鑰的雜湊建立識別碼，僅允許私人 IPv4 的 HTTPS 看板。Google 登入時核對實際來源，確認後才回傳加密身分。這類主機不能代管憑證、冒用舊校名或取得公網授權。以下登記與認領流程只供舊版或命令列主機維護。
 
-使用 Windows 安裝程式的老師請讀 [iPad 操作說明](WINDOWS-PILOT.md)。以下為維運人員的固定網址主機與命令列流程。Windows 主機安裝 MyPad v1.0.45 後，開啟「MyPad」捷徑，能在「MyPad登入」視窗設定 HTTPS。全新教室由講師在教師主機先登入，首個成功登入的帳號會成為授課教師。之後才開放學員看板碼。下方認領連結僅適用於命令列主機。請勿同時在同一 IP、連接埠啟動兩個服務。
+使用 Windows 安裝程式的老師請讀 [iPad 操作說明](WINDOWS-PILOT.md)。以下為維運人員的固定網址主機與命令列流程。Windows 主機安裝 MyPad v1.0.46 後，開啟「MyPad」捷徑，能在「MyPad登入」視窗設定 HTTPS。全新教室由講師在教師主機先登入，首個成功登入的帳號會成為授課教師。之後才開放學員看板碼。下方認領連結僅適用於命令列主機。請勿同時在同一 IP、連接埠啟動兩個服務。
 
 ## 校方準備
 

@@ -178,6 +178,7 @@ if (!process.argv.includes("--extract")) {
     writeFileSync(full, readFileSync(full, "utf8").replaceAll("\r\n", "\n"));
   }
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-web-board-only.patch"], {cwd:root, stdio:"inherit"});
+  execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-box-erase.patch"], {cwd:root, stdio:"inherit"});
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
     stdio: "inherit",
