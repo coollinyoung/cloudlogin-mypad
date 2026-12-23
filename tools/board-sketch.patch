@@ -235,7 +235,7 @@ diff --git a/src/web/wall-ink-client.js b/src/web/wall-ink-client.js
 @@ -477,5 +480,7 @@
   }
  });
-+const sketch = setupSketch({ api, getContext, refresh, path, tools, palette, badges, icon,
++const sketch = setupSketch({ api, getContext, refresh, path, tools, palette, stampChoices: $('stamps'), icon,
 + choices: $('choices'), closeTools: () => edit(false) });
  sync();
 -return {update,reset};
