@@ -111,7 +111,7 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-ink.patch"], {cwd: root, stdio:"inherit"});
   // 共作白板沿用原畫筆及權限，必須在牆面畫筆之後套用。
   execFileSync("git", ["apply", "--no-index", "--directory=.local/board", "tools/board-sketch.patch"], {cwd: root, stdio:"inherit"});
-  for (const name of ["sketch-client.js","sketch-board.js","sketch-background.js","board-scroll.js"])
+  for (const name of ["sketch-client.js","sketch-board.js","sketch-background.js","board-scroll.js","wall-ink-client.js","wall-ink.js"])
     writeFileSync(path.join(dir,"src/web",name), readFileSync(path.join(root,"pilot",name)));
   // 舊版封存檔和 Windows 工作目錄可能使用不同換行，先統一補丁涉及的來源。
   for (const name of ['backgrounds.js', 'background-picker.js', 'Index.html', 'core.js', 'client.js', 'sticky-layout.js', 'sticky-client.js', 'styles.css', 'map-client.js', 'ai-client.js', 'ai-format.js']) {
