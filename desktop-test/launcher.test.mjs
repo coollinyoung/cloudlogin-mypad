@@ -11,123 +11,39 @@ import { boardURL } from "../pilot/address.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
 
 const local = { ip: "192.168.10.25", name: "校內有線網路", bits: 24 };
-const teacher = {
-  ip: "203.0.113.81",
-  name: "真實 IP",
-  bits: 24,
-  restricted: true,
-};
-function mock(row = teacher) {
-  const info = { ip: row.ip, name: "示範憑證", der: "never pass to dialog" };
-  const url = row.restricted
-    ? createClassroom(new URL(boardURL(row.ip)).origin).url
-    : boardURL(row.ip);
-  return { activeCertificate: () => info, connectionURL: () => url };
+const teacher = {ip:"192.168.10.44",name:"實體網路",bits:24};
+function mock(row=teacher){
+  const name="mp-"+"a".repeat(24)+".mypad.dns.army",origin="https://"+name+":8943";
+  const info={ip:row.ip,name,origin,publicTLS:true,expiry:Date.now()+60000};
+  const url=origin+"/class#"+"a".repeat(43);
+  return {activeCertificate:()=>info,connectionURL:()=>url};
 }
-test("Launcher opens the current private or classroom URL, no renderer-supplied destination", async () => {
-  for (const row of [local, teacher]) {
-    const host = mock(row);
-    const opened = [];
-    const deps = {
-      trust: async (_, add) => {
-        assert.ok(!add);
-        return true;
-      },
-      open: async (url) => opened.push(url),
-    };
-    assert.deepEqual(await launchBoard(host, deps), {
-      trusted: true,
-      opened: true,
-    });
-    assert.deepEqual(opened, [host.connectionURL()]);
-    for (const bad of [
-      "file:///C:/test",
-      "https://example.com",
-      host.connectionURL() + "?extra=1",
-    ]) {
-      await assert.rejects(
-        launchBoard({ ...host, connectionURL: () => bad }, deps),
-        /網址/,
-      );
-    }
-    assert.equal(opened.length, 1);
-  }
+test("只開啟已核對的專屬邀請，禁止原 IP、失效憑證及任意目的地",async()=>{
+ const h=mock(),opened=[],open=url=>opened.push(url);
+ await launchBoard(h,{open});
+ assert.deepEqual(opened,[h.connectionURL()]);
+ for(const url of [boardURL(teacher.ip),h.connectionURL()+"x","https://example.org/"])
+   await assert.rejects(launchBoard({...h,connectionURL:()=>url},{open}));
+ h.activeCertificate().expiry=0;
+ await assert.rejects(launchBoard(h,{open}));
+ h.activeCertificate().publicTLS=false;
+ await assert.rejects(launchBoard(h,{open}));
+ assert.equal(opened.length,1);
 });
-test("No trust changes on cancel, no opening when CA is not confirmed or network changes", async () => {
-  const host = mock();
-  let accepted = false,
-    added = 0;
-  const deps = {
-    trust: async (_, add) => {
-      if (add) added++;
-      return false;
-    },
-    confirm: async (info) => {
-      assert.ok(!("der" in info));
-      return accepted;
-    },
-    open: async () => assert.fail("should not open the browser"),
-  };
-  assert.deepEqual(await launchBoard(host, deps), {
-    trusted: false,
-    opened: false,
-  });
-  assert.equal(added, 0);
-  accepted = true;
-  await assert.rejects(launchBoard(host, deps), /尚未信任/);
-  assert.equal(added, 1);
-  deps.confirm = async () => {
-    host.connectionURL = mock().connectionURL;
-    return true;
-  };
-  await assert.rejects(launchBoard(host, deps), /連線已變更/);
-  assert.equal(added, 1);
+test("瀏覽器失敗可以重試，禁止變更使用者的根憑證信任",async()=>{
+ const h=mock();
+ await assert.rejects(launchBoard(h,{open:()=>{throw Error("blocked")}}),/瀏覽器/);
+ let calls=0;
+ await launchBoard(h,{open:()=>calls++,trust:()=>assert.fail()});
+ assert.equal(calls,1);
 });
-test("Trust-only action stays in desktop and browser opening failure can be retried", async () => {
-  const host = mock();
-  const calls = [];
-  const deps = {
-    trust: async (_, add = false) => {
-      calls.push(add);
-      return add;
-    },
-    confirm: async () => true,
-    open: async () => {
-      throw Error("mock browser failed");
-    },
-  };
-  assert.deepEqual(await launchBoard(host, deps, true), {
-    trusted: true,
-    opened: false,
-  });
-  assert.deepEqual(calls, [false, true]);
-  await assert.rejects(launchBoard(host, deps), /預設瀏覽器/);
-  assert.equal(
-    (await launchBoard(host, { trust: async () => true, open: async () => {} }))
-      .opened,
-    true,
-  );
-});
-test(
-  "Windows checks a disposable trial CA read-only and rejects a mismatched fingerprint",
-  { skip: process.platform !== "win32" },
-  async () => {
-    const cert = inspect(await issue("127.0.0.1"), "127.0.0.1");
-    assert.equal(await windowsTrust(cert), false);
-    await assert.rejects(
-      windowsTrust({ ...cert, fingerprint: "not confirmed" }),
-      /核對/,
-    );
-  },
-);
-
 for (const engine of [
   "webkit",
   ...(process.env.PILOT_CHROME ? ["chrome"] : []),
 ]) {
   test(
     engine +
-      " launcher, one click, cancelled trust, retry, classroom continuity and layout",
+      " launcher, one click, dedicated HTTPS, retry, classroom continuity and layout",
     async (t) => {
       const browser =
         engine === "chrome"
@@ -147,7 +63,7 @@ for (const engine of [
         adapter: teacher.name,
         ip: teacher.ip,
         classroom: true,
-        canExport: true,
+        publicTLS:true, canExport:false,
         board: await qr("僅為畫面預覽，請掃描實際示範視窗的看板碼"),
         certificate: await qr("說明用，請掃描本機畫面"),
         code: "123456",
@@ -183,7 +99,7 @@ for (const engine of [
       };
       const driveState = {available:true,ownerName:"測試教師",email:""};
       let updateResult = { state: "empty" };
-      let trusted = false;
+      let trusted = true;
       await page.exposeFunction("bridge", async (cmd, row, ipad, managed) => {
         calls.push(cmd);
         if (cmd === "driveStatus") return driveState;
@@ -234,7 +150,7 @@ for (const engine of [
             registered: true,
             school: "示範學校",
             label: "自然教室",
-            rows: [local, teacher],
+            rows: [local, teacher],local:true,lanAccepted:false,
             boardCount: 3,
             hasData: true,
           };
@@ -325,6 +241,7 @@ for (const engine of [
         ["教學空間", "HTTPS 連線", "登入身分", "資料與備份", "軟體更新"]);
       assert.ok(await page.isDisabled("#launch"));
       await page.check('#ip input[value="' + teacher.ip + '"]');
+      await page.check("#lanConsent");
       assert.ok(await page.isHidden("#ipad"));
       await layout();
       mkdirSync("results", { recursive: true });
@@ -333,7 +250,7 @@ for (const engine of [
       await page.click("#launch");
       await page.waitForSelector("#openBoard:enabled");
       assert.deepEqual(calls, ["scan", "start", "openBoard"]);
-      assert.match(await page.innerText("#notice"), /取消/);
+      assert.ok(!calls.includes("trust"));
       assert.ok(await page.isVisible("#firstTeacher"));
       assert.ok(await page.isHidden("#present"));
       assert.ok(await page.isHidden("#copyUrl"));
@@ -414,7 +331,7 @@ for (const engine of [
       assert.equal(calls.filter((c) => c === "roleAssign").length, 3);
       await layout();
       await page.click("#navHttps");
-      await page.waitForSelector("#trust:enabled");
+      await page.waitForSelector("#trustState:visible");
       await layout();
       if (engine === "webkit")
         await page
@@ -423,9 +340,8 @@ for (const engine of [
           .screenshot({ path: "results/workshop-https.png" });
       if (engine === "webkit")
         await page.locator("#tlsLive").screenshot({ path: "results/workshop-ipad.png" });
-      await page.click("#trust");
-      await page.waitForSelector("#trust:enabled");
-      assert.match(await page.innerText("#trustState"), /已信任/);
+      assert.match(await page.innerText("#trustState"), /無需安裝/);
+      assert.equal(await page.locator("#trust,#manualCert,#managed,#accessMode").count(),0);
       await page.click("#navHome");
       await page.click("#openBoard");
       await page.waitForSelector("#openBoard:enabled");
@@ -577,6 +493,7 @@ for (const engine of [
       await page.click("#navHome");
       await page.click("#scan");
       await page.check('#ip input[value="' + teacher.ip + '"]');
+      await page.check("#lanConsent");
       await page.click("#start");
       await page.waitForSelector("#stop:enabled");
       await page.click("#navUpdates");

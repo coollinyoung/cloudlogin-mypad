@@ -1,14 +1,15 @@
+import { publicRoots } from "./public-https.mjs";
 import acme from "acme-client";
 import { X509Certificate, createPrivateKey } from "node:crypto";
 import { lookup } from "node:dns/promises";
-import { connect, createServer, createSecureContext } from "node:tls";
+import { connect, createServer } from "node:tls";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
 import { privateIP, trialName, PORT } from "../pilot/address.mjs";
 
 const day = 86400000;
 const message = {
-  plan: "暫時無法取得專屬網址，可能是連線異常或新網址配額已滿。可先關閉專屬網址，沿用原 IP 模式。",
+  plan: "暫時無法取得專屬網址，可能是連線異常或新網址配額已滿。請確認網路後再試，教室資料仍保留。",
   dns: "校內網址尚未指向所選網卡。請稍候再試，並確認校園 DNS 允許解析至內網。",
   issue:
     "無法完成網域驗證或簽發憑證。請確認網路與系統時間，稍後再試。請勿略過 Safari 安全警告。",
@@ -37,7 +38,8 @@ export async function verifyMaterial(name, material, ca) {
     Date.parse(leaf.validTo) <= Date.now() + 600000
   )
     throw Error(message.issue);
-  const server = createServer(material, (s) => s.end());
+  const roots = ca ?? publicRoots(leaf);
+  const server = createServer({cert:material.cert,key:material.key}, (s) => s.end());
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   try {
@@ -45,7 +47,7 @@ export async function verifyMaterial(name, material, ca) {
       host: "127.0.0.1",
       port: server.address().port,
       servername: name,
-      ca,
+      ca: roots,
       rejectUnauthorized: true,
     });
     socket.setTimeout(5000, () => socket.destroy(Error(message.issue)));
@@ -119,12 +121,17 @@ async function provision(
     await cleanup();
     if (!onlyCertificate) {
       phase = "dns";
-      await update("address", ip);
-      for (let i = 0; ; i++) {
+      // 已經完全吻合時不重寫 DNS。換網路仍須等所有解析結果一致才可繼續。
+      const matches = async () => {
         const answers = await resolve(name, { all: true }).catch(() => []);
-        if (answers.length && answers.every((row) => row.address === ip)) break;
-        if (i >= 9) throw Error();
-        await pause(3000);
+        return answers.length > 0 && answers.every(row => row.address === ip);
+      };
+      if (!await matches()) {
+        await update("address", ip);
+        for (let i = 0; !await matches(); i++) {
+          if (i >= 9) throw Error();
+          await pause(3000);
+        }
       }
     }
 
@@ -211,23 +218,4 @@ async function provision(
   }
 }
 
-// 舊 IP 用原有憑證。只為已核對的專屬名稱提供另一張憑證，未知 SNI 一律拒絕。
-export function dualTLS(local, lan) {
-  let context = createSecureContext(lan.material);
-  const name = lan.info.name;
-  return {
-    options: {
-      cert: local.cert,
-      key: local.key,
-      minVersion: "TLSv1.2",
-      SNICallback(servername, done) {
-        if (servername !== name) return done(Error("未知的看板網址。"));
-        done(null, context);
-      },
-    },
-    replace(next) {
-      if (next.info.name !== name) throw Error("主機網址已變更，請重新啟動。");
-      context = createSecureContext(next.material);
-    },
-  };
-}
+export { publicTLS } from "./public-https.mjs";

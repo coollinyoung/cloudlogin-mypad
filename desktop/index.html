@@ -66,32 +66,22 @@
             <strong>尚未連上可用的網路</strong>
             <p>
               將電腦及 iPad
-              連到同一個家用或校園網路，再按「重新偵測」。若校方允許，也可使用 Windows
-              行動熱點，讓 iPad 加入該熱點。
+              連到同一個家用或校園網路，再按「重新偵測」。請確認校內網路和防火牆允許連線。
             </p>
             <p>
-              程式會排除斷線、虛擬及未核准的公網位址，不會變更網卡或防火牆。
+              程式會排除斷線、虛擬及公網位址，不會變更網卡或防火牆。
             </p>
           </div>
 
           <div class="config">
-            <div id="classMode" hidden>
-              <strong>全班共用一個看板 QR Code</strong>
-            </div>
-            <label id="accessChoice" hidden>學生連線方式
-              <select id="accessMode" aria-describedby="scope">
-                <option value="original">原 IP · 同網段</option>
-                <option value="invite">原 IP · 跨網段邀請</option>
-                <option value="dynv6">專屬網址 · iPad 免裝憑證</option>
-              </select>
-            </label>
+            <div id="publicMode"><strong>專屬網址 · Let’s Encrypt 公開憑證</strong><p>Windows 與 iPad 無須安裝憑證。啟動需要網路，隨機名稱與所選內網 IP 會寫入公開 DNS，教材保存在教師電腦。</p></div>
             <p id="scope" class="hint"></p>
             <div id="enrollment" hidden>
               <label class="choice"><input id="lanConsent" type="checkbox" />我同意 Let’s Encrypt 訂戶協議，並允許 MyPad 公開隨機名稱與所選內網 IP、自動申請及續期。</label>
               <button id="lanTerms" type="button" class="link">閱讀訂戶協議 v1.8 ↗</button>
             </div>
             <details id="mode">
-              <summary>進階設定　·　iPad 與憑證效期</summary>
+              <summary>進階設定　·　限制連線裝置</summary>
               <label id="singleDevice" hidden
                 >限定一台 iPad <span id="optional">選填</span
                 ><input
@@ -101,15 +91,7 @@
                   autocomplete="off"
               /></label>
 
-              <label class="choice"
-                ><input id="managed" type="checkbox" />固定內網 IP 的教室使用
-                180 天憑證</label
-              >
-              <p class="hint" id="legacyHint">
-                內網預設沿用 14 天憑證。切換模式或更換 IP
-                會改用另一張憑證，請重新匯出及派送。兩種模式皆可匯出描述檔。
-              </p>
-            </details>
+              </details>
           </div>
           <div class="actions">
             <button id="launch" disabled>
@@ -188,14 +170,14 @@
             <span class="num">2</span>
             <div>
               <h3>邀請全班</h3>
-              <p>專屬網址通過驗證後即可掃碼。原 IP 模式須先設定 iPad 憑證。每人仍須登入。</p>
+              <p>專屬網址通過驗證後即可掃碼。每次重啟請掃新碼。每人仍須登入。</p>
             </div>
           </section>
         </div>
         <div class="footLine">
           <span id="saved">教室資料保存在本機</span>
           <button class="link" data-go="Data">Google Drive 備份 →</button>
-          <button class="link" data-go="Https">設定 HTTPS 與 iPad →</button>
+          <button class="link" data-go="Https">查看 HTTPS 憑證 →</button>
         </div>
       </div>
       <div id="Https" class="panel" hidden>
@@ -209,48 +191,13 @@
         <div id="tlsLive" hidden>
           <section>
             <div class="title">
-              <h2>教師電腦</h2>
-              <button id="trust" class="secondary">設定 Windows 信任</button>
+              <h2>Let’s Encrypt 公開憑證</h2>
             </div>
             <p id="trustState" role="status"></p>
-            <p id="trustHelp">
-              請先核對名稱與指紋。只有您確認後才會加入目前的 Windows
-              使用者憑證存放區。
-            </p>
             <strong id="name"></strong><span id="valid"></span>
             <div class="hint">SHA-256 指紋</div>
             <code id="fingerprint"></code>
           </section>
-          <section class="certificate" id="manualCert">
-            <div>
-              <h2>iPad 手動安裝</h2>
-              <p id="localCert" hidden>平板與教師電腦連上相同網路後，按「產生下載碼」。公開憑證僅透過區域網路 HTTP 提供 10 分鐘。安裝前請逐一比對上方完整 SHA-256 指紋，不符或無法核對就取消。看板仍使用 HTTPS。</p>
-              <p>
-                僅掃描教師電腦顯示的下載碼。請先核對憑證名稱和完整 SHA-256 指紋，再到「設定 →
-                已下載描述檔」安裝。
-              </p>
-              <p>
-                在「一般 → 關於本機 → 憑證信任設定」核對 MyPad 憑證並啟用信任。
-              </p>
-              <div class="actions">
-                <button id="refresh" class="secondary">更新下載碼</button
-                ><button id="file" class="secondary">顯示憑證檔</button>
-              </div>
-            </div>
-            <div class="qr">
-              <img id="cert" alt="下載 MyPad 公開憑證" hidden />
-              <div id="certMissing" hidden>憑證下載連結未啟用</div>
-              <div id="expires"></div>
-            </div>
-          </section>
-          <section id="batch" hidden>
-            <div class="title">
-              <h2>iPad 集中部署</h2>
-              <button id="profile" class="secondary">匯出 MDM 描述檔</button>
-            </div>
-            <p class="hint" id="mdmHelp"></p>
-          </section>
-
           <button class="link" data-go="Home">回到教學空間查看看板碼 →</button>
         </div>
       </div>
@@ -424,7 +371,8 @@
         </section>
         <section class="card release-notes" aria-labelledby="notesTitle">
           <h2 id="notesTitle">版本更新說明</h2>
-          <ol><li data-version="1.0.49"><strong>v1.0.49</strong><span>畫筆與共作白板的九種工具統一使用紫色箭頭，尖端就是繪圖與擦除位置。移動畫面或底圖時保留原指標。</span></li>
+          <ol><li data-version="1.0.50"><strong>v1.0.50</strong><span>只用 Let’s Encrypt 公開憑證。驗證後分享專屬網址，自動續期，無須手動安裝根憑證。</span></li>
+              <li data-version="1.0.49"><strong>v1.0.49</strong><span>畫筆與共作白板的九種工具統一使用紫色箭頭，尖端就是繪圖與擦除位置。移動畫面或底圖時保留原指標。</span></li>
               <li data-version="1.0.48"><strong>v1.0.48</strong><span>畫筆和共作白板選「圖形」後，紫色箭頭尖端就是點選中心或拖曳起點。</span></li>
               <li data-version="1.0.47"><strong>v1.0.47</strong><span>看板姓名下方的登入帳號與 Google Drive 分列對齊。長信箱可在功能表查看。</span></li>
               <li data-version="1.0.46"><strong>v1.0.46</strong><span>畫筆與共作白板可拖曳畫直線，或用「框選擦除」一次移除碰到範圍的整筆內容。</span></li>
@@ -471,11 +419,7 @@
             QR Code」。
           </p>
           <h3>2　準備平板</h3>
-          <p>
-            使用「專屬網址」時，確認畫面顯示「專屬網址已驗證」後直接掃碼，無需安裝憑證。
-            使用原 IP 時，請在「HTTPS 連線」掃描憑證下載碼，核對名稱與 SHA-256 指紋後再安裝。更換 IP
-            或憑證後請重新設定。遇到憑證警告請先停止並核對指紋。
-          </p>
+          <p>教師登入後，請學生掃本次專屬網址的 QR Code。遇到憑證警告請停止登入，並確認網路與系統時間。</p>
           <h3>3　掃碼登入</h3>
           <p>
             確認授課教師和協同教師已登入，到「登入身分」按「從現在起」，再回到「教學空間」按「放大看板碼」。每人以
@@ -487,8 +431,7 @@
           <h3>5　結束授課</h3>
           <p>
             請從 MyPad
-            登出並停止看板。本次邀請連結隨即失效。停用主機時請依學校規範移除
-            MyPad 描述檔和根憑證。
+            登出並停止看板。本次邀請連結隨即失效。
           </p>
         </section>
         <section>

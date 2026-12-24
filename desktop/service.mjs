@@ -9,7 +9,7 @@ import {
   statSync,
   mkdirSync,
 } from "node:fs";
-import { randomBytes, X509Certificate } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { get } from "node:https";
 import { DatabaseSync } from "node:sqlite";
 import QRCode from "qrcode";
@@ -23,7 +23,8 @@ import {
 import { Broker, proof } from "../pilot/broker.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
 import { boardURL, approved, PORT } from "../pilot/address.mjs";
-import { prepareLan, dualTLS } from "./lan-https.mjs";
+import { requireDedicated, publicTLS, publicClassroom } from "./public-https.mjs";
+import { prepareLan } from "./lan-https.mjs";
 import { issue, inspect } from "./tls.mjs";
 import {
   discover,
@@ -204,9 +205,9 @@ export function controller({
       school: schoolDisplay(h?.school),
       label: roomDisplay(h?.label),
       local: !h || isLocalHost(h.id),
-      managed: settings?.managed === true,
+      managed: false,
       lanAccepted: !!h && secret.read("lan-consent.bin")?.host === h.id + ":1.8",
-      accessMode: settings?.accessMode || "original",
+      accessMode: "dynv6",
       limitedIP: settings?.limitedIP || "",
       preferred: settings?.preferred,
       blocked,
@@ -253,25 +254,28 @@ export function controller({
       until: published.expires * 1000,
     };
   }
-  async function start(selection, ipad, managed = false, accessMode = "original", consent = false) {
+  async function start(selection, ipad, managed = false, accessMode = simulate ? "original" : undefined, consent = false) {
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
     if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
     const { rows, extraIP } = await networks(host());
     const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
+    // 自測只能使用回送位址，正式教室一律使用專屬網址。
+    if (simulate) {
+      if (ip !== "127.0.0.1" || accessMode !== "original" || managed)
+        throw Error("自測限本機回送位址。");
+    } else {
+      const current = host();
+      requireDedicated(accessMode, managed, row, !current || isLocalHost(current.id));
+      if (!current && consent !== true) throw Error("請先閱讀並同意訂戶協議。");
+    }
     const h = host(true);
     const ipOrigin = new URL(boardURL(ip)).origin;
     if (!simulate && !approved({ ...h, extraIP }, ipOrigin))
       throw Error("網路位址已變動，請重新偵測。");
-    // 公網以班級邀請進入，內網才套用子網或單機限制。全班共用邀請，各瀏覽器仍須各自登入。
-    if (!["original","invite","dynv6"].includes(accessMode) ||
-        (row.restricted && accessMode !== "original") ||
-        (accessMode === "dynv6" && (managed || simulate || !isLocalHost(h.id))))
-      throw Error("請確認專屬模式、網卡與憑證選項。");
     const legacy = row.restricted ? null : restrict(row, ipad);
-    if (accessMode === "dynv6") {
-      if (row.hotspot) throw Error("專屬網址請選擇校內實體網卡。");
+    if (!simulate) {
       const accepted = h.id + ":1.8";
       if (secret.read("lan-consent.bin")?.host !== accepted) {
         if (consent !== true) throw Error("請先閱讀並同意訂戶協議。");
@@ -279,31 +283,24 @@ export function controller({
       }
     }
     const ipBroker = new Broker({ ...h, origin:ipOrigin });
-    const lan = accessMode === "dynv6" ? await prepareLan({broker:ipBroker, ip, secret}) : null;
-    const origin = lan?.info.origin ?? ipOrigin;
-    const broker = lan ? new Broker({...h, origin}) : ipBroker;
-    const classroom = row.restricted ? createClassroom(origin) :
-      accessMode === "original" ? null :
-        createClassroom(origin, { localIP:ip, legacy, single:!!ipad });
+    const lan = simulate ? null : await prepareLan({broker:ipBroker, ip, secret});
+    const transport = simulate ? null : publicTLS(lan);
+    const origin = simulate ? ipOrigin : lan.info.origin;
+    const broker = simulate ? ipBroker : new Broker({...h, origin});
+    const classroom = simulate
+      ? (row.restricted ? createClassroom(origin) : null)
+      : publicClassroom(createClassroom(origin, {localIP:ip, legacy, single:!!ipad}),lan.info);
     const url = classroom?.url ?? boardURL(ip);
-    const access = classroom ? { classroom, legacyBroker:lan ? ipBroker : undefined } : { allow: legacy };
-    if (managed && (row.restricted || simulate))
-      throw Error("180 天憑證只適用固定內網 IP。");
-    // 同一 IP 的集中管理憑證與一般憑證分開保存，避免切換模式後沿用不同有效期的憑證。
-    const file = (managed ? "mdm-tls-" : "tls-") + ip + ".bin";
-    let material = secret.read(file),
-      info;
-    try {
-      if (material) info = inspect(material, ip);
-    } catch {}
-    if (!info) {
-      material = await issue(ip, managed);
-      info = inspect(material, ip);
-      secret.write(file, material);
+    const access = classroom ? {classroom, dedicated:!simulate} : {allow:legacy};
+    let info = lan?.info, fixture;
+    if (simulate) {
+      fixture = secret.read("loopback-test.bin");
+      if (!fixture) {
+        fixture = await issue(ip);
+        secret.write("loopback-test.bin", fixture);
+      }
+      info = {...inspect(fixture, ip), serverCert:fixture.cert, simulated:true};
     }
-    const dual = lan && dualTLS(material,lan);
-    const certFile = path.join(directory, info.name + ".cer");
-    writeFileSync(certFile, new X509Certificate(material.ca).raw);
     if (!simulate && !connected(row)) throw Error("位址已變動，請重新偵測。");
     const root = dataDirectory(h);
     const drive = driveUI ? driveSettings(driveUI.resources, crypto) : {};
@@ -329,7 +326,7 @@ export function controller({
       dist: path.join(base, ".local/board/dist"),
       port: PORT,
       host: ip,
-      tls: dual?.options ?? { cert: material.cert, key: material.key, minVersion: "TLSv1.2" },
+      tls: simulate ? {cert:fixture.cert, key:fixture.key, minVersion:"TLSv1.2"} : transport.options,
       authOptions: {
         pilot: broker,
         workshop: true,
@@ -338,12 +335,12 @@ export function controller({
       },
     });
     try {
-      // 監聽成功不代表能連線。用本次簽發的 CA 檢查實際 HTTPS 服務，再把網址與 QR 碼交給介面。
-      const version = await checkHealth(ipOrigin, material.ca);
-      if(lan){
-        info = lan.info;
-        try { await checkHealth(origin,undefined,{ip,fingerprint:info.fingerprint}); }
+      let version;
+      if (simulate) version = await checkHealth(ipOrigin, fixture.ca);
+      else {
+        try { version = await checkHealth(origin, undefined, {ip,fingerprint:info.fingerprint}); }
         catch { throw Error("專屬網址無法驗證，請確認網卡、DNS 及系統時間。請勿忽略憑證警告。"); }
+        if (!connected(row) || Date.now() >= info.expiry) throw Error("網卡或公開憑證已變動，請重新偵測。");
       }
       const result = {
         origin,
@@ -366,20 +363,19 @@ export function controller({
       };
       if (!simulate && !row.restricted)
         secret.write("mode.bin", { managed, accessMode, limitedIP: accessMode === "original" ? "" : ipad, preferred: { name, ip, bits } });
-      let recheckAt = Date.now() + 120000;
+      // The public listener has no raw-IP endpoint.
       let nextRenewal = Date.now() + (lan?.warning ? 3600000 : 12*3600000);
-      const legacyExpiry=inspect(material,ip).expiry;
       // 非同步檢查可能在重新啟動後才返回。停止前要確認 active.app 仍是當時檢查的實例。
       const watch = setInterval(async () => {
         let offline =
-          (!simulate && !connected(row)) || Date.now() >= info.expiry || (!lan && Date.now() >= legacyExpiry);
+          (!simulate && !connected(row)) || Date.now() >= info.expiry;
         // 長時間授課不換班級邀請。只在驗證完整新鏈後替換未來連線的 SNI 憑證。
         if (!offline && lan && Date.now() >= nextRenewal && active?.app === app) {
           nextRenewal=Date.now()+12*3600000;
           try {
             const next = await prepareLan({broker:ipBroker,ip,secret});
             if(active?.app !== app) return;
-            dual.replace(next);
+            transport.replace(next);
             if (next.warning) nextRenewal=Date.now()+3600000;
             Object.assign(info,next.info);
             notify({lanCertificate:next.info,warning:next.warning});
@@ -388,15 +384,7 @@ export function controller({
             if(active?.app === app) notify({warning:"專屬網址暫時無法更新，請檢查網路及憑證效期。"});
           }
         }
-        if (
-          !simulate &&
-          !offline &&
-          row.restricted &&
-          Date.now() >= recheckAt
-        ) {
-          recheckAt = Date.now() + 120000;
-          offline = (await broker.network().catch(() => null)) !== ip;
-        }
+        if (Date.now() >= info.expiry) offline = true;
         if (offline && active?.app === app) {
           void stop().catch(() => {});
           notify({ offline: true, restricted: row.restricted });
@@ -409,7 +397,7 @@ export function controller({
         info,
         broker,
         watch,
-        certFile: lan ? null : certFile,
+        certFile: null,
         ip,
         host: h,
         row,
@@ -418,7 +406,7 @@ export function controller({
       };
       Object.assign(result, inventory(h));
       // A new classroom starts locally even when the login service is offline.
-      if (isLocalHost(h.id)) return { ...result, local: true };
+      if (!simulate || isLocalHost(h.id)) return { ...result, local: true };
       try {
         Object.assign(result, await renew());
       } catch {

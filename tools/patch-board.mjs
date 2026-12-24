@@ -62,7 +62,7 @@ export function patch(dir) {
       `const url = new URL(scheme + "://" + req.headers.host);
     if (authOptions.legacyBroker && tls && req.legacyOrigin === authOptions.legacyBroker.origin &&
         "https://" + req.headers.host === req.legacyOrigin) return req.legacyOrigin;
-    if (authOptions.legacyBroker && tls && "https://" + req.headers.host === pilot.broker.origin)
+    if (authOptions.dedicated && tls && "https://" + req.headers.host === pilot.broker.origin)
       return pilot.broker.origin;`,
     ],
     [

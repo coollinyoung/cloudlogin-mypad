@@ -74,6 +74,7 @@ for (const file of [
   "service.mjs",
   "tls.mjs",
   "lan-https.mjs",
+  "public-https.mjs",
   "registration.mjs",
   "local-certificate.mjs",
   "profile.mjs",

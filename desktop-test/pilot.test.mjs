@@ -119,7 +119,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
   const page = await browser.newPage();
   const data = {
     origin,
-    url: origin + "/?view=home",
+    publicTLS:true, classroom:true, url: origin + "/?view=home",
     board: await qr("示意畫面，請掃描實際示範程式的看板碼"),
     certificate: await qr("示意畫面，請掃描實際示範程式的憑證碼"),
     until: Date.now() + 600000,
@@ -180,6 +180,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
     }
   }
   await check();
+  await page.check("#lanConsent");
   await page.click("#start");
   await page.locator("#board").waitFor();
   await check();
@@ -191,7 +192,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
   mkdirSync("results", { recursive: true });
   await page.screenshot({ path: "results/desktop-screen.png", fullPage: true });
   await page.click("#navHttps");
-  await page.locator("#cert").waitFor();
+  await page.locator("#fingerprint").waitFor();
   await check();
   await page.click("#stop");
   await page.locator("#setup").waitFor();

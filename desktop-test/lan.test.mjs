@@ -320,10 +320,8 @@ test("NET-05 launcher with simulated IPC will not show a failed QR, request root
     };
   });
   await page.goto(pathToFileURL(resolve("desktop/index.html")).href);
-  await page.waitForSelector("#accessMode:enabled");
-  assert.equal(await page.inputValue("#accessMode"), "original");
-  await page.selectOption("#accessMode", "dynv6");
-  assert.ok(await page.isDisabled("#managed"));
+  await page.waitForSelector("#lanConsent:visible");
+  assert.equal(await page.locator("#accessMode,#managed,#manualCert,#trust").count(),0);
   assert.ok(await page.isDisabled("#start"));
   await page.check("#lanConsent");
   await page.click("#start");

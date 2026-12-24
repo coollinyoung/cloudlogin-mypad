@@ -1,0 +1,19 @@
+{
+  "release": "v1.0.50",
+  "edition": "免啟用碼版",
+  "date": "2026-12-25",
+  "documentationRevision": 1,
+  "tests": {
+    "windows": 185
+  },
+  "passed": 185,
+  "failed": 0,
+  "summary": "免啟用碼版 185 項自動測試通過。從 Windows 安裝程式解開後核對 80 個檔案。五種 iPhone WebKit 設定共 25 次模擬通過。隔離教室已實測現有 Let’s Encrypt 憑證、Windows 信任及啟動器 QR 解碼。另以 Pebble 測試申請、續期及熱替換，WebKit 模擬跨網段 Google 與新北登入、錯碼重試和指定看板，確認直接 IP 及過期邀請受阻。受管 iPad 真人雙登入待到校補驗，未使用真實學生或正式教室。",
+  "installer": {
+    "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-School-Login-Setup-1.0.50-x64.exe",
+    "sha256": "9197825cc6f126789779da3dedefa0a490c3098c55a42fa0e98fd0b039bc7065"
+  },
+  "preserveOriginal": true,
+  "productionClassroomTest": false,
+  "studentCrossDevice": false
+}

@@ -1,3 +1,4 @@
+import { publicClassroom } from "../desktop/public-https.mjs";
 // 隔離驗收專用。只在 127.0.0.1 使用 Pebble、暫存金鑰與模擬的 dynv6 REST 服務。
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -15,7 +16,7 @@ import {
   prepareLan,
   prepareCertificate,
   verifyMaterial,
-  dualTLS,
+  publicTLS,
 } from "../desktop/lan-https.mjs";
 import { updateRecords, trialSite } from "../src/lan-dns.mjs";
 import { launchBoard } from "../desktop/launcher.mjs";
@@ -276,7 +277,7 @@ try {
     "OK address change, cached certificate, stale DNS blocked, reissuance before expiry",
   );
   const original = await issue(teacher);
-  const dual = dualTLS(original, first);
+  const transport = publicTLS(first);
   const legacy = restrict({ ip: teacher, bits: 24 });
   const entry = createClassroom(origin, { localIP: teacher, legacy });
   const url = decode(await qr(entry.url));
@@ -300,23 +301,18 @@ try {
   assert.equal(opened, url);
   const bind = await port();
   const localOrigin = "https://" + ip + ":" + bind;
-  const localBroker = new Broker(
-    { ...host, origin: "https://" + teacher + ":8943" },
-    trial.cloud,
-    site,
-  );
   app = await startServer({
     host: ip,
     port: bind,
-    tls: dual.options,
+    tls: transport.options,
     dist: ".local/board/dist",
     directory: join(dir, "board"),
     authOptions: {
       pilot: new Broker({ ...host, origin }, trial.cloud, site),
       verifyNtpc: async (p) => assert.equal(p["openid.sig"], "local-test-only"),
       workshop: true,
-      classroom: entry,
-      legacyBroker: localBroker,
+      classroom: publicClassroom(entry, first.info),
+      dedicated: true,
     },
   });
   // 所有連線均為回環。測試端模擬不同來源，程式本身仍只讀 TCP，不採用代理標頭。
@@ -331,17 +327,17 @@ try {
       value: teacher,
     });
   });
-  // 只將目的 TCP 位址換為回環，舊 IP 保留自己的名稱核對、測試 CA、Host 和子網限制。
+  // 只將目的 TCP 位址換為回環，使用舊 CA 的裝置也不能透過 IP 直接連線。
   const old = {
     servername: "",
     headers: { host: teacher + ":8943" },
     checkServerIdentity: (_, leaf) => checkServerIdentity(teacher, leaf),
   };
   const oldIP = () => read(localOrigin + "/health", original.ca, old);
-  assert.equal((await oldIP()).status, 200);
+  await assert.rejects(oldIP());
   const opts = { servername: name, headers: { host: new URL(origin).host } };
   for (const expected of [first, renewal]) {
-    if (expected === renewal) dual.replace(renewal);
+    if (expected === renewal) transport.replace(renewal);
     const reply = await read(localOrigin + "/health", ca, opts);
     assert.equal(reply.status, 200);
     assert.equal(reply.fingerprint, expected.info.fingerprint);
@@ -372,20 +368,18 @@ try {
     student,
   });
   peer = "10.195.227.36";
-  assert.equal((await oldIP()).status, 200);
+  await assert.rejects(oldIP());
   peer = student;
-  const refused = await oldIP();
-  assert.equal(refused.status, 403);
-  assert.match(refused.text, /連線提示/);
+  await assert.rejects(oldIP());
   assert.equal(
     (await read(localOrigin + "/", ca, { ...opts, headers: old.headers }))
       .status,
     403,
   );
   console.log(
-    "OK original IP certificate + same-subnet entry, cross-subnet direct IP and SNI mismatch refused",
+    "OK direct IP refused on both subnets and wrong Host rejected",
   );
-  // 退回原 IP 模式並重開同一間隔離教室。比對實際 SQLite 內容和原模式的拒絕頁。
+  // 使用續期後的專屬網址重開隔離教室，核對 SQLite 內容與失效入口。
   const boardID = "b".repeat(64);
   const previous = app.store.board(boardID);
   assert.equal(previous.data.title, "指定看板");
@@ -394,41 +388,33 @@ try {
   app = await startServer({
     host: ip,
     port: bind,
-    tls: { key: cred.key, cert: cred.cert },
-    directory: join(dir, "board"),
+    tls: publicTLS(renewal).options,
+    directory: join(dir,"board"),
     dist: ".local/board/dist",
     authOptions: {
-      pilot: new Broker({ ...host, origin: localOrigin }, trial.cloud, site),
-      workshop: true,
-      allow: () => legacy(peer),
+      pilot: new Broker({ ...host, origin }, trial.cloud, site),
+      workshop:true, dedicated:true,
+      classroom:publicClassroom(createClassroom(origin,{localIP:teacher,legacy}),renewal.info),
     },
+  });
+  app.server.prependListener("request", req=>{
+    Object.defineProperty(req.socket,"remoteAddress",{configurable:true,value:peer});
+    Object.defineProperty(req.socket,"localAddress",{configurable:true,value:teacher});
   });
   assert.equal(app.pilot.roles.pending(), false);
   const restored = app.store.board(boardID);
   assert.equal(restored.data.title, previous.data.title);
   assert.equal(restored.meta.joinCode, previous.meta.joinCode);
   assert.deepEqual(restored.data.members, previous.data.members);
-  const blocked = await read(localOrigin + "/", cred.ca);
-  assert.equal(blocked.status, 403);
-  assert.match(blocked.text, /連線提示/);
+  await assert.rejects(oldIP());
+  const blocked = await read(localOrigin + "/", ca, opts);
+  assert.equal(blocked.status,403);
   assert.ok(!blocked.text.includes(previous.meta.joinCode));
-  peer = teacher;
-  const ping = await read(localOrigin + "/health", cred.ca);
-  assert.equal(ping.status, 200);
-  await checkHealth(localOrigin, cred.ca, {
-    ip,
-    fingerprint: ping.fingerprint,
-  });
-  await assert.rejects(
-    checkHealth(localOrigin, cred.ca, {
-      ip,
-      fingerprint: first.info.fingerprint,
-    }),
-    /教師電腦/,
-  );
-  console.log(
-    "OK restored IP-only mode, local classroom title, membership, join code, TLS endpoint check and readable refusal",
-  );
+  peer=teacher;
+  const ping=await read(localOrigin+"/health",ca,opts);
+  assert.equal(ping.status,200);
+  assert.equal(ping.fingerprint,renewal.info.fingerprint);
+  console.log("OK restart with renewed certificate, original classroom title, membership, join code, and no IP fallback");
 } finally {
   await browser?.close();
   await app?.close();

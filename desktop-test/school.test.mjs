@@ -324,7 +324,7 @@ test("180-day per-room profile has one public trust anchor, Safari shortcut, sta
     createProfile({ ...context, info: { ...info, fingerprint: "wrong" } }),
   );
 });
-test("Fresh installation: teacher launches directly from the home IP and can manage HTTPS without codes", async (t) => {
+test("Fresh installation: teacher must consent and use the public hostname", async (t) => {
   const browser = await webkit.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -343,7 +343,7 @@ test("Fresh installation: teacher launches directly from the home IP and can man
     if (action === "start") {
       assert.deepEqual(value, home);
       return {
-        ip: home.ip,
+        ip: home.ip, publicTLS:true, classroom:true, origin:"https://mp-0123456789abcdef01234567.mypad.dns.army:8943",
         local: true,
         managed,
         firstTeacher: true,
@@ -405,6 +405,9 @@ test("Fresh installation: teacher launches directly from the home IP and can man
     }
   };
 
+  await page.waitForSelector("#lanConsent");
+  assert.ok(await page.isDisabled("#launch"));
+  await page.check("#lanConsent");
   await page.waitForSelector("#launch:enabled");
   assert.equal(
     await page
@@ -432,24 +435,10 @@ test("Fresh installation: teacher launches directly from the home IP and can man
   assert.ok(await page.isHidden("#shareQr"));
   assert.ok(await page.isHidden("#shareLink"));
   await check();
-  await page.click("#stop");
-  await page.click("#mode summary");
-  await page.check("#managed");
-  await page.click("#start");
   await page.click("#navHttps");
-  await page.waitForSelector("#profile");
-  assert.equal(await page.innerText("#refresh"), "產生下載碼");
-  await page
-    .locator("#tlsLive")
-    .screenshot({ path: "results/launcher-cert.png" });
-  await page.click("#refresh");
-  await page.waitForSelector("#cert");
-  assert.equal(await page.innerText("#refresh"), "更新下載碼");
+  await page.waitForSelector("#fingerprint");
+  assert.equal(await page.locator("#managed,#profile,#refresh,#trust").count(),0);
   await check();
-  assert.match(await page.innerText("#mdmHelp"), /180/);
-  await page.click("#profile");
-  await page.waitForSelector("#notice");
-  assert.match(await page.innerText("#notice"), /mobileconfig/);
   await page.click("#stop");
-  await page.waitForSelector("#launch:enabled");
+  await page.waitForSelector("#setup");
 });

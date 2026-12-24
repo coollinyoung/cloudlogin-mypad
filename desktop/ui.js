@@ -1,7 +1,6 @@
 // 看板服務與啟動器各自有狀態。切換左側頁面不代表停止主機，操作結果須以主程序回覆為準。
 const $ = (id) => document.getElementById(id);
 let snapshot,
-  until,
   live = false,
   busy = false;
 let choice,
@@ -42,7 +41,6 @@ for (const link of document.querySelectorAll("[data-panel],[data-go]"))
     navigate(id);
     if (id === "Data") execute("inventory");
     if (id === "Roles" && live) execute("roleList");
-    if (id === "Https" && live) execute("checkTrust");
   };
 function inventory(data) {
   if (data.launcherVersion)
@@ -78,7 +76,7 @@ function showNetworks(data) {
   if (selectedRow()?.restricted) choice = undefined;
   const hint = $("selectionHint");
   const prompt =
-    "在家備課可直接使用目前的網路。學生加入時，請選擇學生裝置能連到的網卡。";
+    "請選擇可連上網際網路、學生也能連到的內網網卡。";
   hint.textContent =
     previous &&
     !selectedRow() &&
@@ -103,11 +101,7 @@ function showNetworks(data) {
     });
     address.textContent = row.ip;
     detail.textContent = [
-      row.restricted
-        ? "已核准公網 IP · 全班掃碼"
-        : row.hotspot
-          ? "行動熱點"
-          : "區域網路",
+      "區域網路",
       row.bits ? "網段 /" + row.bits : "",
       !row.restricted &&
       row.ip === data.preferred?.ip &&
@@ -147,38 +141,25 @@ function state(text) {
 function input() {
   roles.controls();
   updateButtons();
-  const selected = selectedRow();
-  const local = !!selected && !selected.restricted;
-  $("classMode").hidden = !selected?.restricted;
-  $("accessChoice").hidden = !local;
-  const eligible = local && !selected.hotspot && snapshot?.local !== false;
-  const option = $("accessMode").querySelector('[value="dynv6"]');
-  option.disabled = !eligible;
-  if (local && !eligible && $("accessMode").value === "dynv6") $("accessMode").value = "original";
-  const trial = local && $("accessMode").value === "dynv6";
-  $("accessMode").disabled = !local || busy;
-  $("enrollment").hidden = !trial || snapshot?.lanAccepted || live;
-  $("lanConsent").disabled = busy || live || !trial;
-  $("legacyHint").hidden = $("managed").parentElement.hidden = trial;
-  $("singleDevice").hidden = !local;
-  $("ipad").disabled = busy || !local;
-  $("mode").hidden = !local;
-  $("managed").disabled = busy || trial || !!selected?.restricted;
+  const row = selectedRow();
+  const eligible = !!row && !row.hotspot && !row.restricted && snapshot?.local !== false;
+  const needsConsent = eligible && !snapshot.lanAccepted;
+  $("enrollment").hidden = live || !needsConsent;
+  $("lanConsent").disabled = live || busy || !needsConsent;
+  $("mode").hidden = !eligible;
+  $("singleDevice").hidden = !eligible;
+  $("ipad").disabled = busy || !eligible;
   $("launch").disabled = $("start").disabled =
-    live || busy || !selected || (trial && !snapshot?.lanAccepted && !$("lanConsent").checked);
+    busy || live || !eligible || (needsConsent && !$("lanConsent").checked);
   $("padSave").disabled = $("padLoad").disabled = busy || !live;
   $("openData").disabled = busy || !hasData;
   $("openUpdateBackup").disabled = busy || !hasData;
-  $("scope").textContent = !selected
-    ? ""
-    : selected.restricted
-      ? "公網模式免填學生 IP。停止看板後連結失效。14 天憑證可集中派送。"
-      : $("ipad").value.trim()
-        ? "僅限教師主機與指定的 iPad。"
-        : $("accessMode").value !== "original"
-          ? "限校網可達的裝置。跨網段請掃當次邀請碼，重啟後須重掃。"
-          : "全班共用同一個看板碼，限本機及相同子網，最多開放 /24。";
-  if (trial) $("scope").textContent += " 自動配發本機專屬網址，公開 DNS 會記錄隨機名稱與內網 IP。教材留在本機。首次簽發需稍候，之後會自動續期。";
+  $("scope").textContent = snapshot?.local === false
+    ? "這間教室不支援專屬網址。原有教室和教材已保留。"
+    : !eligible
+      ? "請選擇學生裝置可連到的實體 Wi-Fi 或有線內網網卡。"
+      : ($("ipad").value.trim() ? "僅限教師主機與指定的 iPad。" : "同網段及可達的跨網段皆可掃碼。") +
+        "重啟後請重掃新碼。首次簽發需稍候，之後會自動續期。";
 }
 function setup(data) {
   snapshot = data;
@@ -187,10 +168,9 @@ function setup(data) {
     ? [data.school, data.label].filter(Boolean).join(" · ")
     : "選擇連線網路，啟動後用 Google 或新北市教育帳號登入。";
   if (!initialized) {
-    $("accessMode").value = data.accessMode || "original";
-    $("managed").checked = !!data.managed;
+    $("lanConsent").checked = false;
     $("ipad").value = data.limitedIP || "";
-    $("mode").open = !!data.managed || !!data.limitedIP;
+    $("mode").open = !!data.limitedIP;
     initialized = true;
   }
   showNetworks(data);
@@ -219,36 +199,13 @@ function view(on) {
     $("projection").close();
     $("projectQR").removeAttribute("src");
     $("projectCode").textContent = "";
-    until = 0;
     clearTimeout(copyTimer);
     $("copyUrl").textContent = "複製連線網址";
     $("connectionUrl").value = "";
     $("origin").textContent = $("network").textContent = "";
     $("trustState").textContent = "";
-    for (const id of ["cert", "board"]) $(id).removeAttribute("src");
+    $("board").removeAttribute("src");
   }
-}
-function tick() {
-  const n = Math.max(0, Math.ceil((until - Date.now()) / 1000));
-  $("expires").textContent = n
-    ? "下載碼剩餘 " +
-      Math.floor(n / 60) +
-      " 分 " +
-      String(n % 60).padStart(2, "0") +
-      " 秒"
-    : $("localCert").hidden ? "請更新下載碼或使用公開憑證檔" : "可按「產生下載碼」取得公開憑證";
-  $("refresh").textContent = n || $("localCert").hidden ? "更新下載碼" : "產生下載碼";
-  $("cert").hidden = !n;
-  $("certMissing").hidden = !!n;
-}
-function applyCertificate(r) {
-  until = r.until || 0;
-  if (r.certificate) $("cert").src = r.certificate;
-  tick();
-  if (r.failed)
-    error(
-      "暫時無法產生憑證下載碼。請按「更新下載碼」重試，或選「顯示憑證檔」。",
-    );
 }
 $("padSave").onclick = () => execute("openBoard", "save");
 $("padLoad").onclick = () => execute("openBoard", "load");
@@ -263,12 +220,9 @@ async function execute(cmd, value) {
   state(
     {
       scan: "偵測中…",
-      start: $("accessMode").value === "dynv6" ? "核對專屬網址與憑證，首次簽發請稍候…" : "準備 HTTPS…",
+      start: "核對專屬網址與 Let’s Encrypt 公開憑證…",
       stop: "停止中…",
-      refresh: "更新下載碼…",
       openBoard: "開啟瀏覽器…",
-      checkTrust: "核對憑證…",
-      trust: "確認信任…",
     }[cmd] || "處理中…",
   );
   for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
@@ -289,45 +243,19 @@ async function execute(cmd, value) {
       if (live) roles.render(result, cmd, value);
       return;
     }
-    const openOrTrust = async (action) => {
-      // 開啟瀏覽器與安裝信任是兩個步驟。教師取消信任時要保留目前主機狀態。
-      $("trustState").textContent = "正在核對 Windows 信任狀態…";
-      try {
-        const result = await invoke(action, action === "openBoard" ? value : undefined);
-        if (!live) return;
-        $("trustState").textContent = $("trust").hidden
-          ? "專屬網址已驗證，iPad 掃碼即可登入，無需安裝憑證。"
-          : result.trusted
-          ? "目前的 Windows 使用者已信任本次憑證。"
-          : "目前的 Windows 使用者尚未信任本次憑證。";
-        if (action === "checkTrust") return;
-        if (!result.trusted)
-          notice("已取消信任。看板仍在運作，稍後可到「HTTPS 連線」設定。");
-        else if (action === "trust")
-          notice("已確認 Windows 信任，可回到「教學空間」開啟看板。");
-      } catch (e) {
-        $("trustState").textContent = "尚未完成核對。";
-        throw e;
-      }
-    };
-    if (["openBoard", "trust", "checkTrust"].includes(cmd)) {
-      await openOrTrust(cmd);
-      return;
-    }
+    if (cmd === "openBoard") return await invoke("openBoard", value);
     const row = selectedRow();
     let r =
       cmd === "start"
         ? await window.pilot.call(
             "start",
             row,
-            row?.restricted ? "" : $("ipad").value.trim(),
-            $("managed").checked && !row?.restricted && $("accessMode").value !== "dynv6",
-            row?.restricted ? "original" : $("accessMode").value,
+            $("ipad").value.trim(), false, "dynv6",
             $("lanConsent").checked,
           )
         : await window.pilot.call(cmd);
     if (r.error) {
-      if (cmd === "start" && (r.error.includes("重新偵測") || (!snapshot?.registered && $("accessMode").value === "dynv6"))) {
+      if (cmd === "start" && (r.error.includes("重新偵測") || !snapshot?.registered)) {
         setup(await invoke("scan"));
       }
       throw Error(r.error);
@@ -346,11 +274,6 @@ async function execute(cmd, value) {
         notice("已選取看板網址，請按 Ctrl+C 複製。");
       }
     }
-    if (cmd === "profile")
-      notice(
-        "已匯出未簽章描述檔、公開憑證與核對清單。請先在一台受管 iPad 驗證。 " +
-          r.file,
-      );
     if (cmd === "stop") {
       const fromUpdates = !$("Updates").hidden;
       view(false);
@@ -362,38 +285,21 @@ async function execute(cmd, value) {
     if (r.rows) setup(r);
     if (cmd === "stop" && value === "switch") {
       notice(
-        "看板已停止。請選擇網卡再啟動。原 IP 模式換址後請更新憑證，專屬網址請重掃。",
+        "看板已停止。請選擇網卡再啟動。重啟後請重掃專屬網址的 QR Code。",
       );
       $("ip").querySelector("input:checked, input")?.focus();
     }
     if (cmd === "start") {
+      if (!r.publicTLS || !r.classroom) throw Error("未取得專屬網址，請重新啟動。");
       view(true);
       firstTeacher(r.firstTeacher);
       roles.setTime(r.studentFrom);
       inventory(r);
       $("present").hidden = !!r.limited;
       $("projectCode").textContent = r.code;
-      $("batch").hidden = !r.canExport;
-      $("manualCert").hidden = $("trust").hidden = $("trustHelp").hidden = !!r.publicTLS;
-      if (r.publicTLS) $("trustState").textContent = "專屬網址已驗證，iPad 掃碼即可登入，無需安裝憑證。";
+      $("trustState").textContent = "專屬網址已驗證，無需安裝憑證。";
       if (r.warning) notice(r.warning);
-      $("boardTitle").textContent = r.classroom && !r.limited
-        ? "全班掃碼登入"
-        : r.limited
-          ? "單台 iPad 連線"
-          : "看板已啟動";
-      $("profile").textContent = r.classroom
-        ? "匯出全班憑證描述檔"
-        : "匯出 MDM 描述檔";
-      $("mdmHelp").textContent = r.classroom
-        ? "憑證有效至 " +
-          new Date(r.expiry).toLocaleDateString("zh-TW") +
-          "。可一次派送到全班 iPad。描述檔只含公開憑證，上課時請掃「教學空間」的看板碼。"
-        : (r.managed ? "固定 IP · 180 天" : "標準憑證 · 14 天") +
-          " · 有效至 " +
-          new Date(r.expiry).toLocaleDateString("zh-TW") +
-          "。描述檔含公開根憑證和 Safari 看板捷徑。" +
-          (r.limited ? "目前僅允許一台 iPad，全班連線前請重新選擇範圍。" : "");
+      $("boardTitle").textContent = r.limited ? "單台 iPad 連線" : "全班掃碼登入";
       $("board").src = r.board;
       $("connectionUrl").value = r.url || "";
       $("name").textContent = r.name;
@@ -405,20 +311,13 @@ async function execute(cmd, value) {
       $("network").textContent =
         "連線網卡　" +
         (r.adapter || row.name) +
-        (r.publicTLS
-          ? (r.limited ? "　專屬網址已驗證，限指定 iPad。" : "　專屬網址已驗證，iPad 免裝憑證，請掃當次邀請碼。")
-          : r.classroom
-          ? "　HTTPS 已驗證。連結限本次全班使用，請勿公開。重開看板後請掃新碼。"
-          : "　HTTPS 已驗證，請保持視窗開啟");
+        (r.limited ? "　專屬網址已驗證，限指定 iPad。" : "　專屬網址已驗證，請掃當次邀請碼。");
       $("google").textContent = $("ntpc").textContent = "尚未登入";
-      $("localCert").hidden = !r.local;
-      applyCertificate(r);
       if (openAfterStart) {
         state("開啟瀏覽器…");
-        await openOrTrust("openBoard");
+        await invoke("openBoard");
       }
     }
-    if (cmd === "refresh") applyCertificate(r);
   } catch (e) {
     error(e.message || "請稍後重試。");
     $("error").scrollIntoView({ block: "nearest" });
@@ -579,7 +478,6 @@ for (const cmd of [
   "scan",
   "launch",
   "openBoard",
-  "trust",
   "inventory",
   "openData",
   "openUpdateBackup",
@@ -587,9 +485,6 @@ for (const cmd of [
   "openWorkshop",
   "start",
   "stop",
-  "refresh",
-  "file",
-  "profile",
   "copyUrl",
 ])
   $(cmd).onclick = () => execute(cmd);
@@ -606,7 +501,7 @@ $("switchAdapter").onclick = () => {
   const dialog = $("confirm");
   $("confirmTitle").textContent = "切換連線網卡";
   $("confirmBody").textContent =
-    "切換前會停止目前看板，中斷已連線的裝置。更換 IP 後，專屬網址請重掃，原 IP 模式請更新憑證和捷徑。";
+    "切換前會停止目前看板，中斷已連線的裝置。重新啟動後請重掃專屬網址的 QR Code。";
   $("confirmYes").textContent = "停止並選擇網卡";
   dialog.returnValue = "";
   dialog.onclose = () => {
@@ -614,7 +509,6 @@ $("switchAdapter").onclick = () => {
   };
   dialog.showModal();
 };
-$("accessMode").onchange = input;
 $("lanConsent").onchange = input;
 $("lanTerms").onclick = async () => {
   const r = await window.pilot.call("lanTerms");
@@ -624,7 +518,6 @@ $("ipad").oninput = input;
 const roles = createRolePanel($, execute, error);
 setInterval(() => {
   if (live) {
-    tick();
     roles.tick();
   }
 }, 1000);

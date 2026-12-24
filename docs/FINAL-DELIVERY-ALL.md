@@ -1,5 +1,13 @@
 # MyPad 四版本最終交付清單
 
+## 一律使用 Let’s Encrypt 公開憑證
+
+在教學空間選擇有線網路或 Wi-Fi 的內網 IPv4，首次使用請閱讀訂戶協議並同意啟用專屬網址。
+
+隨機子網域和內網 IP 會寫入公開 DNS，教材留在教師主機。驗證通過再登入並分享本次 QR 碼，無須安裝根憑證。
+
+憑證自動續期。無有效憑證時暫停連線，請檢查網路、DNS 和系統時間後重試。原有專屬網址和教材保留，舊 IP 書籤請改掃新碼。
+
 ## 畫筆與共作白板九種工具統一紫色指標
 
 在畫筆或共作白板上，畫筆、螢光筆、步驟、直線、箭頭、圖形、蓋章、橡皮擦和框選擦除都使用紫色箭頭。
@@ -143,14 +151,14 @@
 
 測試學生的練習只保留在目前分頁。移除正式學生會取消該生在本看板的資格與組別，且無法用原班級代碼重加。原帳號、作品及其他看板都會保留。 若雲端版的學生尚未加入看板，只移除 Classroom 匯入項目時，請用重新匯入的方式恢復。
 
-## MyPad 免啟用碼版 · v1.0.49 · 文件修訂 1
+## MyPad 免啟用碼版 · v1.0.50 · 文件修訂 1
 
 ### 校內 iPad 免裝憑證
 
-1. 在「MyPad登入」開啟「教學空間」，選擇校內實體網卡。在「學生連線方式」選 **專屬網址 · iPad 免裝憑證**。
-2. 閱讀並同意訂戶協議，按「啟動並開啟我的看板」。程式自動配發網址、設定 dynv6 並申請 Let’s Encrypt 憑證。公開 DNS 包含隨機名稱與所選內網 IP，教材仍保存在本機。
-3. 看到「專屬網址已驗證」後，老師先在教師電腦登入。接著分享當次班級 QR，iPad 用 Safari 開啟，以 Google 或新北市教育帳號登入。換網卡或重開看板請重掃。
-4. 原 IP 模式與教室資料保留。專屬網址自動檢查續期。校網須可解析內網 IP 並允許連到教師端 TCP 8943。遇憑證警告請停止，勿繼續輸入帳密。
+1. 在「MyPad登入」的「教學空間」選家中或學校的實體網卡，使用學生能連到的內網 IPv4。啟動時須連網，校內須允許 DNS 解析至內網、跨網段路由及 TCP 8943。
+2. 首次啟用請閱讀訂戶協議。確認同意後，按「啟動並開啟我的看板」。隨機子網域與所選內網 IP 會寫入 dynv6 公開 DNS，憑證名稱也會公開。教材仍留在教師電腦。
+3. 只使用 Let’s Encrypt 專屬網址，無須安裝根憑證。驗證通過後，教師先以 Google 或新北市教育帳號登入，再請學生掃當次 QR 碼。
+4. 換網卡請停止看板並重新選擇。舊 IP 書籤請改掃新碼。系統自動續期，無有效憑證時暫停連線，請檢查時間和 DNS 後再試，請勿略過警告。
 
 **登入後沒有看板時**　兩種登入各有獨立身分。個人 Google 帳號不會自動取得教師權限。請主機管理者在「登入身分」核對授課教師，勾選可協同管理的看板並套用，再到「我的看板」按「重新整理」。不得把所有新登入者自動升為教師。
 
@@ -160,9 +168,9 @@
 
 看板直接掃碼教學請見[霧藍版第 13 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html#13)或[墨綠版第 13 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html#13)。
 
-[v1.0.49 清空回收桶與下載清單](FINAL-DELIVERY-v1.0.49.md) · [便利貼共貼與分組操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md)
+[v1.0.50 清空回收桶與下載清單](FINAL-DELIVERY-v1.0.50.md) · [便利貼共貼與分組操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md)
 
-[研習首頁](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [程式下載區](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download) · [霧藍版](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [墨綠版](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙色 ZIP](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-School-Login-Workshop-v1.0.49-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-School-Login-Workshop-v1.0.49-docs-r1.zip.sha256) · [本次驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.49-docs-r1-publication.json)
+[研習首頁](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [程式下載區](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html#download) · [霧藍版](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [墨綠版](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙色 ZIP](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-School-Login-Workshop-v1.0.50-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-School-Login-Workshop-v1.0.50-docs-r1.zip.sha256) · [本次驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.50-docs-r1-publication.json)
 
 在「資料與備份」可匯出或匯入本機完整 ZIP。在「軟體更新」按「開啟下載資料夾」找回安裝檔。[霧藍版第 55 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html#55) · [墨綠版第 55 頁](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html#55)
 
@@ -170,11 +178,11 @@
 
 跨校研習、在家備課，或讓師生用 Google 與新北市教育帳號登入。 教師選好網卡後即可啟動，免輸入啟用碼。課程與作品保留在 Windows 教師主機，教室擁有者可另行授權 Google Drive 備份。 解壓後的完整離線包入口為 START-HERE.html。
 
-- **版本與安裝**　[GitHub 專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式發布 v1.0.49](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.49) · [研習教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WORKSHOP.md) · [主機設定](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md)
-- **Windows 與完整部署包**　[Windows 安裝程式 EXE](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-School-Login-Setup-1.0.49-x64.exe) · [Windows 安裝程式 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/SHA256.txt) · [教師部署包與完整離線部署包 ZIP](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-School-Login-1.0.49-docs-r1.zip) · [教師部署包與完整離線部署包 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-School-Login-1.0.49-docs-r1.sha256.txt)
-- **教學簡報**　[墨綠 HTML（56 頁）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-Workshop-forest-docs-r1.html) · [霧藍 HTML（56 頁）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.49/MyPad-Workshop-blue-docs-r1.html) · [v1.0.10 快速導覽 PowerPoint（15 頁）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx)
+- **版本與安裝**　[GitHub 專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式發布 v1.0.50](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.50) · [研習教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WORKSHOP.md) · [主機設定](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md)
+- **Windows 與完整部署包**　[Windows 安裝程式 EXE](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-School-Login-Setup-1.0.50-x64.exe) · [Windows 安裝程式 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/SHA256.txt) · [教師部署包與完整離線部署包 ZIP](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-School-Login-1.0.50-docs-r1.zip) · [教師部署包與完整離線部署包 校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-School-Login-1.0.50-docs-r1.sha256.txt)
+- **教學簡報**　[墨綠 HTML（56 頁）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-Workshop-forest-docs-r1.html) · [霧藍 HTML（56 頁）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.50/MyPad-Workshop-blue-docs-r1.html) · [v1.0.10 快速導覽 PowerPoint（15 頁）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx)
 - **學生操作**　[完整操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md) · [測試學生分組](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md#%E5%B0%87-12-%E4%BD%8D%E6%B8%AC%E8%A9%A6%E5%AD%B8%E7%94%9F%E5%88%86%E6%88%90-3-%E7%B5%84) · [移除與還原學生](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md#%E7%A7%BB%E9%99%A4%E6%88%96%E9%82%84%E5%8E%9F%E5%AD%B8%E7%94%9F)
-- **教學與驗收**　[測試學生操作](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md) · [操作驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [文件修訂驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.49-docs-r1-publication.json)
+- **教學與驗收**　[測試學生操作](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/TEST-STUDENTS.md) · [操作驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [文件修訂驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.50-docs-r1-publication.json)
 
 ## MyPad 雲端版 · v0.2.100 · 工具 0.1.32 · 文件修訂 3
 
@@ -196,21 +204,21 @@
 - **功能說明**　[分組與欄位投稿權限](https://github.com/coollinyoung/mypad/blob/main/docs/STUDENT-GROUPS.md) · [AI 助教與 API 教學](https://github.com/coollinyoung/mypad/blob/main/docs/AI-ASSISTANT.md)
 - **延伸閱讀**　[API 串接](https://github.com/coollinyoung/mypad/blob/main/docs/AI-ASSISTANT.md#%E6%88%91%E8%A6%81%E8%AE%93%E5%A4%96%E9%83%A8%E5%B7%A5%E5%85%B7%E7%9B%B4%E6%8E%A5%E9%80%81%E7%A8%BF) · [教師刪除操作](https://github.com/coollinyoung/mypad/blob/main/docs/TEACHER-DELETION.md) · [Safari](https://github.com/coollinyoung/mypad/blob/main/docs/SAFARI.md)
 
-## MyPad 本機版 · v1.0.49 · 文件修訂 3
+## MyPad 本機版 · v1.0.50 · 文件修訂 3
 
 [便利貼共貼與分組操作說明](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/STICKY-SHARING.md)
 
-[研習首頁](https://coollinyoung.github.io/mypad-standalone/installation/) · [程式下載區](https://coollinyoung.github.io/mypad-standalone/installation/#download) · [霧藍版](https://coollinyoung.github.io/mypad-standalone/installation/blue.html) · [墨綠版](https://coollinyoung.github.io/mypad-standalone/installation/forest.html) · [雙色 ZIP](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-NTPC-Workshop-v1.0.49-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-NTPC-Workshop-v1.0.49-docs-r1.zip.sha256) · [本次驗收](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.49-docs-r3-publication.json)
+[研習首頁](https://coollinyoung.github.io/mypad-standalone/installation/) · [程式下載區](https://coollinyoung.github.io/mypad-standalone/installation/#download) · [霧藍版](https://coollinyoung.github.io/mypad-standalone/installation/blue.html) · [墨綠版](https://coollinyoung.github.io/mypad-standalone/installation/forest.html) · [雙色 ZIP](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-NTPC-Workshop-v1.0.50-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-NTPC-Workshop-v1.0.50-docs-r1.zip.sha256) · [本次驗收](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.50-docs-r3-publication.json)
 
 使用新北市教育帳號授課，課程與作品保存在教師電腦。 一般教師下載 Standalone 安裝程式。多台電腦統一安裝可選 NTPC 教師部署包。 解壓後的完整離線包入口為 index.html。
 
-- **版本與安裝**　[GitHub 專案](https://github.com/coollinyoung/mypad-standalone) · [正式發布 v1.0.49](https://github.com/coollinyoung/mypad-standalone/releases/tag/v1.0.49) · [安裝教學](https://coollinyoung.github.io/mypad-standalone/)
-- **Windows 安裝程式**　[Windows 安裝程式 EXE](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-Standalone-Setup-1.0.49-x64.exe) · [Windows 安裝程式 校驗檔](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/SHA256SUMS.txt)
-- **教師部署包**　[教師部署包 ZIP](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-NTPC-IT-Deployment-1.0.49.docs.3.zip) · [教師部署包 校驗檔](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-NTPC-IT-Deployment-1.0.49.docs.3.sha256.txt)
-- **完整離線部署包**　[完整離線部署包 ZIP](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-Standalone-Guide-1.0.49.docs.3.zip) · [完整離線部署包 校驗檔](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/MyPad-Standalone-Guide-1.0.49.docs.3.sha256.txt)
-- **教學簡報**　[藍色簡報 線上版](https://coollinyoung.github.io/mypad-standalone/installation/blue.html) · [藍色簡報 離線下載](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/blue.html) · [綠色簡報 線上版](https://coollinyoung.github.io/mypad-standalone/installation/forest.html) · [綠色簡報 離線下載](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.49/forest.html)
+- **版本與安裝**　[GitHub 專案](https://github.com/coollinyoung/mypad-standalone) · [正式發布 v1.0.50](https://github.com/coollinyoung/mypad-standalone/releases/tag/v1.0.50) · [安裝教學](https://coollinyoung.github.io/mypad-standalone/)
+- **Windows 安裝程式**　[Windows 安裝程式 EXE](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-Standalone-Setup-1.0.50-x64.exe) · [Windows 安裝程式 校驗檔](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/SHA256SUMS.txt)
+- **教師部署包**　[教師部署包 ZIP](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-NTPC-IT-Deployment-1.0.50.docs.3.zip) · [教師部署包 校驗檔](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-NTPC-IT-Deployment-1.0.50.docs.3.sha256.txt)
+- **完整離線部署包**　[完整離線部署包 ZIP](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-Standalone-Guide-1.0.50.docs.3.zip) · [完整離線部署包 校驗檔](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/MyPad-Standalone-Guide-1.0.50.docs.3.sha256.txt)
+- **教學簡報**　[藍色簡報 線上版](https://coollinyoung.github.io/mypad-standalone/installation/blue.html) · [藍色簡報 離線下載](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/blue.html) · [綠色簡報 線上版](https://coollinyoung.github.io/mypad-standalone/installation/forest.html) · [綠色簡報 離線下載](https://github.com/coollinyoung/mypad-standalone/releases/download/v1.0.50/forest.html)
 - **學生操作**　[完整操作說明](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/TEST-STUDENTS.md) · [測試學生分組](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/TEST-STUDENTS.md#%E5%B0%87-12-%E4%BD%8D%E6%B8%AC%E8%A9%A6%E5%AD%B8%E7%94%9F%E5%88%86%E6%88%90-3-%E7%B5%84) · [移除與還原學生](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/TEST-STUDENTS.md#%E7%A7%BB%E9%99%A4%E6%88%96%E9%82%84%E5%8E%9F%E5%AD%B8%E7%94%9F)
-- **教學與驗收**　[測試學生操作](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/TEST-STUDENTS.md) · [操作驗收紀錄](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/VALIDATION.md) · [正式發布驗收](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.49-docs-r1-publication.json) · [文件修訂驗收](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.49-docs-r3-publication.json)
+- **教學與驗收**　[測試學生操作](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/TEST-STUDENTS.md) · [操作驗收紀錄](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/VALIDATION.md) · [正式發布驗收](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.50-docs-r1-publication.json) · [文件修訂驗收](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/releases/v1.0.50-docs-r3-publication.json)
 - **功能說明**　[分組與欄位投稿權限](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/STUDENT-GROUPS.md) · [AI 助教與 API 教學](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/AI-ASSISTANT.md)
 - **延伸閱讀**　[API 串接](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/AI-ASSISTANT.md#%E6%88%91%E8%A6%81%E8%AE%93%E5%A4%96%E9%83%A8%E5%B7%A5%E5%85%B7%E7%9B%B4%E6%8E%A5%E9%80%81%E7%A8%BF) · [教師刪除操作](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/TEACHER-DELETION.md) · [Safari](https://github.com/coollinyoung/mypad-standalone/blob/main/docs/SAFARI.md)
 

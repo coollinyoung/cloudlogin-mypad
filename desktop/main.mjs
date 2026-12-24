@@ -250,7 +250,7 @@ async function run() {
         return {};
       }
       if (cmd === "start") return await host.start(ip, ipad, managed === true, accessMode, consent);
-      if (cmd === "openBoard" || cmd === "trust") {
+      if (cmd === "openBoard") {
         return await launchBoard(
           host,
           {
@@ -263,32 +263,9 @@ async function run() {
               }
               return shell.openExternal(url);
             },
-            confirm: async ({ name, fingerprint, ip, expiry }) => {
-              const { response } = await dialog.showMessageBox(win, {
-                type: "question",
-                title: "MyPad · 教師電腦 HTTPS",
-                message: "允許目前的 Windows 使用者信任這張 MyPad 根憑證嗎？",
-                detail: [
-                  name,
-                  "教師主機　" + ip,
-                  "有效至 " + new Date(expiry).toLocaleDateString("zh-TW"),
-                  "SHA-256　" + fingerprint,
-                  "",
-                  "信任根憑證會影響目前使用者的瀏覽器。請核對這台主機的 MyPad 憑證，並依校方規範操作。Windows 可能再次請您確認。",
-                  "取消後仍可繼續使用啟動器與學生連線功能。",
-                ].join("\n"),
-                buttons: ["取消", "信任此憑證"],
-                defaultId: 0,
-                cancelId: 0,
-              });
-              return response === 1;
-            },
           },
-          cmd === "trust",
         );
       }
-      if (cmd === "checkTrust")
-        return { trusted: host.activeCertificate().publicTLS || await windowsTrust(host.activeCertificate()) };
       if (cmd === "inventory")
         return describe(host.inventory());
       if (cmd === "contactAuthor") {
@@ -325,19 +302,8 @@ async function run() {
         return {};
       }
       if (cmd === "copyUrl") return copyConnectionURL(host, clipboard);
-      if (cmd === "profile") {
-        const file = host.profile();
-        shell.showItemInFolder(file);
-        return { file };
-      }
       if (cmd === "stop") {
         await host.stop();
-        return {};
-      }
-      if (cmd === "refresh") return await host.renew();
-      if (cmd === "file") {
-        const file = host.certificate();
-        if (file) shell.showItemInFolder(file);
         return {};
       }
       return { error: "無法使用這個功能。" };

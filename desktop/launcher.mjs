@@ -7,7 +7,7 @@ import { boardURL, trialName, PORT } from "../pilot/address.mjs";
 
 const run = promisify(execFile);
 // Use only the validated, in-memory public CA. Neither a path nor certificate
-// bytes are accepted from the renderer. Add is called only after native consent.
+// bytes are accepted from the renderer. Read-only smoke test.
 const script = String.raw`
 $ErrorActionPreference = "Stop"
 $cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new([Convert]::FromBase64String($env:MYPAD_PILOT_PUBLIC_CA))
@@ -20,18 +20,11 @@ try {
     }
     return $false
   }
-  if ($env:MYPAD_PILOT_ADD -eq "1" -and !(Test-PilotCertificate)) {
-    $store.Close()
-    $store.Open("ReadWrite")
-    $store.Add($cert)
-    $store.Close()
-    $store.Open("ReadOnly")
-  }
   if (Test-PilotCertificate) { "trusted" } else { "missing" }
 } finally { $store.Close(); $cert.Dispose() }
 `;
-export async function windowsTrust(info, add = false) {
-  // 信任操作只針對選定教室憑證。與瀏覽器開啟分開處理，以便教師辨認及取消系統提示。
+export async function windowsTrust(info) {
+  // 封裝自測只讀取測試憑證的狀態。
   const cert = new X509Certificate(Buffer.from(info.der, "base64"));
   if (
     !cert.ca ||
@@ -55,11 +48,10 @@ export async function windowsTrust(info, add = false) {
       ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script],
       {
         windowsHide: true,
-        timeout: add ? 90000 : 10000,
+        timeout: 10000,
         env: {
           ...process.env,
           MYPAD_PILOT_PUBLIC_CA: cert.raw.toString("base64"),
-          MYPAD_PILOT_ADD: add ? "1" : "0",
         },
       },
     );
@@ -74,11 +66,13 @@ export async function windowsTrust(info, add = false) {
 
 export async function launchBoard(
   host,
-  { trust = windowsTrust, confirm, open },
+  { open },
   onlyTrust = false,
 ) {
   // 啟動瀏覽器前須確認這次取得的連線仍有效，避免老師停止後又被舊操作開啟過期網址。
   const info = host.activeCertificate();
+  const loopback = info.simulated === true && info.ip === "127.0.0.1";
+  if (!loopback && (!info.publicTLS || onlyTrust)) throw Error("僅支援已驗證的專屬網址。");
   if (!isIPv4(info.ip)) throw Error("無法核對教師主機 IP。");
   const url = host.connectionURL();
   const origin = info.publicTLS ? info.origin : new URL(boardURL(info.ip)).origin;
@@ -97,23 +91,7 @@ export async function launchBoard(
     if (host.activeCertificate() !== info || host.connectionURL() !== url)
       throw Error("連線已變更，請重新啟動看板。");
   };
-  const trusted = info.publicTLS || await trust(info);
   ensureCurrent();
-  if (!trusted) {
-    if (
-      !(await confirm({
-        name: info.name,
-        fingerprint: info.fingerprint,
-        ip: info.ip,
-        expiry: info.expiry,
-      }))
-    )
-      return { trusted: false, opened: false };
-    ensureCurrent();
-    if (!(await trust(info, true)))
-      throw Error("尚未信任這張MyPad 憑證，請到「HTTPS 連線」確認。");
-    ensureCurrent();
-  }
   if (!onlyTrust) {
     try {
       await open(url);

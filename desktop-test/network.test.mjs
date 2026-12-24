@@ -259,7 +259,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
       if (cmd === "checkTrust") return { trusted: false };
       if (cmd === "scan")
         return {
-          registered: true,
+          registered: true, lanAccepted: true,
           school: "示範學校",
           rows,
           blocked,
@@ -276,16 +276,15 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
           assert.equal(managed, false);
         }
         preferred = row;
-        const url = row.restricted
-          ? createClassroom(new URL(boardURL(row.ip)).origin).url
-          : boardURL(row.ip);
+        const url = createClassroom("https://mp-0123456789abcdef01234567.mypad.dns.army:8943").url;
         session = {
+          fingerprint:"TEST", publicTLS:true,
           ip: row.ip,
           adapter: row.name,
           origin: new URL(url).origin,
           url,
           board: await qr(url),
-          classroom: !!row.restricted,
+          classroom: true,
           canExport: true,
           expiry: Date.now() + 86400000,
           name: "MyPad School CA",
@@ -357,13 +356,13 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.screenshot({ path: "results/adapters.png", fullPage: true });
   await page.click("#start");
   await page.waitForSelector("#copyUrl:enabled");
-  assert.equal(await page.inputValue("#connectionUrl"), boardURL(ip2));
+  assert.equal(await page.inputValue("#connectionUrl"), session.url);
   assert.match(await page.innerText("#network"), /Wi-Fi 7/);
   await check();
   await page.click("#copyUrl");
   await page.waitForSelector('#copyUrl:has-text("已複製")');
   assert.equal(clipboard, decode(await page.getAttribute("#board", "src")));
-  assert.equal(clipboard, boardURL(ip2));
+  assert.equal(clipboard, session.url);
   locked = true;
   await page.click("#copyUrl");
   await page.waitForSelector('#notice:has-text("Ctrl+C")');
@@ -393,7 +392,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   locked = false;
   await page.click("#copyUrl");
   await page.waitForSelector('#copyUrl:has-text("已複製")');
-  assert.equal(clipboard, boardURL(ip1));
+  assert.equal(clipboard, session.url);
   assert.equal(session.ip, ip1);
   await page.evaluate(() => window.onChange({ offline: true }));
   assert.ok(await page.isHidden("#copyUrl"));
@@ -415,30 +414,18 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   await page.waitForSelector(option(real.ip));
   await page.check(option(real.ip));
   assert.ok(await page.isHidden("#ipad"));
-  assert.ok(await page.isEnabled("#start"));
-  assert.match(await page.innerText("#classMode"), /全班/);
-  rows = [real];
-  preferred = real;
-  await page.reload();
-  await page.waitForSelector(option(real.ip));
-  assert.ok(!(await page.isChecked(option(real.ip))));
   assert.ok(await page.isDisabled("#start"));
-  await page.check(option(real.ip));
-  assert.ok(await page.isHidden("#mode"));
-  assert.ok(await page.isHidden("#ipad"));
-  assert.ok(await page.isEnabled("#start"));
-  assert.match(await page.innerText("#scope"), /公網/);
-  await check();
+  await page.check(option(ip1));
   await page.click("#start");
   await page.waitForSelector("#copyUrl:enabled");
   await page.click("#navHttps");
-  assert.ok(await page.isVisible("#batch"));
-  assert.match(await page.innerText("#mdmHelp"), /只含公開憑證/);
+  await page.waitForSelector("#fingerprint");
+  assert.equal(await page.locator("#batch,#profile,#trust").count(),0);
   await check();
   await page.click("#navHome");
   await page.click("#copyUrl");
   await page.waitForSelector('#copyUrl:has-text("已複製")');
-  assert.match(clipboard, /^https:\/\/203\.0\.113\.81:8943\/class#[\w-]{43}$/);
+  assert.equal(clipboard,session.url);
   assert.equal(clipboard, decode(await page.getAttribute("#board", "src")));
   await page.click("#present");
   assert.equal(clipboard, decode(await page.getAttribute("#projectQR", "src")));
@@ -475,7 +462,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   assert.ok(!(await page.isChecked(option(real.ip))));
   await page.check(option(ip1));
   assert.ok(await page.isVisible("#mode"));
-  await page.click("#mode summary");
+  if (await page.isHidden("#ipad")) await page.click("#mode summary");
   assert.ok(await page.isVisible("#ipad"));
   assert.ok(await page.isEnabled("#start"));
 });
