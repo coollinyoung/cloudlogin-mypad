@@ -147,31 +147,6 @@ aside button[aria-current="page"] {
 #navHelp {
   padding: 10px 0;
 }
-#startup {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 14px;
-  color: #204777;
-  font-size: 15px;
-}
-#state {
-  margin-top: 5px;
-}
-#state:before {
-  content: "";
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  margin-right: 10px;
-  background: #9caebe;
-  vertical-align: 2px;
-}
-#state.on:before {
-  background: #52d8b2;
-}
 .version {
   margin-top: 6px;
 }
@@ -321,9 +296,6 @@ small {
 }
 .config {
   margin: 14px 0 0;
-}
-#scope {
-  margin: 3px 0 6px;
 }
 summary {
   color: #285789;
@@ -868,7 +840,6 @@ dialog::backdrop {
 #accessChoice { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:8px; font-weight:600 }
 #accessMode { max-width:100%; padding:8px 12px; border:1px solid #adbed6; border-radius:8px; color:#14365b; background:#fff }
 #origin, #name { overflow-wrap:anywhere }
-#enrollment {padding:12px; margin:10px 0; background:#eef5fd; border-radius:10px}
 /* 新版摘要直接顯示，歷史清單可用鍵盤捲動，離線也能查閱。 */
 .release-notes ol{list-style:none;margin:0;padding:0;min-width:0}
 .release-notes li{display:flex;align-items:baseline;gap:6px 20px;flex-wrap:wrap;padding:14px 0;line-height:1.65;color:#223950;font-size:16px}
@@ -878,3 +849,46 @@ dialog::backdrop {
 .release-notes details ol{max-height:min(48vh,420px);overflow:auto;padding-right:12px}
 .release-notes details li{border-top:1px solid #dce5ee}
 .release-notes :focus-visible{outline:3px solid #2461a7;outline-offset:2px}
+.connection-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 14px 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: #eef5fd;
+  color: #173b65;
+  line-height: 1.5;
+  font-size: 16px;
+}
+.connection-status .phase {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.connection-status .phase::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: #7890aa;
+}
+.connection-status[data-phase="working"] .phase::before {
+  background: #2163bd;
+  box-shadow: 0 0 0 4px #d6e6ff;
+}
+.connection-status[data-phase="ready"] .phase::before { background: #087865; }
+.connection-status[data-phase="error"] .phase::before { background: #b84a21; }
+#waitTime {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  white-space: nowrap;
+  color: #295586;
+}
+.connection-status #cancelDNS { margin: 0; font-size: 14px; padding: 7px 12px; }

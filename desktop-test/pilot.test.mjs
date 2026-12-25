@@ -180,7 +180,7 @@ test("Controller layout at three desktop widths; offline recovery, safe busy sta
     }
   }
   await check();
-  await page.check("#lanConsent");
+  await page.waitForSelector("#start:enabled");
   await page.click("#start");
   await page.locator("#board").waitFor();
   await check();

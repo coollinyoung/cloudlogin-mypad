@@ -230,7 +230,6 @@ export function controller({
       label: roomDisplay(h?.label),
       local: !h || isLocalHost(h.id),
       managed: false,
-      lanAccepted: !!h && secret.read("lan-consent.bin")?.host === h.id + ":1.8",
       accessMode: "dynv6",
       limitedIP: settings?.limitedIP || "",
       preferred: settings?.preferred,
@@ -279,7 +278,7 @@ export function controller({
       until: published.expires * 1000,
     };
   }
-  async function start(selection, ipad, managed = false, accessMode = simulate ? "original" : undefined, consent = false) {
+  async function start(selection, ipad, managed = false, accessMode = simulate ? "original" : undefined) {
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
     if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
@@ -297,7 +296,6 @@ export function controller({
     } else {
       const current = host();
       requireDedicated(accessMode, managed, row, !current || current.desktop === true);
-      if ((!current || row.publicAddress) && consent !== true) throw Error("請先閱讀並同意訂戶協議。");
     }
     const h = host(true);
     const ipOrigin = new URL(boardURL(ip)).origin;
@@ -308,13 +306,7 @@ export function controller({
     // 公網一律走當次班級邀請，單台限定仍只接受教師及指定裝置。
     const legacy = row.publicAddress ? remote => remote === ip || (!!ipad && remote === ipad)
       : row.restricted ? null : restrict(row, ipad);
-    if (!simulate) {
-      const accepted = h.id + ":1.8";
-      if (secret.read("lan-consent.bin")?.host !== accepted) {
-        if (consent !== true) throw Error("請先閱讀並同意訂戶協議。");
-        secret.write("lan-consent.bin", {host:accepted});
-      }
-    }
+    // 專屬網址由部署方統一管理，不替個別教師建立同意紀錄。
     progress("registration");
     const connection = simulate ? h : await classroomConnection(h, secret);
     const ipBroker = new Broker({ ...connection, origin:ipOrigin });

@@ -320,10 +320,10 @@ test("NET-05 launcher with simulated IPC will not show a failed QR, request root
     };
   });
   await page.goto(pathToFileURL(resolve("desktop/index.html")).href);
-  await page.waitForSelector("#lanConsent:visible");
+  await page.waitForSelector("#startup:visible");
   assert.equal(await page.locator("#accessMode,#managed,#manualCert,#trust").count(),0);
-  assert.ok(await page.isDisabled("#start"));
-  await page.check("#lanConsent");
+  assert.ok(await page.isEnabled("#start"));
+  assert.equal(await page.locator("#lanConsent,#lanTerms").count(),0);
   await page.click("#start");
   await page.waitForSelector("#error:visible");
   assert.equal(await page.isVisible("#shareQr"), false);
@@ -334,7 +334,7 @@ test("NET-05 launcher with simulated IPC will not show a failed QR, request root
   assert.equal(
     calls
       .filter(([cmd]) => cmd === "start")
-      .every((call) => call[4] === "dynv6" && !call[3] && call[5] === true),
+      .every((call) => call[4] === "dynv6" && !call[3] && call.length === 5),
     true,
   );
   await page.click('[data-panel="Https"]');

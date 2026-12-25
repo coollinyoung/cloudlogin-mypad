@@ -74,7 +74,6 @@ function showNetworks(data) {
       ? data.rows[0]
       : undefined);
   if (selectedRow()?.restricted || selectedRow()?.hotspot) choice = undefined;
-  if (!selectedRow()) $("lanConsent").checked = false;
   const hint = $("selectionHint");
   const prompt = "請選擇可連上網際網路、學生也能連到的網卡（真實 IP 或虛擬 IP）。";
   hint.textContent =
@@ -96,8 +95,10 @@ function showNetworks(data) {
     radio.dataset.unavailable = String(!!(row.restricted || row.hotspot));
     radio.checked = selectedRow() === row;
     radio.addEventListener("change", () => {
-      if (selectedRow() !== row) $("lanConsent").checked = false;
       choice = row;
+      $("waitTime").hidden = true;
+      $("startup").dataset.phase = "idle";
+      state("等待啟動");
       hint.textContent = prompt;
       input();
     });
@@ -136,23 +137,49 @@ function error(message) {
   $("error").hidden = !message;
   $("error").textContent = message || "";
 }
+// 以單調時鐘累計整次啟動。背景視窗的計時回呼可能延遲，不能靠次數計秒。
+let waitStart, waitTimer;
+function updateWaitTime() {
+  const seconds = Math.floor((window.performance.now() - waitStart) / 1000);
+  $("waitTime").textContent = "已等待 " + seconds + " 秒";
+}
+function beginWait() {
+  if (waitStart !== undefined) return;
+  waitStart = window.performance.now();
+  $("startup").dataset.phase = "working";
+  $("waitTime").hidden = false;
+  function tick() {
+    updateWaitTime();
+    waitTimer = setTimeout(tick, 1000);
+  }
+  tick();
+}
+function endWait(phase) {
+  if (waitStart !== undefined) {
+    clearTimeout(waitTimer);
+    updateWaitTime();
+    waitStart = undefined;
+  }
+  $("startup").dataset.phase = phase;
+  $("cancelDNS").hidden = true;
+}
 function state(text) {
-  $("state").textContent = text;
-  $("state").classList.toggle("on", live);
+  $("startupText").textContent = text;
 }
 const startupText = {
   adapter: "確認實體網卡…",
   registration: "核對教師主機登記…",
-  plan: "取得教室專屬網址…",
-  dns: "核對專屬網址與網卡…",
-  address: "更新專屬網址的 IP…",
+  plan: "取得教室連線設定…",
+  dns: "核對網路位址…",
+  address: "更新網路位址…",
   waiting: "等待 DNS 更新…",
-  certificate: "核對已儲存的公開憑證…",
-  issue: "申請或續期 Let’s Encrypt 公開憑證，請稍候…",
+  certificate: "檢查安全連線…",
+  issue: "準備安全連線…",
   service: "啟動看板並測試 HTTPS 連線…",
 };
 $("cancelDNS").onclick = async () => {
   $("cancelDNS").disabled = true;
+  state("正在取消等待…");
   await window.pilot.call("cancelDNS");
 };
 function input() {
@@ -162,23 +189,14 @@ function input() {
   for (const radio of $("ip").querySelectorAll("input"))
     radio.disabled = busy || radio.dataset.unavailable === "true";
   const eligible = !!row && !row.hotspot && !row.restricted;
-  const needsConsent = eligible && (row.publicAddress || !snapshot.lanAccepted);
-  $("enrollment").hidden = live || !needsConsent;
-  $("lanConsent").disabled = live || busy || !needsConsent;
   $("mode").hidden = !eligible;
   $("singleDevice").hidden = !eligible;
   $("ipad").disabled = busy || !eligible;
   $("launch").disabled = $("start").disabled =
-    busy || live || !eligible || (needsConsent && !$("lanConsent").checked);
+    busy || live || !eligible;
   $("padSave").disabled = $("padLoad").disabled = busy || !live;
   $("openData").disabled = busy || !hasData;
   $("openUpdateBackup").disabled = busy || !hasData;
-  $("scope").textContent = !eligible
-      ? "請選擇學生裝置可連到的實體 Wi-Fi 或有線網卡（真實 IP 或虛擬 IP）。"
-      : (snapshot.local === false ? "沿用原教室、教師帳號與教材。首次啟用請核對網卡並同意下方協議。" : "") +
-        (row.publicAddress ? "真實 IP 可能從校外連到，啟動時核對連線來源。請確認允許公開此 IP，僅向班級提供邀請。" : "") +
-        ($("ipad").value.trim() ? "僅限教師主機與指定的 iPad。" : "同網段及可達的跨網段皆可掃碼。") +
-        "重啟後請重掃新碼。首次簽發需稍候，之後會自動續期。";
 }
 function setup(data) {
   snapshot = data;
@@ -187,7 +205,6 @@ function setup(data) {
     ? [data.school, data.label].filter(Boolean).join(" · ")
     : "選擇連線網路，啟動後用 Google 或新北市教育帳號登入。";
   if (!initialized) {
-    $("lanConsent").checked = false;
     $("ipad").value = data.limitedIP || "";
     $("mode").open = !!data.limitedIP;
     initialized = true;
@@ -235,12 +252,17 @@ async function execute(cmd, value) {
   busy = true;
   const openAfterStart = cmd === "launch";
   if (openAfterStart) cmd = "start";
+  if (cmd === "start") beginWait();
+  if (cmd === "scan" || cmd === "stop") {
+    $("waitTime").hidden = true;
+    $("startup").dataset.phase = "idle";
+  }
   error("");
   notice();
   state(
     {
       scan: "偵測中…",
-      start: "核對專屬網址與 Let’s Encrypt 公開憑證…",
+      start: "正在啟動看板…",
       stop: "停止中…",
       openBoard: "開啟瀏覽器…",
     }[cmd] || "處理中…",
@@ -274,7 +296,6 @@ async function execute(cmd, value) {
             "start",
             row,
             $("ipad").value.trim(), false, "dynv6",
-            $("lanConsent").checked,
           )
         : await window.pilot.call(cmd);
     if (r.error) {
@@ -345,14 +366,16 @@ async function execute(cmd, value) {
     error(e.message || "請稍後重試。");
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
-    $("startup").hidden = $("cancelDNS").hidden = true;
+    if (cmd === "start") endWait(live ? "ready" : "error");
     busy = false;
     for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
       b.disabled = false;
     input();
-    state(
-      live ? "看板運作中" : snapshot?.rows.length ? "等待啟動" : "等待網路",
-    );
+    if (cmd === "start" && !live) {
+      state($("error").textContent.includes("取消") ? "已取消等待，可重新啟動" : "啟動未完成，請查看上方提示");
+    } else if (cmd !== "scan" || !snapshot) {
+      state(live ? "看板運作中" : snapshot?.rows.length ? "等待啟動" : "等待網路");
+    }
   }
 }
 let updating = "",
@@ -441,13 +464,11 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
   $(cmd).onclick = () => update(cmd);
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
-  if (busy && !live && Object.hasOwn(startupText, m.startup)) {
+  if (waitStart !== undefined && !live && Object.hasOwn(startupText, m.startup)) {
     const waiting = m.startup === "waiting";
-    state(startupText[m.startup]);
-    $("startup").hidden = false;
-    $("startupText").textContent = waiting
-      ? "正在等候 DNS 指向所選網卡，會自動重試，最多再等 " + m.seconds + " 秒。"
-      : startupText[m.startup];
+    state(waiting && Number.isFinite(m.seconds)
+      ? "等待 DNS 更新… 最多再等 " + m.seconds + " 秒"
+      : startupText[m.startup]);
     $("cancelDNS").hidden = !waiting;
     $("cancelDNS").disabled = !waiting;
   }
@@ -544,11 +565,6 @@ $("switchAdapter").onclick = () => {
     if (dialog.returnValue === "yes") execute("stop", "switch");
   };
   dialog.showModal();
-};
-$("lanConsent").onchange = input;
-$("lanTerms").onclick = async () => {
-  const r = await window.pilot.call("lanTerms");
-  if (r?.error) error(r.error);
 };
 $("ipad").oninput = input;
 const roles = createRolePanel($, execute, error);

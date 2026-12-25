@@ -176,7 +176,7 @@ for(const engine of ["webkit",...(process.env.PILOT_CHROME?["chrome"]:[])]){
       window.pilot={
         change:fn=>window.emitStage=fn,
         call:async cmd=>{
-          if(cmd==="scan")return {registered:true,rows:[row],preferred:row,lanAccepted:true};
+          if(cmd==="scan")return {registered:true,rows:[row],preferred:row};
           if(cmd==="start")return new Promise(done=>{
             pending=done;
             window.emitStage({startup:"waiting",seconds:60});
@@ -210,3 +210,47 @@ for(const engine of ["webkit",...(process.env.PILOT_CHROME?["chrome"]:[])]){
     assert.deepEqual(errors,[]);
   });
 }
+
+test("換網卡後直接啟動，等待秒數跨步驟持續，取消停止且重試歸零",async t=>{
+  const browser=await webkit.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage({viewport:{width:910,height:680}});
+  page.setDefaultTimeout(5000);
+  const errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.clock.install();
+  await page.addInitScript(()=>{
+    const row={ip:"192.168.1.4",name:"Wi-Fi",bits:24};
+    let finish;
+    window.pilot={
+      change:handler=>window.progress=handler,
+      call:async cmd=>{
+        if(cmd==="scan")return {rows:[row,{name:"Ethernet",ip:"8.8.4.4",publicAddress:true,bits:24}],local:true,registered:true};
+        if(cmd==="start")return new Promise(resolve=>{finish=resolve});
+        if(cmd==="cancelDNS")finish({error:"已取消等待。"});
+        return {};
+      }
+    };
+  });
+  await page.goto(pathToFileURL("desktop/index.html").href);
+  assert.equal(await page.locator("#lanConsent,#lanTerms,#enrollment,#publicMode,aside #state").count(),0);
+  assert.ok(await page.isVisible("#setup .config #startup"));
+  assert.ok(await page.isHidden("#waitTime"));
+  for(const index of [0,1]){
+    await page.locator("#ip input").nth(index).check();
+    await page.click(index ? "#launch" : "#start");
+    assert.equal(await page.innerText("#waitTime"),"已等待 0 秒");
+    await page.clock.fastForward(3100);
+    await page.evaluate(()=>window.progress({startup:"waiting",seconds:70}));
+    assert.match(await page.innerText("#startupText"),/DNS.*70 秒/);
+    assert.equal(await page.innerText("#waitTime"),"已等待 3 秒");
+    await page.clock.fastForward(2000);
+    assert.equal(await page.innerText("#waitTime"),"已等待 5 秒");
+    await page.click("#cancelDNS");
+    await page.waitForSelector("#start:enabled");
+    assert.match(await page.innerText("#startupText"),/已取消/);
+    await page.clock.fastForward(2100);
+    assert.equal(await page.innerText("#waitTime"),"已等待 5 秒");
+  }
+  assert.deepEqual(errors,[]);
+});

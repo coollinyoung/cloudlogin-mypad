@@ -208,7 +208,7 @@ async function run() {
     reply(false),
   );
   // 這是桌面操作的集中入口。擴充指令時需檢查呼叫來源、允許的狀態，以及能否與啟停或更新同時執行。
-  ipcMain.handle("pilot", async (e, cmd, ip, ipad, managed, accessMode, consent) => {
+  ipcMain.handle("pilot", async (e, cmd, ip, ipad, managed, accessMode) => {
     if (
       e.sender !== win.webContents ||
       e.senderFrame !== win.webContents.mainFrame ||
@@ -249,11 +249,7 @@ async function run() {
         return host.roles(cmd, ip);
       if (cmd === "scan")
         return describe(await host.scan());
-      if (cmd === "lanTerms") {
-        await shell.openExternal("https://letsencrypt.org/documents/LE-SA-v1.8-July-06-2026.pdf");
-        return {};
-      }
-      if (cmd === "start") return await host.start(ip, ipad, managed === true, accessMode, consent);
+      if (cmd === "start") return await host.start(ip, ipad, managed === true, accessMode);
       if (cmd === "openBoard") {
         return await launchBoard(
           host,

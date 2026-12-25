@@ -324,7 +324,7 @@ test("180-day per-room profile has one public trust anchor, Safari shortcut, sta
     createProfile({ ...context, info: { ...info, fingerprint: "wrong" } }),
   );
 });
-test("Fresh installation: teacher must consent and use the public hostname", async (t) => {
+test("Fresh installation: start directly on the public hostname", async (t) => {
   const browser = await webkit.launch();
   t.after(() => browser.close());
   const page = await browser.newPage();
@@ -405,9 +405,9 @@ test("Fresh installation: teacher must consent and use the public hostname", asy
     }
   };
 
-  await page.waitForSelector("#lanConsent");
-  assert.ok(await page.isDisabled("#launch"));
-  await page.check("#lanConsent");
+  await page.waitForSelector("#startup");
+  assert.equal(await page.locator("#lanConsent,#lanTerms").count(),0);
+  await page.waitForSelector("#start:enabled");
   await page.waitForSelector("#launch:enabled");
   assert.equal(
     await page

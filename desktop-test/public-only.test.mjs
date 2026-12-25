@@ -68,14 +68,13 @@ test("real controller migrates saved IP preferences, refuses legacy IPC and neve
   assert.equal(scan.limitedIP,"192.168.40.56");
   assert.equal(scan.accessMode,"dynv6");
   assert.equal(scan.managed,false);
-  assert.equal(scan.lanAccepted,false);
+  assert.equal("lanAccepted" in scan,false);
   for(const mode of [undefined,"original","invite","invalid"])
     await assert.rejects(host.start(row,"",false,mode,true),/專屬網址/);
-  await assert.rejects(host.start(row,"",true,"dynv6",true),/專屬網址/);
-  await assert.rejects(host.start(row,"",false,"dynv6",false),/同意/);
+  await assert.rejects(host.start(row,"",true,"dynv6"),/專屬網址/);
   assert.equal(plans,0);
   assert.deepEqual(await readdir(dir),["mode.bin"]);
-  await assert.rejects(host.start(row,"",false,"dynv6",true),/專屬網址/);
+  await assert.rejects(host.start(row,"",false,"dynv6"),/專屬網址/);
   assert.equal(plans,1);
   assert.equal(host.running(),false);
   assert.throws(()=>host.connectionURL());
@@ -83,8 +82,9 @@ test("real controller migrates saved IP preferences, refuses legacy IPC and neve
   const id=await readFile(join(dir,"host.bin"));
   const next=instance();
   t.after(()=>next.stop());
-  assert.equal((await next.scan()).lanAccepted,true);
-  await assert.rejects(next.start(row,"",false,"dynv6",false),/專屬網址/);
+  assert.equal("lanAccepted" in await next.scan(),false);
+  assert.equal((await readdir(dir)).includes("lan-consent.bin"),false);
+  await assert.rejects(next.start(row,"",false,"dynv6"),/專屬網址/);
   assert.equal(plans,2);
   assert.deepEqual(await readFile(join(dir,"host.bin")),id);
   assert.equal((await readdir(dir)).some(n=>n.endsWith(".cer")||n.startsWith("tls-")),false);
@@ -115,12 +115,11 @@ test("舊登記教室驗證原主機，獨立取得專屬網址且不變更教�
   });
   const first=instance();
   assert.equal((await first.scan()).local,false);
-  await assert.rejects(first.start(row,"",false,"dynv6",false),/同意/);
-  await assert.rejects(first.start(row,"",false,"dynv6",true),/registration denied/);
+  await assert.rejects(first.start(row,"",false,"dynv6"),/registration denied/);
   assert.equal(plans.length,0);
   enabled=true;
   for (const c of [first, instance()]) {
-    await assert.rejects(c.start(row,"",false,"dynv6",false),/專屬網址/);
+    await assert.rejects(c.start(row,"",false,"dynv6"),/專屬網址/);
     assert.equal(c.running(),false);
   }
   assert.equal(plans.length,2);
