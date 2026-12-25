@@ -104,16 +104,29 @@ export async function discover(broker) {
   );
   const script =
     "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ErrorActionPreference='Stop';Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {$_.Name}";
-  const { stdout } = await run(
+  const query = () => run(
     exe,
     ["-NoProfile", "-NonInteractive", "-Command", script],
     { encoding: "utf8", timeout: 12000, windowsHide: true },
   );
-  return authorizedInterfaces(
+  // A busy Windows host may time out during the initial adapter query.
+  // Retry once using the same physical-only filter, never a cached IP list.
+  const { stdout } = await query().catch(async (error) => {
+    if (error.killed) {
+      try { return await query(); } catch {}
+    }
+    throw Error("無法核對實體網卡。請確認網路連線後按「重新偵測」。");
+  });
+  const result = await authorizedInterfaces(
     networkInterfaces(),
     new Set(stdout.trim().split(/\r?\n/)),
     broker,
   );
+  if (!broker) {
+    for (const item of result.blocked)
+      if (publicIP(item.ip)) item.reason = "專屬網址只支援實體內網 IPv4";
+  }
+  return result;
 }
 export function restrict(row, ipad = "") {
   // 限制套用在連入端。把選用的單台平板位址留空時，應走班級共用的網段規則。

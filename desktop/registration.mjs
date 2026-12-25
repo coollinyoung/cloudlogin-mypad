@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { random, proof } from "../pilot/broker.mjs";
+import { Broker, random, proof } from "../pilot/broker.mjs";
 import { createHash } from "node:crypto";
 import { isLocalHost } from "../pilot/product.mjs";
 
@@ -46,4 +46,41 @@ export function classroomHost(secret, directory, create = false) {
   };
   secret.write("host.bin", record);
   return record;
+}
+
+// Registered classrooms keep their original DB and provider namespace. The LAN
+// service issues names only to device identities. Never overwrite host.bin or
+// use the device credential as proof of the classroom's original registration.
+export async function classroomConnection(host, secret) {
+  if (isLocalHost(host.id)) return host;
+  const registered = new Broker(host);
+  await registered.network();
+  const file = "lan-device-" + host.id + ".bin";
+  let key = secret.read(file);
+  if (key === null) {
+    key = random();
+    secret.write(file, key);
+  }
+  if (!proof(key)) throw Error("無法核對專屬網址設定，請使用原 Windows 帳戶。");
+  return { id: localHostID(key), key, desktop: true, school: "MyPad" };
+}
+
+export function classroomLogin(host, connection, origin) {
+  const wire = new Broker({ ...connection, origin });
+  if (isLocalHost(host.id)) return wire;
+  const registered = new Broker(host);
+  // Receipts are verified by the same device that allocated this origin.
+  // Only the local provider lookup uses the original classroom ID.
+  return {
+    id: registered.id, origin, site: wire.site, school: registered.school,
+    prune: () => wire.prune(),
+    async begin(context, mode) {
+      await registered.network();
+      return wire.begin(context, mode);
+    },
+    async finish(context, id, box) {
+      if (box !== null) await registered.network();
+      return wire.finish(context, id, box);
+    },
+  };
 }

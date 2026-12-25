@@ -412,7 +412,13 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   rows = [wired, real];
   await page.click("#scan");
   await page.waitForSelector(option(real.ip));
-  await page.check(option(real.ip));
+  assert.ok(await page.isDisabled(option(real.ip)));
+  // Even a synthetic selection must leave both launch actions disabled.
+  await page.locator(option(real.ip)).evaluate(radio => {
+    radio.checked = true;
+    radio.dispatchEvent(new Event("change"));
+  });
+  assert.ok(await page.isDisabled("#launch"));
   assert.ok(await page.isHidden("#ipad"));
   assert.ok(await page.isDisabled("#start"));
   await page.check(option(ip1));

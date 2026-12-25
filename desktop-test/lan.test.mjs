@@ -399,3 +399,45 @@ test("NET-01 worker rejects redirects and targets only the verified record with 
   await assert.rejects(updateRecords(env,allocated,params,mock),/DNS/);
   assert.equal(writes,1);
 });
+
+test("NET-03 已登記主機升級後可經專屬網址登入原 Google 帳號，停權後不可換取新工作階段", async t => {
+  const { createHash } = await import("node:crypto");
+  const { classroomConnection, classroomLogin } = await import("../desktop/registration.mjs");
+  const { createPilot } = await import("../pilot/integration.mjs");
+  const f = campusFixture();
+  const host = {...f.hosts[0],desktop:true};
+  f.registry[0].desktop = true;
+  f.env.PILOT_HOSTS = JSON.stringify(f.registry);
+  delete f.env.MYPAD_LAN_HOSTS;
+  f.env.MYPAD_LAN_AUTO = "1";
+  t.mock.method(globalThis,"fetch",(url,options) => f.cloud(new URL(url).pathname,options));
+  const files = new Map();
+  const connection = await classroomConnection(host,{read:k=>files.get(k)??null,write:(k,v)=>files.set(k,v)});
+  const {name} = await new Broker({...connection,origin:ipOrigin}).lan("plan");
+  const origin = "https://"+name+":8943";
+  const broker = classroomLogin(host,connection,origin);
+  const original = "google:"+createHash("sha256").update(JSON.stringify([host.id,"simulated-id"])).digest("hex");
+  const pilot = createPilot({broker,store:{},auth:{
+    ready:()=>true,
+    links:{resolve:(provider,subject)=>{assert.equal(provider,"google");assert.equal(subject,original);return {sub:original};}},
+    handoff:()=>({url:origin+"/#login=mock-login"}),
+    finish:()=>({token:"mock-session"})
+  }});
+  const ctx=f.context();
+  const rpc=(method,...args)=>pilot.rpc(method,{...ctx,origin,args:[ctx.tab,null,...args]});
+  const pending = await rpc("beginSchoolLogin","login");
+  async function confirm(attempt) {
+    const preview=await f.preview(attempt,{},origin);
+    const reply=await preview.confirm();
+    assert.equal(reply.status,200);
+    return (await reply.text()).match(/data-box="([^"]+)"/)[1];
+  }
+  const box = await confirm(pending);
+  assert.equal((await rpc("finishSchoolLogin",pending.id,box)).token,"mock-session");
+  await assert.rejects(rpc("finishSchoolLogin",pending.id,box));
+  const second = await rpc("beginSchoolLogin","login");
+  const nextBox = await confirm(second);
+  f.registry[0].enabled=false;
+  f.env.PILOT_HOSTS=JSON.stringify(f.registry);
+  await assert.rejects(rpc("finishSchoolLogin",second.id,nextBox),/停用/);
+});

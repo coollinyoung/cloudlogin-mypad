@@ -33,7 +33,7 @@ import {
   selectedInterface,
 } from "./interfaces.mjs";
 import { shareCertificate } from "./local-certificate.mjs";
-import { classroomHost } from "./registration.mjs";
+import { classroomHost, classroomConnection, classroomLogin } from "./registration.mjs";
 import { driveSettings, desktopActions, restoreClassroom } from "./drive.mjs";
 import { exportProfile } from "./profile.mjs";
 
@@ -158,7 +158,7 @@ export function controller({
           ],
           blocked: [],
         }
-      : discover(h && !isLocalHost(h.id) && new Broker(h));
+      : discover();
   function dataDirectory(h = host()) {
     // 教室資料跟著主機識別碼，IP 只決定這次監聽的介面。換網卡應能看到同一批課程。
     if (!h || !/^[a-z][a-z0-9-]{2,39}$/.test(h.id))
@@ -267,7 +267,7 @@ export function controller({
         throw Error("自測限本機回送位址。");
     } else {
       const current = host();
-      requireDedicated(accessMode, managed, row, !current || isLocalHost(current.id));
+      requireDedicated(accessMode, managed, row, !current || current.desktop === true);
       if (!current && consent !== true) throw Error("請先閱讀並同意訂戶協議。");
     }
     const h = host(true);
@@ -282,11 +282,12 @@ export function controller({
         secret.write("lan-consent.bin", {host:accepted});
       }
     }
-    const ipBroker = new Broker({ ...h, origin:ipOrigin });
+    const connection = simulate ? h : await classroomConnection(h, secret);
+    const ipBroker = new Broker({ ...connection, origin:ipOrigin });
     const lan = simulate ? null : await prepareLan({broker:ipBroker, ip, secret});
     const transport = simulate ? null : publicTLS(lan);
     const origin = simulate ? ipOrigin : lan.info.origin;
-    const broker = simulate ? ipBroker : new Broker({...h, origin});
+    const broker = simulate ? ipBroker : classroomLogin(h, connection, origin);
     const classroom = simulate
       ? (row.restricted ? createClassroom(origin) : null)
       : publicClassroom(createClassroom(origin, {localIP:ip, legacy, single:!!ipad}),lan.info);
@@ -373,6 +374,8 @@ export function controller({
         if (!offline && lan && Date.now() >= nextRenewal && active?.app === app) {
           nextRenewal=Date.now()+12*3600000;
           try {
+            if (!isLocalHost(h.id)) await new Broker(h).network();
+            if (active?.app !== app) return;
             const next = await prepareLan({broker:ipBroker,ip,secret});
             if(active?.app !== app) return;
             transport.replace(next);

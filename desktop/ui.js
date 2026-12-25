@@ -73,10 +73,10 @@ function showNetworks(data) {
     (data.rows.length === 1 && !data.rows[0].restricted
       ? data.rows[0]
       : undefined);
-  if (selectedRow()?.restricted) choice = undefined;
+  if (selectedRow()?.restricted || selectedRow()?.hotspot) choice = undefined;
+  if (!selectedRow()) $("lanConsent").checked = false;
   const hint = $("selectionHint");
-  const prompt =
-    "請選擇可連上網際網路、學生也能連到的內網網卡。";
+  const prompt = "請選擇可連上網際網路、學生也能連到的內網網卡。";
   hint.textContent =
     previous &&
     !selectedRow() &&
@@ -93,15 +93,17 @@ function showNetworks(data) {
     radio.type = "radio";
     radio.name = "adapter";
     radio.value = row.ip;
+    radio.dataset.unavailable = String(!!(row.restricted || row.hotspot));
     radio.checked = selectedRow() === row;
     radio.addEventListener("change", () => {
+      if (selectedRow() !== row) $("lanConsent").checked = false;
       choice = row;
       hint.textContent = prompt;
       input();
     });
     address.textContent = row.ip;
     detail.textContent = [
-      "區域網路",
+      row.hotspot || row.restricted ? "不支援，請選實體內網網卡" : "區域網路",
       row.bits ? "網段 /" + row.bits : "",
       !row.restricted &&
       row.ip === data.preferred?.ip &&
@@ -142,7 +144,9 @@ function input() {
   roles.controls();
   updateButtons();
   const row = selectedRow();
-  const eligible = !!row && !row.hotspot && !row.restricted && snapshot?.local !== false;
+  for (const radio of $("ip").querySelectorAll("input"))
+    radio.disabled = busy || radio.dataset.unavailable === "true";
+  const eligible = !!row && !row.hotspot && !row.restricted;
   const needsConsent = eligible && !snapshot.lanAccepted;
   $("enrollment").hidden = live || !needsConsent;
   $("lanConsent").disabled = live || busy || !needsConsent;
@@ -154,11 +158,10 @@ function input() {
   $("padSave").disabled = $("padLoad").disabled = busy || !live;
   $("openData").disabled = busy || !hasData;
   $("openUpdateBackup").disabled = busy || !hasData;
-  $("scope").textContent = snapshot?.local === false
-    ? "這間教室不支援專屬網址。原有教室和教材已保留。"
-    : !eligible
+  $("scope").textContent = !eligible
       ? "請選擇學生裝置可連到的實體 Wi-Fi 或有線內網網卡。"
-      : ($("ipad").value.trim() ? "僅限教師主機與指定的 iPad。" : "同網段及可達的跨網段皆可掃碼。") +
+      : (snapshot.local === false ? "沿用原教室、教師帳號與教材。首次啟用請核對網卡並同意下方協議。" : "") +
+        ($("ipad").value.trim() ? "僅限教師主機與指定的 iPad。" : "同網段及可達的跨網段皆可掃碼。") +
         "重啟後請重掃新碼。首次簽發需稍候，之後會自動續期。";
 }
 function setup(data) {

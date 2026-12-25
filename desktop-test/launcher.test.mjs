@@ -150,7 +150,7 @@ for (const engine of [
             registered: true,
             school: "示範學校",
             label: "自然教室",
-            rows: [local, teacher],local:true,lanAccepted:false,
+            rows: [local, teacher],local:engine !== "webkit",lanAccepted:false,
             boardCount: 3,
             hasData: true,
           };
@@ -241,6 +241,8 @@ for (const engine of [
         ["教學空間", "HTTPS 連線", "登入身分", "資料與備份", "軟體更新"]);
       assert.ok(await page.isDisabled("#launch"));
       await page.check('#ip input[value="' + teacher.ip + '"]');
+      assert.equal(await page.isVisible("#enrollment"), true);
+      if (engine === "webkit") assert.match(await page.innerText("#scope"), /沿用原教室/);
       await page.check("#lanConsent");
       assert.ok(await page.isHidden("#ipad"));
       await layout();

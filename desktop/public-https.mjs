@@ -16,10 +16,10 @@ export function publicRoots(leaf) {
   return [...isrgRoots];
 }
 
-export function requireDedicated(mode, managed, row, local) {
+export function requireDedicated(mode, managed, row, desktop) {
   if (mode !== "dynv6" || managed !== false)
     throw Error("僅支援 Let’s Encrypt 專屬網址。請重新開啟啟動器。");
-  if (!local) throw Error("這間教室不支援專屬網址。已保留原有設定與資料。");
+  if (!desktop) throw Error("請先核對原教師主機設定。已保留原有設定與資料。");
   if (!row || row.restricted || row.hotspot || !privateIP(row.ip))
     throw Error("專屬網址需要實體 Wi-Fi 或有線網卡的內網 IPv4 位址。");
 }
