@@ -35,6 +35,19 @@ export function patch(dir) {
  app.use((req,res,next)=>{
    if(!pilot.roles.canConnect(req.socket))
      return res.status(403).type("text/plain").send("請等授課教師在主機登入完成後再掃碼。");
+   if (authOptions.dedicated) {
+     // 在專屬網址與本機 HTTPS 已核對後才讀取登入。只接受此瀏覽器的有效 MyPad 工作階段。
+     req.canResumeTeacher = () => {
+       const token = sessionCookie(req);
+       if (!token || pilot.roles.pending()) return false;
+       try {
+         return boards.canResumeTeacher(auth.session(token).identity);
+       } catch (error) {
+         if (error.code !== "LOGIN_REQUIRED") throw error;
+         return false;
+       }
+     };
+   }
    next();
  });`,
     ],
@@ -163,7 +176,12 @@ export function patch(dir) {
     ],
     [
       "  canCreate(identity) {",
-      `  canCreate(identity, entries) {
+      `  canResumeTeacher(identity) {
+    const entries = this.store.boards();
+    return this.canCreate(identity, entries) || entries.some(r =>
+      !r.meta.purged && r.meta.status !== "preparing" && C.isTeacher(r.data, identity));
+  }
+  canCreate(identity, entries) {
     const role = identity[Symbol.for("mypad.loginRole")] || this.store.setting("schoolRole:" + identity.sub)?.role;
     if (role) return role === "teacher";
     if(this.store.setting("pilotTeachers",[]).includes(identity.sub))return true;`,

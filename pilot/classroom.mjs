@@ -36,6 +36,16 @@ export function createClassroom(origin, { localIP, legacy, single = false } = {}
     const [seat, tag] = raw.split(".");
     if (valid(seat) && matches(tag, sign(seat))) return seat;
   }
+  function issuePass(res, seat) {
+    res.set(
+      "Set-Cookie",
+      cookie +
+        seat +
+        "." +
+        sign(seat) +
+        "; Path=/; Secure; HttpOnly; SameSite=Lax",
+    );
+  }
   function middleware(req, res, next) {
     res.set("Cache-Control", "no-store");
     res.set("Referrer-Policy", "no-referrer");
@@ -62,6 +72,8 @@ export function createClassroom(origin, { localIP, legacy, single = false } = {}
       remote === (localIP || target.hostname)
     )
       return next();
+    const desktop = localIP && target.hostname !== localIP && req.socket.encrypted &&
+      remote === localIP && req.socket.localAddress?.replace(/^::ffff:/, "") === localIP;
     if (req.originalUrl === "/class") {
       if (req.method === "GET") {
         const nonce = token();
@@ -99,7 +111,9 @@ async function enter(){
   if(current===attempt && reply.status===204) return location.replace(target.href);
  } catch {}
  if(current!==attempt) return;
- message.textContent='無法使用這個入口，請確認網路並掃描老師目前顯示的看板 QR Code。';
+ message.textContent=${JSON.stringify(desktop
+   ? "這個入口已失效。請回到 MyPad，按「開啟我的看板」，再以原本的教師帳號登入。"
+   : "無法使用這個入口，請確認網路並掃描老師目前顯示的看板 QR Code。")};
 }
 window.addEventListener('hashchange',enter);
 enter();
@@ -111,21 +125,25 @@ enter();
         !matches(req.headers["x-mypad-class"], invitation)
       )
         return res.status(403).end();
-      const seat = readPass(req) || token();
-      res.set(
-        "Set-Cookie",
-        cookie +
-          seat +
-          "." +
-          sign(seat) +
-          "; Path=/; Secure; HttpOnly; SameSite=Lax",
-      );
+      issuePass(res, readPass(req) || token());
       return res.status(204).end();
     }
     const seat = readPass(req);
     if (seat) {
       req.pilotSeat = seat;
       return next();
+    }
+    // 換網卡重啟會撤銷舊班級碼。只有專屬網址本機首頁能以仍有效的教師登入重建通行證。
+    // 此通行證只供瀏覽器進入教室，API 仍須逐次驗證登入及各看板權限。
+    if (desktop && req.method === "GET" && req.originalUrl === "/?view=home") {
+      if (req.canResumeTeacher?.() === true) {
+        req.pilotSeat = token();
+        issuePass(res, req.pilotSeat);
+        return next();
+      }
+      return res.status(403).type("html").send(
+        '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyPad 教師登入</title><main style="font:18px/1.7 system-ui;margin:15vh 8%"><h1>請重新開啟我的看板</h1><p>請回到 MyPad 啟動程式，按「開啟我的看板」，再以原本的教師帳號登入。請允許瀏覽器使用 Cookie。</p></main></html>',
+      );
     }
     // A cross-site OpenID form POST may omit Lax cookies. The callback verifies
     // state and signature; exchanging its result still requires both browser cookies.
