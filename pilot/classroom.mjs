@@ -1,4 +1,4 @@
-import { privateIP } from "./address.mjs";
+import { privateIP, classroomPublic } from "./address.mjs";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const token = () => randomBytes(32).toString("base64url");
@@ -48,7 +48,7 @@ export function createClassroom(origin, { localIP, legacy, single = false } = {}
         req.legacyOrigin = "https://" + req.headers.host;
         return next();
       }
-      if (req.headers.host !== target.host || !privateIP(remote) ||
+      if (req.headers.host !== target.host || !(privateIP(remote) || (classroomPublic(localIP) && classroomPublic(remote))) ||
           (single && !legacy(remote)) ||
           (target.hostname !== localIP && req.socket.servername !== target.hostname))
         return refuseDevice(req,res);

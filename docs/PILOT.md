@@ -1,16 +1,16 @@
 # MyPad｜校方與維運人員操作手冊
 
-## 修正升級後無法登入
+## 真實 IP 與虛擬 IP 都能啟用專屬網址
 
-已登記的舊教室可沿用原主機識別及帳號，無須重新註冊。請在「教學空間」選擇學生能連到的實體內網，核對專屬網址與公開 DNS 說明。首次啟用請閱讀並同意訂戶協議，再按「啟動並開啟我的看板」。
+在「教學空間」選擇學生能連到的實體 Wi-Fi 或有線網卡。真實 IP 是公網 IPv4，虛擬 IP 是私有 IPv4。兩者均使用同一專屬網址與 Let’s Encrypt 憑證，不直接用 IP 登入。請保留原 Windows 帳戶、主機識別與教材。
 
-啟動時會核對原登記，專屬網址通過憑證驗證後即可登入。若原登記已停用，請先確認登記狀態，勿刪除原教室或重設資料。
+核對所選 IP、公開 DNS 說明及訂戶協議後按「啟動並開啟我的看板」。公網位址可能從校外連到，每次啟動都須確認。請限制防火牆範圍，僅向班級分享當次邀請。系統會核對公網連線來源，若因代理、位址轉換或路由無法核對，請改選學生可連到的私有 IP。切換網卡後請等候 DNS 生效，再掃新碼。
 
 ## 一律使用 Let’s Encrypt 公開憑證
 
-在教學空間選擇有線網路或 Wi-Fi 的內網 IPv4，首次使用請閱讀訂戶協議並同意啟用專屬網址。
+在教學空間選擇有線網路或 Wi-Fi 的私有或公網 IPv4，首次使用請閱讀訂戶協議並同意啟用專屬網址。
 
-隨機子網域和內網 IP 會寫入公開 DNS，教材留在教師主機。驗證通過再登入並分享本次 QR 碼，無須安裝根憑證。
+隨機子網域和所選 IP 會寫入公開 DNS，教材留在教師主機。驗證通過再登入並分享本次 QR 碼，無須安裝根憑證。
 
 憑證自動續期。無有效憑證時暫停連線，請檢查網路、DNS 和系統時間後重試。原有專屬網址和教材保留，舊 IP 書籤請改掃新碼。
 
@@ -136,8 +136,8 @@
 
 ## 校內 iPad 免裝憑證
 
-1. 在「MyPad登入」的「教學空間」選家中或學校的實體網卡，使用學生能連到的內網 IPv4。啟動時須連網，校內須允許 DNS 解析至內網、跨網段路由及 TCP 8943。
-2. 首次啟用請閱讀訂戶協議。確認同意後，按「啟動並開啟我的看板」。隨機子網域與所選內網 IP 會寫入 dynv6 公開 DNS，憑證名稱也會公開。教材仍留在教師電腦。
+1. 在「MyPad登入」的「教學空間」選家中或學校的實體網卡，使用學生能連到的私有或公網 IPv4。啟動時須連網，校內須允許 DNS 解析至所選位址、跨網段路由及 TCP 8943。
+2. 首次啟用請閱讀訂戶協議。確認同意後，按「啟動並開啟我的看板」。隨機子網域與所選 IP 會寫入 dynv6 公開 DNS，憑證名稱也會公開。教材仍留在教師電腦。
 3. 只使用 Let’s Encrypt 專屬網址，無須安裝根憑證。驗證通過後，教師先以 Google 或新北市教育帳號登入，再請學生掃當次 QR 碼。
 4. 換網卡請停止看板並重新選擇。舊 IP 書籤請改掃新碼。系統自動續期，無有效憑證時暫停連線，請檢查時間和 DNS 後再試，請勿略過警告。
 
@@ -253,22 +253,22 @@ iPad 可用 Apple Pencil。開啟「只用觸控筆書寫」後用手指捲動�
 
 關閉單篇共貼後，僅教師和仍有投稿權的原作者可貼。關閉看板的「多人共貼便利貼」會套用到所有貼文。兩項預設開啟，仍受便利貼白板總開關、活動時間、欄位與投稿權限限制。
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.51) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.51/MyPad-School-Login-Setup-1.0.51-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.51/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.51/MyPad-School-Login-1.0.51-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.51/MyPad-School-Login-1.0.51-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.51/MyPad-School-Login-Workshop-v1.0.51-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.51/MyPad-School-Login-Workshop-v1.0.51-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.51-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.52) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.52/MyPad-School-Login-Setup-1.0.52-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.52/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.52/MyPad-School-Login-1.0.52-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.52/MyPad-School-Login-1.0.52-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.52/MyPad-School-Login-Workshop-v1.0.52-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.52/MyPad-School-Login-Workshop-v1.0.52-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.52-docs-r1-publication.json)
 
-[本版驗收範圍](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.51.md)
+[本版驗收範圍](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.52.md)
 
 按「測試學生」再選「測試學生分組」，獨立的 12 位測試學生可手動、依序或亂數分組。按「選擇測試學生」試用，再按「返回授課教師」。練習只留在目前分頁。教師可從「班級與資料」的學生總表按「移除」並確認，取消該生在此看板的資格與分組，保留帳號、作品及其他看板。在「已移除的學生」按「還原」後請重新分組。 [操作說明](TEST-STUDENTS.md)
 
-Windows v1.0.51 請直接使用[本機啟動及 iPad 部署](SCHOOL-ROLLOUT.md)。新主機用本機隨機金鑰的雜湊建立識別碼，僅允許私人 IPv4 的 HTTPS 看板。Google 登入時核對實際來源，確認後才回傳加密身分。這類主機不能代管憑證、冒用舊校名或取得公網授權。以下登記與認領流程只供舊版或命令列主機維護。
+Windows v1.0.52 請直接使用[本機啟動及 iPad 部署](SCHOOL-ROLLOUT.md)。新主機用本機隨機金鑰的雜湊建立識別碼，僅允許私人 IPv4 的 HTTPS 看板。Google 登入時核對實際來源，確認後才回傳加密身分。這類主機不能代管憑證、冒用舊校名或取得公網授權。以下登記與認領流程只供舊版或命令列主機維護。
 
-使用 Windows 安裝程式的老師請讀 [iPad 操作說明](WINDOWS-PILOT.md)。以下為維運人員的固定網址主機與命令列流程。Windows 主機安裝 MyPad v1.0.51 後，開啟「MyPad」捷徑，能在「MyPad登入」視窗設定 HTTPS。全新教室由講師在教師主機先登入，首個成功登入的帳號會成為授課教師。之後才開放學員看板碼。下方認領連結僅適用於命令列主機。請勿同時在同一 IP、連接埠啟動兩個服務。
+使用 Windows 安裝程式的老師請讀 [iPad 操作說明](WINDOWS-PILOT.md)。以下為維運人員的固定網址主機與命令列流程。Windows 主機安裝 MyPad v1.0.52 後，開啟「MyPad」捷徑，能在「MyPad登入」視窗設定 HTTPS。全新教室由講師在教師主機先登入，首個成功登入的帳號會成為授課教師。之後才開放學員看板碼。下方認領連結僅適用於命令列主機。請勿同時在同一 IP、連接埠啟動兩個服務。
 
 ## 校方準備
 
 Windows 教師主機一律使用[專屬網址](WINDOWS-PILOT.md)。以下固定內網和命令列設定只適用於舊版命令列主機。
 
-- 先取得校方同意，由資訊組指定測試教師、主機固定內網 IPv4、連接埠及准許的教學網段。驗收請使用成年教師本人的帳號與合成教材。
-- 平板要能連到教師主機，並信任該內網 IP 的 HTTPS 憑證。請檢查 Wi-Fi 裝置隔離及 Windows 防火牆。不要將校內服務開放到公網，不要略過憑證警告。
+- 先取得校方同意，由資訊組指定測試教師、主機固定私有或公網 IPv4、連接埠及准許的教學網段。驗收請使用成年教師本人的帳號與合成教材。
+- 平板要能連到教師主機，並信任該所選 IP 的 HTTPS 憑證。請檢查 Wi-Fi 裝置隔離及 Windows 防火牆。不要將校內服務開放到公網，不要略過憑證警告。
 - Google 路徑需要瀏覽器可連線到登入站及 Google，教師主機可向登入站發出 HTTPS 請求。新北路徑需要瀏覽器及主機能連到新北官方服務。Workspace 若受限制，請資訊組核對 MyPad Login Lab 網頁用戶端的基本登入權限。
 - 由維運方管理共用 Google 用戶端。學校取得的是本機專用註冊檔，教師無須申請 Google OAuth 或提供密碼。共用登入服務只負責確認身分。Windows 主機另行取得 Drive 授權並備份。Windows 啟動器可手動檢查、下載及確認安裝更新。
 

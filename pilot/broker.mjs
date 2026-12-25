@@ -1,6 +1,32 @@
+import { request as httpsRequest } from "node:https";
+
+// 雙網卡主機必須從教師選定的公網 IP 發出 A 紀錄請求，讓登入站核對來源。
+// 固定目的地，不跟隨重新導向。DNS-01、登入及私有 IP 仍走原來的連線。
+export function boundAddressRequest(url, options, localAddress, send = httpsRequest) {
+  if (url !== "https://mypad-login-lab.pages.dev/v2/lan" ||
+      !classroomPublic(localAddress) || options.body.get("action") !== "address" ||
+      options.body.get("value") !== localAddress) throw Error("無法核對所選公網 IPv4。");
+  return new Promise((resolve, reject) => {
+    const req = send(url, {
+      method:"POST", family:4, localAddress, agent:false, signal:options.signal,
+      headers:{...options.headers, "Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"}
+    }, res => {
+      let data = "";
+      res.setEncoding("utf8");
+      res.on("error", reject);
+      res.on("data", chunk => {
+        data += chunk;
+        if (data.length > 4096) res.destroy(Error("專屬網址回應過大。"));
+      });
+      res.on("end", () => resolve({ok:res.statusCode === 200, status:res.statusCode, json:async()=>JSON.parse(data)}));
+    });
+    req.on("error", reject);
+    req.end(options.body.toString());
+  });
+}
 import { createHash, randomBytes } from "node:crypto";
 import { compactDecrypt, generateKeyPair, exportJWK } from "jose";
-import { publicIP } from "./address.mjs";
+import { publicIP, classroomPublic } from "./address.mjs";
 import {schoolDisplay, isLocalHost} from "./product.mjs";
 export const publicSite = "https://mypad-login-lab.pages.dev";
 export const digest = (s) => createHash("sha256").update(s).digest("base64url");
@@ -47,7 +73,9 @@ export class Broker {
   }
   async #api(method, data, timeout = 10000) {
     try {
-      const res = await this.#request(this.site + "/v2/" + method, {
+      const send = method === "lan" && data.action === "address" && classroomPublic(data.value) && this.#request === fetch
+        ? (url, args) => boundAddressRequest(url, args, data.value) : this.#request;
+      const res = await send(this.site + "/v2/" + method, {
         method: "POST",
         redirect: "error",
         signal: AbortSignal.timeout(timeout),

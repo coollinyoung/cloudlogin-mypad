@@ -139,7 +139,7 @@ export function schoolFlow({
     if (path === "/v2/lan") {
       const assigned = await schoolHost(env, h, f.get("action") === "plan" && f.get("terms") === "1.8");
       let result;
-      try { result = await updateRecords(env,assigned,f); }
+      try { result = await updateRecords(env,assigned,f,fetch,req.cf && !req.headers.has("cf-worker") ? req.headers.get("cf-connecting-ip") : null); }
       catch(err) {
         return json({error:"dns_unavailable",stage:/^(DNS(_[0-9]{3})?|Zone|Conflict)$/.test(err.message)?err.message:"network"},503);
       }

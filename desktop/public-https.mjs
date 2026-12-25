@@ -2,7 +2,7 @@
 // Use Node's bundled trust store only, even if a system/extra local CA was installed.
 import { constants, X509Certificate } from "node:crypto";
 import { createSecureContext, rootCertificates } from "node:tls";
-import { privateIP, trialName } from "../pilot/address.mjs";
+import { privateIP, classroomPublic, trialName } from "../pilot/address.mjs";
 
 const isrgRoots = rootCertificates.filter(pem => {
   const { subject } = new X509Certificate(pem);
@@ -20,8 +20,8 @@ export function requireDedicated(mode, managed, row, desktop) {
   if (mode !== "dynv6" || managed !== false)
     throw Error("僅支援 Let’s Encrypt 專屬網址。請重新開啟啟動器。");
   if (!desktop) throw Error("請先核對原教師主機設定。已保留原有設定與資料。");
-  if (!row || row.restricted || row.hotspot || !privateIP(row.ip))
-    throw Error("專屬網址需要實體 Wi-Fi 或有線網卡的內網 IPv4 位址。");
+  if (!row || row.restricted || row.hotspot || !(privateIP(row.ip) || (row.publicAddress === true && classroomPublic(row.ip))))
+    throw Error("專屬網址需要實體 Wi-Fi 或有線網卡的公網或私有 IPv4 位址。");
 }
 
 export function publicTLS(initial) {

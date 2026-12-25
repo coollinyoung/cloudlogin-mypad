@@ -76,7 +76,7 @@ function showNetworks(data) {
   if (selectedRow()?.restricted || selectedRow()?.hotspot) choice = undefined;
   if (!selectedRow()) $("lanConsent").checked = false;
   const hint = $("selectionHint");
-  const prompt = "請選擇可連上網際網路、學生也能連到的內網網卡。";
+  const prompt = "請選擇可連上網際網路、學生也能連到的網卡（真實 IP 或虛擬 IP）。";
   hint.textContent =
     previous &&
     !selectedRow() &&
@@ -103,7 +103,7 @@ function showNetworks(data) {
     });
     address.textContent = row.ip;
     detail.textContent = [
-      row.hotspot || row.restricted ? "不支援，請選實體內網網卡" : "區域網路",
+      row.hotspot || row.restricted ? "不支援，請選實體網卡" : row.publicAddress ? "真實 IP · 公網 IPv4" : "虛擬 IP · 私有 IPv4",
       row.bits ? "網段 /" + row.bits : "",
       !row.restricted &&
       row.ip === data.preferred?.ip &&
@@ -147,7 +147,7 @@ function input() {
   for (const radio of $("ip").querySelectorAll("input"))
     radio.disabled = busy || radio.dataset.unavailable === "true";
   const eligible = !!row && !row.hotspot && !row.restricted;
-  const needsConsent = eligible && !snapshot.lanAccepted;
+  const needsConsent = eligible && (row.publicAddress || !snapshot.lanAccepted);
   $("enrollment").hidden = live || !needsConsent;
   $("lanConsent").disabled = live || busy || !needsConsent;
   $("mode").hidden = !eligible;
@@ -159,8 +159,9 @@ function input() {
   $("openData").disabled = busy || !hasData;
   $("openUpdateBackup").disabled = busy || !hasData;
   $("scope").textContent = !eligible
-      ? "請選擇學生裝置可連到的實體 Wi-Fi 或有線內網網卡。"
+      ? "請選擇學生裝置可連到的實體 Wi-Fi 或有線網卡（真實 IP 或虛擬 IP）。"
       : (snapshot.local === false ? "沿用原教室、教師帳號與教材。首次啟用請核對網卡並同意下方協議。" : "") +
+        (row.publicAddress ? "真實 IP 可能從校外連到，啟動時核對連線來源。請確認允許公開此 IP，僅向班級提供邀請。" : "") +
         ($("ipad").value.trim() ? "僅限教師主機與指定的 iPad。" : "同網段及可達的跨網段皆可掃碼。") +
         "重啟後請重掃新碼。首次簽發需稍候，之後會自動續期。";
 }

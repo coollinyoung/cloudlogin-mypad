@@ -114,7 +114,7 @@ const outline=`
 teacher|校園裡，哪裡最涼快？|先看一堂課如何進行|講師在「老師的引導」提出問題，請各組比較操場和樹下。|學員在「我的分享」貼出觀察，到另一組的貼文追問一句。|把還不能確定的答案放到「想問的問題」，當作下一次實驗的起點。|先請大家選一處午休時最想停留的地方。追問「什麼現象讓你這樣想？」若主機已備妥，可直接從目錄跳到「登入與身分」。
 guide|在教師電腦安裝 MyPad|只有開課主機需要 Windows x64|下載 Windows 安裝程式，或解壓縮完整離線部署包。核對 SHA-256 後執行安裝程式。|點兩下桌面的「MyPad」藍色圖示。視窗標題為「MyPad登入」，從「安裝與使用說明」可開啟本簡報。|學員準備 iPad 或電腦瀏覽器即可。主機與學員裝置都要能上網。|安裝檔未簽章，請先確認來源與雜湊。舊教室先備份再停止看板，使用原 Windows 帳戶覆蓋安裝。參加研習的老師不必安裝主機軟體。
 school|裝好就能在家備課|在家或在校都免啟用碼|在「MyPad登入」左下方確認 © 2026 MyPad，再選「教學空間」。|選好網路，按「啟動並開啟我的看板」。程式自動建立這台電腦的主機身分。|用 Google 或新北市教育帳號登入。首次登入的老師會成為授課教師。|版權宣告列出「MyPad由板橋國小 楊凱文製作」及 coollinyoung@gmail.com。點信箱可開啟郵件程式。登入需要網路。老師自行安裝即可使用共用 Google 登入服務，無須申請 OAuth。舊教室請使用原 Windows 帳戶覆蓋安裝。
-activate|校內使用專屬網址|先選教師電腦的實體內網網卡|只使用 Let’s Encrypt 專屬網址，請選學生可連到的 Wi-Fi 或有線網卡。|閱讀並同意訂戶協議，按「啟動並開啟我的看板」。|等到「專屬網址已驗證」再讓學生掃碼。教師要先登入。|舊教室沿用原帳號與教材，不需重新建立。登入服務為此安裝配發固定的隨機子網域。dynv6 公開名稱及校內 IP，教材仍在本機。首次簽發需等候，重啟及運行期間自動檢查續期。
+activate|校內使用專屬網址|真實 IP 或虛擬 IP 都可選|只使用 Let’s Encrypt 專屬網址，請選學生可連到的 Wi-Fi 或有線網卡。|閱讀並同意訂戶協議，按「啟動並開啟我的看板」。|等到「專屬網址已驗證」再讓學生掃碼。教師要先登入。|公網可能從校外連到，須核對來源，僅向班級分享邀請。登入服務為此安裝配發固定的隨機子網域。dynv6 公開名稱及所選 IP，教材仍在本機。首次簽發需等候，重啟及運行期間自動檢查續期。
 r:workshop-https|確認連線，再開始上課|使用專屬網址時不必安裝憑證|啟動程式自動核對 Let’s Encrypt 憑證與網址。|iPad 用 Safari 掃當次 QR，選 Google 或新北市教育帳號。|遇到私人連線警告請停止。核對網址、日期與校內網路。|跨網段需校網 DNS 能解析內網位址，且路由與 TCP 8943 允許連線。換網卡請重啟並重掃。舊 IP 書籤請改掃新碼。
 r:workshop-ipad|換網路或憑證到期時|驗證完成後再開放學生連線|停板後重新選擇學生可連到的實體網卡。|核對電腦時間與校內 DNS，再按「啟動並開啟我的看板」。|請學生重掃本次 QR 碼，不要用 IP 直接登入。|憑證會自動續期。無有效憑證時暫停連線，不會改用自簽憑證。原有看板與教材保留。
 #登入與身分
@@ -253,7 +253,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.51</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.52</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance', sizing=l.key==='tools';
@@ -294,7 +294,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.51 的示範教室。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.52 的示範教室。</p>';
  const refs=[];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);
  if(l.key==='mapselect'||l.key==='appearance')refs.push(['OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright'],['圖資來源','https://openfreemap.org/']);

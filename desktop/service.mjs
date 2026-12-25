@@ -22,7 +22,7 @@ import {
 } from "../pilot/product.mjs";
 import { Broker, proof } from "../pilot/broker.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
-import { boardURL, approved, PORT } from "../pilot/address.mjs";
+import { boardURL, approved, PORT, classroomPublic, privateIP } from "../pilot/address.mjs";
 import { requireDedicated, publicTLS, publicClassroom } from "./public-https.mjs";
 import { prepareLan } from "./lan-https.mjs";
 import { issue, inspect } from "./tls.mjs";
@@ -268,13 +268,17 @@ export function controller({
     } else {
       const current = host();
       requireDedicated(accessMode, managed, row, !current || current.desktop === true);
-      if (!current && consent !== true) throw Error("請先閱讀並同意訂戶協議。");
+      if ((!current || row.publicAddress) && consent !== true) throw Error("請先閱讀並同意訂戶協議。");
     }
     const h = host(true);
     const ipOrigin = new URL(boardURL(ip)).origin;
-    if (!simulate && !approved({ ...h, extraIP }, ipOrigin))
+    if (!simulate && !row.publicAddress && !approved({ ...h, extraIP }, ipOrigin))
       throw Error("網路位址已變動，請重新偵測。");
-    const legacy = row.restricted ? null : restrict(row, ipad);
+    if (row.publicAddress && ipad && (ipad === ip || !(privateIP(ipad) || classroomPublic(ipad))))
+      throw Error("請核對指定 iPad 的 IPv4 位址。");
+    // 公網一律走當次班級邀請，單台限定仍只接受教師及指定裝置。
+    const legacy = row.publicAddress ? remote => remote === ip || (!!ipad && remote === ipad)
+      : row.restricted ? null : restrict(row, ipad);
     if (!simulate) {
       const accepted = h.id + ":1.8";
       if (secret.read("lan-consent.bin")?.host !== accepted) {

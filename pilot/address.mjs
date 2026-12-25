@@ -36,3 +36,15 @@ export function trialName(name) {
   return typeof name === "string" && name.length <= 200 &&
     /^mp-[a-f0-9]{24}\.(?:mypad\.dns\.army|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:dynv6\.net|dynv6\.com|v6\.rocks|v6\.army|v6\.navy|dynv6\.org))$/.test(name);
 }
+
+// 公網必須是單播 IPv4。剔除共享、文件、測試、保留和多播位址。
+export function classroomPublic(ip) {
+  if (!ipv4(ip) || privateIP(ip)) return false;
+  const [a,b,c] = ip.split(".").map(Number);
+  return a > 0 && a < 224 && a !== 127 &&
+    !(a === 100 && b >= 64 && b <= 127) &&
+    !(a === 169 && b === 254) &&
+    !(a === 192 && ((b === 0 && (c === 0 || c === 2)) || (b === 88 && c === 99))) &&
+    !(a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) &&
+    !(a === 203 && b === 0 && c === 113);
+}

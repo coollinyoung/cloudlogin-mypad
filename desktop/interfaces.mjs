@@ -2,12 +2,12 @@ import { networkInterfaces } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { isIPv4, BlockList } from "node:net";
-import { privateIP, publicIP } from "../pilot/address.mjs";
+import { privateIP, publicIP, classroomPublic } from "../pilot/address.mjs";
 import path from "node:path";
 const run = promisify(execFile);
 const virtual =
   /vEthernet|VirtualBox|VMware|Loopback|Hyper-V|WSL|Docker|VPN|TAP-Windows|WireGuard|Tailscale|ZeroTier|Bluetooth|虛擬交換器/i;
-export function selectInterfaces(rows, physical, extraIP, blocked = []) {
+export function selectInterfaces(rows, physical, extraIP, blocked = [], dedicated = false) {
   // 先整理能實際連線的 IPv4 介面。公網授權只比對教師主機位址，不能拿來當個別學生的位址清單。
   const list = [];
   for (const [name, items] of Object.entries(rows)) {
@@ -23,6 +23,13 @@ export function selectInterfaces(rows, physical, extraIP, blocked = []) {
       if (!privateIP(ip) && !publicIP(ip)) continue;
       const bits = Number(row.cidr.split("/")[1]);
       if (!Number.isInteger(bits) || bits < 1 || bits > 32) continue;
+      if (dedicated) {
+        if (!physical?.has(name) || hotspot || !(privateIP(ip) || classroomPublic(ip))) continue;
+        const copies = Object.values(rows).flat().filter(x => x.family === "IPv4" && x.address === ip);
+        if (copies.length !== 1) { blocked.push({name,ip,reason:"多張網卡使用相同 IP"}); continue; }
+        list.push({name,ip,bits,hotspot:false,restricted:false,publicAddress:classroomPublic(ip)});
+        continue;
+      }
       if (!privateIP(ip) && ip !== extraIP) {
         blocked.push({ name, ip, reason: "此主機尚未核准使用這個公網 IP" });
         continue;
@@ -44,6 +51,7 @@ export function selectInterfaces(rows, physical, extraIP, blocked = []) {
   });
   return unique.sort(
     (a, b) =>
+      Number(!!a.publicAddress) - Number(!!b.publicAddress) ||
       Number(a.restricted) - Number(b.restricted) ||
       Number(a.hotspot) - Number(b.hotspot),
   );
@@ -94,6 +102,11 @@ export async function authorizedInterfaces(rows, physical, broker) {
   }
   return { rows: local, blocked, extraIP: null };
 }
+// 專屬網址模式以作業系統的實體網卡清單為準。連線來源另由登入站核對。
+export function dedicatedInterfaces(rows, physical) {
+  const blocked = [];
+  return {rows:selectInterfaces(rows, physical, null, blocked, true),blocked};
+}
 export async function discover(broker) {
   const exe = path.join(
     process.env.SystemRoot,
@@ -117,16 +130,7 @@ export async function discover(broker) {
     }
     throw Error("無法核對實體網卡。請確認網路連線後按「重新偵測」。");
   });
-  const result = await authorizedInterfaces(
-    networkInterfaces(),
-    new Set(stdout.trim().split(/\r?\n/)),
-    broker,
-  );
-  if (!broker) {
-    for (const item of result.blocked)
-      if (publicIP(item.ip)) item.reason = "專屬網址只支援實體內網 IPv4";
-  }
-  return result;
+  return dedicatedInterfaces(networkInterfaces(), new Set(stdout.trim().split(/\r?\n/).filter(Boolean)));
 }
 export function restrict(row, ipad = "") {
   // 限制套用在連入端。把選用的單台平板位址留空時，應走班級共用的網段規則。

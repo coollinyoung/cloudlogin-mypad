@@ -1,4 +1,4 @@
-import { privateIP, trialName, PORT } from "../pilot/address.mjs";
+import { privateIP, classroomPublic, trialName, PORT } from "../pilot/address.mjs";
 
 // 只在主機金鑰驗證成功後配發。登入回呼僅查詢已配發的名稱，絕不因登入而建立 DNS 紀錄。
 export async function schoolHost(env, host, allocate = false) {
@@ -41,7 +41,7 @@ export function trialSite(env, host) {
 
 const base = "https://dynv6.com/api/v2/zones/";
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
-export async function updateRecords(env, host, fields, request = fetch) {
+export async function updateRecords(env, host, fields, request = fetch, sourceIP = null) {
   const site = trialSite(env, host);
   if (!site) return null;
   const action = fields.get("action");
@@ -52,7 +52,7 @@ export async function updateRecords(env, host, fields, request = fetch) {
   if (
     fields.get("name") !== site.name ||
     (a
-      ? !privateIP(value)
+      ? !(privateIP(value) || (classroomPublic(value) && sourceIP === value))
       : !["present", "cleanup"].includes(action) ||
         !/^[A-Za-z0-9_-]{43}$/.test(value))
   )

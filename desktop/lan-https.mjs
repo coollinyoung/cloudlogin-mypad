@@ -5,10 +5,11 @@ import { lookup } from "node:dns/promises";
 import { connect, createServer } from "node:tls";
 import { once } from "node:events";
 import { setTimeout as wait } from "node:timers/promises";
-import { privateIP, trialName, PORT } from "../pilot/address.mjs";
+import { privateIP, classroomPublic, trialName, PORT } from "../pilot/address.mjs";
 
 const day = 86400000;
 const message = {
+  publicDNS: "無法核對公網 IP 或 DNS。請確認所選實體網卡能以該 IP 直連網際網路，或改選可達的私有 IP。",
   plan: "暫時無法取得專屬網址，可能是連線異常或新網址配額已滿。請確認網路後再試，教室資料仍保留。",
   dns: "校內網址尚未指向所選網卡。請稍候再試，並確認校園 DNS 允許解析至內網。",
   issue:
@@ -105,7 +106,7 @@ async function provision(
 ) {
   let phase = "plan";
   try {
-    if (onlyCertificate ? ip !== undefined : !privateIP(ip)) throw Error();
+    if (onlyCertificate ? ip !== undefined : !(privateIP(ip) || classroomPublic(ip))) throw Error();
     const { name } = await broker.lan("plan");
     if (!trialName(name)) throw Error();
     const file = "lan-" + name + ".bin",
@@ -120,13 +121,13 @@ async function provision(
     phase = "cleanup";
     await cleanup();
     if (!onlyCertificate) {
-      phase = "dns";
+      phase = classroomPublic(ip) ? "publicDNS" : "dns";
       // 已經完全吻合時不重寫 DNS。換網路仍須等所有解析結果一致才可繼續。
       const matches = async () => {
         const answers = await resolve(name, { all: true }).catch(() => []);
         return answers.length > 0 && answers.every(row => row.address === ip);
       };
-      if (!await matches()) {
+      if (classroomPublic(ip) || !await matches()) {
         await update("address", ip);
         for (let i = 0; !await matches(); i++) {
           if (i >= 9) throw Error();
