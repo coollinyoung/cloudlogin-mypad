@@ -1,0 +1,19 @@
+{
+  "release": "v1.0.53",
+  "edition": "免啟用碼版",
+  "date": "2026-12-25",
+  "documentationRevision": 1,
+  "tests": {
+    "windows": 205
+  },
+  "passed": 205,
+  "failed": 0,
+  "summary": "免啟用碼版 205 項自動測試通過。解開 Windows 安裝程式後核對 80 個檔案。五種 iPhone WebKit 設定共 25 次模擬通過。隔離舊教室沿用原登記與三面看板，切換兩張實體網卡後重新確認授權。已核對公網來源、拒絕未授權要求。NET-05 驗證切換網卡、等待 DNS、逾時、取消後重選及暫時拒絕連線後恢復。DNS 寫入及簽發採隔離測試。真人教師 Google 與新北市教育帳號、校內受管 iPad 依本次安排另列補測。",
+  "installer": {
+    "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.53/MyPad-School-Login-Setup-1.0.53-x64.exe",
+    "sha256": "ad0f3fba21e36c94959c3a87d1c91476f63790cf3b970179d94f29d5e6eed9bf"
+  },
+  "preserveOriginal": true,
+  "productionClassroomTest": false,
+  "studentCrossDevice": false
+}

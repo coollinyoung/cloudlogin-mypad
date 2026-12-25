@@ -57,11 +57,17 @@ export function publicTLS(initial) {
 }
 
 // Keep the hostname requirement on every HTTP request, including resumed TLS sessions.
-export function publicClassroom(room, info) {
+export function publicClassroom(room, info, onLocalEntry) {
   const authority = new URL(info.origin).host;
   return {...room, middleware(req, res, next) {
     if (req.headers.host !== authority || req.socket.servername !== info.name || Date.now() >= info.expiry)
       return res.status(403).end();
+    if (onLocalEntry && info.ip && req.method === "POST" && req.originalUrl === "/class" &&
+        req.socket.remoteAddress?.replace(/^::ffff:/, "") === info.ip) {
+      res.once("finish", () => {
+        if (res.statusCode === 204) onLocalEntry();
+      });
+    }
     return room.middleware(req,res,next);
   }};
 }

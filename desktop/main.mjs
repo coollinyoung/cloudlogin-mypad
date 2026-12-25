@@ -216,6 +216,10 @@ async function run() {
     )
       return { error: "無法確認操作來源。" };
     // Checking and downloading must never block classroom controls.
+    if (cmd === "cancelDNS") {
+      host.cancelDNS();
+      return {};
+    }
     if (cmd === "updateCancel") {
       if (!busy) updates.cancel();
       return {};

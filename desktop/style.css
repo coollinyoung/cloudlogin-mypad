@@ -147,6 +147,15 @@ aside button[aria-current="page"] {
 #navHelp {
   padding: 10px 0;
 }
+#startup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  color: #204777;
+  font-size: 15px;
+}
 #state {
   margin-top: 5px;
 }

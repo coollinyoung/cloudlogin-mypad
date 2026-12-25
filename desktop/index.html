@@ -101,6 +101,10 @@
               啟動並產生 QR Code
             </button>
           </div>
+          <div id="startup" hidden>
+            <span id="startupText" role="status"></span>
+            <button id="cancelDNS" class="secondary small" hidden>取消等待</button>
+          </div>
         </section>
         <div id="live" hidden>
           <section class="activeCard">
@@ -114,6 +118,7 @@
                   開啟我的看板 <span aria-hidden="true">↗</span></button
                 ><button id="switchAdapter" class="secondary">切換網卡</button>
               </div>
+              <p id="browserHint" class="hint" role="status" hidden>看板已啟動，但尚未收到這台電腦的瀏覽器連線。若顯示「拒絕連線」，請稍候重新載入，或按「開啟我的看板」。不用停板。遇到憑證警告請停止登入。</p>
             </div>
             <div id="firstTeacher" hidden role="status">
               <h3>請講師先登入</h3>
@@ -371,7 +376,8 @@
         </section>
         <section class="card release-notes" aria-labelledby="notesTitle">
           <h2 id="notesTitle">版本更新說明</h2>
-          <ol><li data-version="1.0.52"><strong>v1.0.52</strong><span>真實 IP 與虛擬 IP 皆可使用專屬網址。公網會核對來源，仍須驗證公開憑證。</span></li>
+          <ol><li data-version="1.0.53"><strong>v1.0.53</strong><span>加快網卡偵測。換卡時顯示 DNS 等待進度，可取消。短暫拒絕連線時自動重試。</span></li>
+            <li data-version="1.0.52"><strong>v1.0.52</strong><span>真實 IP 與虛擬 IP 皆可使用專屬網址。公網會核對來源，仍須驗證公開憑證。</span></li>
 <li data-version="1.0.51"><strong>v1.0.51</strong><span>舊登記教室可沿用原帳號與教材，選擇內網網卡並驗證專屬網址後登入。</span></li>
             <li data-version="1.0.50"><strong>v1.0.50</strong><span>只用 Let’s Encrypt 公開憑證。驗證後分享專屬網址，自動續期，無須手動安裝根憑證。</span></li>
               <li data-version="1.0.49"><strong>v1.0.49</strong><span>畫筆與共作白板的九種工具統一使用紫色箭頭，尖端就是繪圖與擦除位置。移動畫面或底圖時保留原指標。</span></li>
@@ -420,7 +426,8 @@
             IP。按「啟動並開啟我的看板」，再選擇登入方式。若只需提供學生連線，按「啟動並產生
             QR Code」。
           </p>
-          <h3>2　準備平板</h3>
+            <p>切換網卡後，請等候 DNS 更新。啟動器會自動重試，最長等待 75 秒，期間可按「取消等待」。若看板已運作但瀏覽器拒絕連線，請重新載入或按「開啟我的看板」，不用停止看板。</p>
+            <h3>2　準備平板</h3>
           <p>教師登入後，請學生掃本次專屬網址的 QR Code。遇到憑證警告請停止登入，並確認網路與系統時間。</p>
           <h3>3　掃碼登入</h3>
           <p>

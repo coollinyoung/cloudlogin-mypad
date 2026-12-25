@@ -54,7 +54,7 @@ export function classroomHost(secret, directory, create = false) {
 export async function classroomConnection(host, secret) {
   if (isLocalHost(host.id)) return host;
   const registered = new Broker(host);
-  await registered.network();
+  await registered.network({startup:true});
   const file = "lan-device-" + host.id + ".bin";
   let key = secret.read(file);
   if (key === null) {

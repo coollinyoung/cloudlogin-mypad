@@ -8,14 +8,64 @@ import { setTimeout as wait } from "node:timers/promises";
 import { privateIP, classroomPublic, trialName, PORT } from "../pilot/address.mjs";
 
 const day = 86400000;
+const dnsBudget = 75000;
 const message = {
   publicDNS: "無法核對公網 IP 或 DNS。請確認所選實體網卡能以該 IP 直連網際網路，或改選可達的私有 IP。",
   plan: "暫時無法取得專屬網址，可能是連線異常或新網址配額已滿。請確認網路後再試，教室資料仍保留。",
   dns: "校內網址尚未指向所選網卡。請稍候再試，並確認校園 DNS 允許解析至內網。",
+  waiting: "專屬網址仍未指向所選網卡。請確認校園 DNS 允許解析此位址，稍後再按啟動。原教室與資料已保留。",
   issue:
     "無法完成網域驗證或簽發憑證。請確認網路與系統時間，稍後再試。請勿略過 Safari 安全警告。",
   cleanup: "驗證紀錄尚未清除。請重新連線後再啟動，系統會重試。",
 };
+
+// getaddrinfo 可能比系統 DNS 的正常快取時間更慢。只接受本次查詢的結果，
+// 遲到的回應不能啟動教室，也不能阻止教師取消。不要清除整台電腦的 DNS 快取。
+export async function addressMatches(name, ip, resolve = lookup, timeout = 2500, signal) {
+  signal?.throwIfAborted();
+  let timer, cancel;
+  try {
+    const answers = await Promise.race([
+      resolve(name, { all: true }),
+      new Promise(done => {
+        cancel = () => done([]);
+        timer = setTimeout(cancel, timeout);
+        signal?.addEventListener("abort", cancel, {once:true});
+      }),
+    ]);
+    return answers.length > 0 && answers.every(row => row.address === ip);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    if (cancel) signal?.removeEventListener("abort", cancel);
+    signal?.throwIfAborted();
+  }
+}
+
+// 換卡先更新 A 紀錄，避免剛好在換卡前再將舊 IP 放進 Windows DNS 快取。
+// 同卡私有位址且解析一致時直接通過。公網仍須每次核對來源。
+export async function syncAddress({name, ip, previousIP, fresh = false, update, resolve, pause = wait,
+  progress = () => {}, signal, clock = Date.now}) {
+  const changed = previousIP && previousIP !== ip;
+  if (!fresh && !classroomPublic(ip) && !changed && await addressMatches(name, ip, resolve, 2500, signal)) return;
+  progress("address");
+  await update("address", ip);
+  const started = clock();
+  let slept = 0;
+  const left = () => dnsBudget - Math.max(clock() - started, slept);
+  for (let attempt = 0; ; attempt++) {
+    const remaining = left();
+    if (remaining <= 0) break;
+    progress("waiting", Math.ceil(remaining / 1000));
+    if (await addressMatches(name, ip, resolve, Math.min(2500, remaining), signal)) return;
+    const delay = Math.min(250 * 2 ** attempt, 3000, left());
+    if (delay <= 0) break;
+    await pause(delay, undefined, {signal});
+    slept += delay;
+  }
+  throw Error(message.waiting);
+}
 const production = (accountKey, accountUrl) => {
   acme.axios.defaults.timeout = 15000;
   return new acme.Client({
@@ -101,12 +151,16 @@ async function provision(
     ca,
     pause = wait,
     now = Date.now,
+    previousIP,
+    progress = () => {},
+    signal,
   },
   onlyCertificate,
 ) {
   let phase = "plan";
   try {
     if (onlyCertificate ? ip !== undefined : !(privateIP(ip) || classroomPublic(ip))) throw Error();
+    progress("plan");
     const { name } = await broker.lan("plan");
     if (!trialName(name)) throw Error();
     const file = "lan-" + name + ".bin",
@@ -120,24 +174,27 @@ async function provision(
     }
     phase = "cleanup";
     await cleanup();
+    phase = "issue";
+    const old = secret.read(file);
     if (!onlyCertificate) {
       phase = classroomPublic(ip) ? "publicDNS" : "dns";
-      // 已經完全吻合時不重寫 DNS。換網路仍須等所有解析結果一致才可繼續。
-      const matches = async () => {
-        const answers = await resolve(name, { all: true }).catch(() => []);
-        return answers.length > 0 && answers.every(row => row.address === ip);
-      };
-      if (classroomPublic(ip) || !await matches()) {
-        await update("address", ip);
-        for (let i = 0; !await matches(); i++) {
-          if (i >= 9) throw Error();
-          await pause(3000);
-        }
-      }
+      progress("dns");
+      // 在 A 紀錄送出後按取消，Windows 仍可能快取上一次成功的 IP。
+      // 下次選回舊網卡時也要先核對伺服器端指向，不能只相信本機快取。
+      const switched = previousIP && previousIP !== ip;
+      const pendingSwitch = previousIP && secret.read("lan-switch.bin")?.pending;
+      if (switched && !pendingSwitch) secret.write("lan-switch.bin", {pending:true});
+      await syncAddress({name, ip, previousIP, fresh:pendingSwitch || (!old && !previousIP), update, resolve, pause, signal,
+        progress(stage, seconds) {
+          if (stage === "waiting") phase = stage;
+          progress(stage, seconds);
+        },
+      });
+      signal?.throwIfAborted();
     }
 
     phase = "issue";
-    const old = secret.read(file);
+    progress("certificate");
     let current;
     if (old) {
       try {
@@ -146,6 +203,7 @@ async function provision(
       if (current && now() < current.renewAt)
         return { info: current, material: old };
     }
+    progress("issue");
     let account = secret.read("lan-account.bin");
     if (!account) {
       account = { key: (await acme.crypto.createPrivateKey()).toString() };
@@ -215,6 +273,7 @@ async function provision(
       throw error;
     }
   } catch {
+    if (signal?.aborted) throw Error("已取消等待。重新選擇網卡後即可啟動，原教室與資料已保留。");
     throw Error(message[phase]);
   }
 }

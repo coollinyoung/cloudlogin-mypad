@@ -93,9 +93,12 @@ export async function launchBoard(
   };
   ensureCurrent();
   if (!onlyTrust) {
+    const cancelHint = !loopback && host.beforeOpen ? await host.beforeOpen() : undefined;
     try {
+      ensureCurrent();
       await open(url);
     } catch {
+      cancelHint?.();
       throw Error("無法開啟預設瀏覽器。可按「複製連線網址」貼入瀏覽器。");
     }
   }

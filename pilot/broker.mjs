@@ -1,4 +1,5 @@
 import { request as httpsRequest } from "node:https";
+import { setTimeout as pause } from "node:timers/promises";
 
 // 雙網卡主機必須從教師選定的公網 IP 發出 A 紀錄請求，讓登入站核對來源。
 // 固定目的地，不跟隨重新導向。DNS-01、登入及私有 IP 仍走原來的連線。
@@ -71,7 +72,7 @@ export class Broker {
     this.school = schoolDisplay(host.school);
     this.id = host.id;
   }
-  async #api(method, data, timeout = 10000) {
+  async #api(method, data, timeout = 10000, retry = false) {
     try {
       const send = method === "lan" && data.action === "address" && classroomPublic(data.value) && this.#request === fetch
         ? (url, args) => boundAddressRequest(url, args, data.value) : this.#request;
@@ -86,6 +87,12 @@ export class Broker {
         body: new URLSearchParams(data),
       });
       if (res.ok) return await res.json();
+      // 僅在啟動時重試登記核對及同一台裝置的網址查詢。不得重送授權、
+      // 登入兌換、DNS 寫入或被拒絕的請求。
+      if (retry && [502,503,504].includes(res.status)) {
+        await pause(300);
+        return this.#api(method, data, timeout);
+      }
       if (res.status === 403 && isLocalHost(this.id))
         deny("Google 登入服務暫時無法連接這台電腦。請稍後重試或使用新北市教育帳號。");
       if (res.status === 403)
@@ -93,17 +100,23 @@ export class Broker {
       if (res.status === 410) deny();
     } catch (e) {
       if (e.code === "PILOT") throw e;
+      if (retry && (e.name === "TimeoutError" ||
+          ["EAI_AGAIN","ECONNRESET","ETIMEDOUT","UND_ERR_SOCKET","UND_ERR_CONNECT_TIMEOUT"].includes(e.cause?.code))) {
+        await pause(300);
+        return this.#api(method, data, timeout);
+      }
     }
     deny("暫時無法連線到 Google 共用登入站。可以重試或改用新北市教育帳號。");
   }
   async lan(action, name, value) {
     const fields = action === "plan" ? {action,terms:"1.8"} : {action, name, value};
-    const reply = await this.#api("lan", fields, 30000);
+    const reply = action === "plan" ? await this.#api("lan", fields, 7000, true)
+      : await this.#api("lan", fields, 30000);
     if (action !== "plan" && reply.ok !== true) deny();
     return reply;
   }
-  async network() {
-    const { extraIP } = await this.#api("network", { check: "1" }, 4000);
+  async network({ startup = false } = {}) {
+    const { extraIP } = await this.#api("network", { check: "1" }, 4000, startup);
     if (extraIP !== null && !publicIP(extraIP)) deny();
     return extraIP;
   }

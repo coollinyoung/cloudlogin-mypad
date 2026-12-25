@@ -115,21 +115,25 @@ export async function discover(broker) {
     "v1.0",
     "powershell.exe",
   );
-  const script =
-    "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ErrorActionPreference='Stop';Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {$_.Name}";
-  const query = () => run(
+  // 直接查詢 Windows 網卡提供者，避免每次開啟及啟動都載入整個 NetAdapter 模組。
+  // 每次都取最新的硬體及連線狀態，舊版 Windows 查詢失敗才改用原來的命令。
+  const prefix = "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ErrorActionPreference='Stop';";
+  const query = (script, timeout) => run(
     exe,
-    ["-NoProfile", "-NonInteractive", "-Command", script],
-    { encoding: "utf8", timeout: 12000, windowsHide: true },
+    ["-NoProfile", "-NonInteractive", "-Command", prefix + script],
+    { encoding: "utf8", timeout, windowsHide: true },
   );
-  // A busy Windows host may time out during the initial adapter query.
-  // Retry once using the same physical-only filter, never a cached IP list.
-  const { stdout } = await query().catch(async (error) => {
-    if (error.killed) {
-      try { return await query(); } catch {}
+  let stdout;
+  try {
+    ({stdout} = await query(
+      "$q = New-Object System.Management.ManagementObjectSearcher('root\\StandardCimv2','SELECT Name FROM MSFT_NetAdapter WHERE HardwareInterface = TRUE AND InterfaceOperationalStatus = 1');$q.Get() | ForEach-Object { $_.Name }", 4000));
+  } catch {
+    try {
+      ({stdout} = await query("Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | ForEach-Object {$_.Name}", 12000));
+    } catch {
+      throw Error("無法核對實體網卡。請確認網路連線後按「重新偵測」。");
     }
-    throw Error("無法核對實體網卡。請確認網路連線後按「重新偵測」。");
-  });
+  }
   return dedicatedInterfaces(networkInterfaces(), new Set(stdout.trim().split(/\r?\n/).filter(Boolean)));
 }
 export function restrict(row, ipad = "") {

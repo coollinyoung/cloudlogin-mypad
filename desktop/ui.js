@@ -140,6 +140,21 @@ function state(text) {
   $("state").textContent = text;
   $("state").classList.toggle("on", live);
 }
+const startupText = {
+  adapter: "確認實體網卡…",
+  registration: "核對教師主機登記…",
+  plan: "取得教室專屬網址…",
+  dns: "核對專屬網址與網卡…",
+  address: "更新專屬網址的 IP…",
+  waiting: "等待 DNS 更新…",
+  certificate: "核對已儲存的公開憑證…",
+  issue: "申請或續期 Let’s Encrypt 公開憑證，請稍候…",
+  service: "啟動看板並測試 HTTPS 連線…",
+};
+$("cancelDNS").onclick = async () => {
+  $("cancelDNS").disabled = true;
+  await window.pilot.call("cancelDNS");
+};
 function input() {
   roles.controls();
   updateButtons();
@@ -190,6 +205,7 @@ function firstTeacher(pending) {
   if (pending) $("roleLive").hidden = true;
 }
 function view(on) {
+  $("browserHint").hidden = true;
   firstTeacher(false);
   $("tlsLive").hidden = !on;
   $("needLive").hidden = on;
@@ -247,7 +263,10 @@ async function execute(cmd, value) {
       if (live) roles.render(result, cmd, value);
       return;
     }
-    if (cmd === "openBoard") return await invoke("openBoard", value);
+    if (cmd === "openBoard") {
+      $("browserHint").hidden = true;
+      return await invoke("openBoard", value);
+    }
     const row = selectedRow();
     let r =
       cmd === "start"
@@ -326,6 +345,7 @@ async function execute(cmd, value) {
     error(e.message || "請稍後重試。");
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
+    $("startup").hidden = $("cancelDNS").hidden = true;
     busy = false;
     for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
       b.disabled = false;
@@ -421,6 +441,18 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
   $(cmd).onclick = () => update(cmd);
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
+  if (busy && !live && Object.hasOwn(startupText, m.startup)) {
+    const waiting = m.startup === "waiting";
+    state(startupText[m.startup]);
+    $("startup").hidden = false;
+    $("startupText").textContent = waiting
+      ? "正在等候 DNS 指向所選網卡，會自動重試，最多再等 " + m.seconds + " 秒。"
+      : startupText[m.startup];
+    $("cancelDNS").hidden = !waiting;
+    $("cancelDNS").disabled = !waiting;
+  }
+  if (live && typeof m.browserConnected === "boolean")
+    $("browserHint").hidden = m.browserConnected;
   if(m.warning) notice(m.warning);
   if(m.lanCertificate && live){
     $("fingerprint").textContent=m.lanCertificate.fingerprint;

@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { get } from "node:https";
+import { setTimeout as wait } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import QRCode from "qrcode";
 import { startServer } from "../.local/board/src/server/server.mjs";
@@ -24,7 +25,7 @@ import { Broker, proof } from "../pilot/broker.mjs";
 import { createClassroom } from "../pilot/classroom.mjs";
 import { boardURL, approved, PORT, classroomPublic, privateIP } from "../pilot/address.mjs";
 import { requireDedicated, publicTLS, publicClassroom } from "./public-https.mjs";
-import { prepareLan } from "./lan-https.mjs";
+import { prepareLan, addressMatches } from "./lan-https.mjs";
 import { issue, inspect } from "./tls.mjs";
 import {
   discover,
@@ -101,8 +102,12 @@ export async function checkHealth(origin, ca, expected) {
   return new Promise((resolve, reject) => {
     const req = get(
       origin + "/health",
-      { ca, agent: false, rejectUnauthorized: true, timeout: 6000 },
+      { ca, agent: false, rejectUnauthorized: true, signal: AbortSignal.timeout(4000),
+        // 解析結果已逐一核對。連線期間不再查第二次 DNS；仍以專屬名稱進行 TLS 及 Host 驗證。
+        ...(expected ? { family:4, lookup: (_name, _opts, done) => done(null, expected.ip, 4) } : {}),
+      },
       (res) => {
+        res.on("error", reject);
         if(expected && (res.socket.remoteAddress?.replace(/^::ffff:/,"")!==expected.ip ||
             res.socket.getPeerCertificate().fingerprint256!==expected.fingerprint)){
           res.resume();
@@ -113,7 +118,7 @@ export async function checkHealth(origin, ca, expected) {
         res.on("end", () => {
           try {
             const v = JSON.parse(data);
-            if (!v.ok || v.version !== releaseVersion) throw Error();
+            if (res.statusCode !== 200 || !v.ok || v.version !== releaseVersion) throw Error();
             resolve(v.version);
           } catch {
             reject(Error("看板健康檢查失敗。"));
@@ -121,9 +126,28 @@ export async function checkHealth(origin, ca, expected) {
         });
       },
     );
-    req.on("timeout", () => req.destroy(Error("看板連線逾時。")));
     req.on("error", reject);
   });
+}
+
+// 系統剛切換網址時可能短暫拒絕連線。只有暫時性失敗可以重試，
+// 信任鏈、指紋、版本或回應內容錯誤一律停止。
+export async function readyClassroom(info, ip, {matches = addressMatches, probe = checkHealth, pause = wait} = {}) {
+  let dnsReady = false;
+  for (const delay of [0, 300, 900]) {
+    if (delay) await pause(delay);
+    if (Date.now() >= info.expiry) throw Error("公開憑證已過期，請重新啟動看板。");
+    dnsReady = await matches(info.name, ip);
+    if (!dnsReady) continue;
+    try {
+      return await probe(info.origin, undefined, {ip, fingerprint:info.fingerprint});
+    } catch (err) {
+      if (!["ECONNREFUSED","ECONNRESET","ETIMEDOUT","ABORT_ERR"].includes(err.code))
+        throw Error("專屬網址或看板安全核對失敗。請確認憑證與系統時間，請勿略過安全警告。");
+    }
+  }
+  if (!dnsReady) throw Error("專屬網址尚未指向這張網卡，請稍後重試並確認校園 DNS。");
+  throw Error("看板服務暫時無法連線。請確認網卡仍連線，再重試開啟看板。");
 }
 export function controller({
   directory,
@@ -135,7 +159,7 @@ export function controller({
 }) {
   // 控制器的生命週期跟著桌面程式，active 只代表本次執行的教室。停止服務不等於刪除教室資料。
   const secret = vault(directory, crypto);
-  let active = null, restoring = false, driveTasks = 0;
+  let active = null, restoring = false, driveTasks = 0, pendingDNS;
   const host = (create = false) =>
     simulate && simulate !== "fresh"
       ? {
@@ -219,6 +243,7 @@ export function controller({
     if (!a) return;
     active = null;
     clearInterval(a.watch);
+    clearTimeout(a.browserTimer);
     a.download?.close();
     await a.app.close();
     if (a.ticket) await a.broker.revokeCA(a.ticket).catch(() => {});
@@ -258,6 +283,10 @@ export function controller({
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
     if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
+    const progress = (stage, seconds) => {
+      if (!simulate) notify({startup:stage, seconds});
+    };
+    progress("adapter");
     const { rows, extraIP } = await networks(host());
     const row = selectedInterface(rows, selection);
     const { ip, name, bits } = row;
@@ -286,15 +315,35 @@ export function controller({
         secret.write("lan-consent.bin", {host:accepted});
       }
     }
+    progress("registration");
     const connection = simulate ? h : await classroomConnection(h, secret);
     const ipBroker = new Broker({ ...connection, origin:ipOrigin });
-    const lan = simulate ? null : await prepareLan({broker:ipBroker, ip, secret});
+    let lan = null;
+    if (!simulate) {
+      const controller = new AbortController();
+      try {
+        lan = await prepareLan({
+          broker:ipBroker, ip, secret, signal:controller.signal,
+          previousIP:secret.read("mode.bin")?.preferred?.ip,
+          progress(stage, seconds) {
+            pendingDNS = stage === "waiting" ? controller : undefined;
+            progress(stage, seconds);
+          },
+        });
+      } finally {
+        pendingDNS = undefined;
+      }
+    }
     const transport = simulate ? null : publicTLS(lan);
     const origin = simulate ? ipOrigin : lan.info.origin;
     const broker = simulate ? ipBroker : classroomLogin(h, connection, origin);
     const classroom = simulate
       ? (row.restricted ? createClassroom(origin) : null)
-      : publicClassroom(createClassroom(origin, {localIP:ip, legacy, single:!!ipad}),lan.info);
+      : publicClassroom(createClassroom(origin, {localIP:ip, legacy, single:!!ipad}),lan.info, () => {
+          if (active?.url !== url) return;
+          clearTimeout(active.browserTimer);
+          notify({browserConnected:true});
+        });
     const url = classroom?.url ?? boardURL(ip);
     const access = classroom ? {classroom, dedicated:!simulate} : {allow:legacy};
     let info = lan?.info, fixture;
@@ -325,6 +374,7 @@ export function controller({
         if (stopped) notify({ driveRestored: restored });
       }
     };
+    progress("service");
     const app = await startServer({
       ...drive,
       directory: root,
@@ -343,8 +393,7 @@ export function controller({
       let version;
       if (simulate) version = await checkHealth(ipOrigin, fixture.ca);
       else {
-        try { version = await checkHealth(origin, undefined, {ip,fingerprint:info.fingerprint}); }
-        catch { throw Error("專屬網址無法驗證，請確認網卡、DNS 及系統時間。請勿忽略憑證警告。"); }
+        version = await readyClassroom(info, ip);
         if (!connected(row) || Date.now() >= info.expiry) throw Error("網卡或公開憑證已變動，請重新偵測。");
       }
       const result = {
@@ -366,8 +415,10 @@ export function controller({
         classroom: !!classroom,
         canExport: !simulate && !lan,
       };
-      if (!simulate && !row.restricted)
+      if (!simulate && !row.restricted) {
         secret.write("mode.bin", { managed, accessMode, limitedIP: accessMode === "original" ? "" : ipad, preferred: { name, ip, bits } });
+        if (secret.read("lan-switch.bin")?.pending) secret.write("lan-switch.bin", null);
+      }
       // The public listener has no raw-IP endpoint.
       let nextRenewal = Date.now() + (lan?.warning ? 3600000 : 12*3600000);
       // 非同步檢查可能在重新啟動後才返回。停止前要確認 active.app 仍是當時檢查的實例。
@@ -442,6 +493,19 @@ export function controller({
   }
   return {
     connectionURL,
+    cancelDNS() { pendingDNS?.abort(); },
+    async beforeOpen() {
+      const a = active;
+      if (!a?.info.publicTLS) throw Error("請先啟動專屬網址。");
+      clearTimeout(a.browserTimer);
+      await readyClassroom(a.info, a.ip);
+      if (a !== active || a.url !== connectionURL()) throw Error("連線已變更，請重新啟動看板。");
+      // 作業系統接受網址不代表 Chrome 已連上。只提示重開，避免自動開出重複分頁。
+      a.browserTimer = setTimeout(() => {
+        if (a === active) notify({browserConnected:false});
+      }, 8000);
+      return () => clearTimeout(a.browserTimer);
+    },
     async drive(command, email, arg, checksum) {
       if (!active?.driveActions) throw Error("請先啟動看板，再連接 Google Drive。");
       if (restoring && command !== "driveStatus") throw Error("正在還原，請稍候。");
