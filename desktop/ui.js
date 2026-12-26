@@ -136,6 +136,8 @@ function error(message) {
   $("error").textContent = message || "";
 }
 // 以單調時鐘累計整次啟動。背景視窗的計時回呼可能延遲，不能靠次數計秒。
+const diagnosis = createStartupDiagnostics("Windows 免啟用碼版",
+  () => snapshot?.launcherVersion, text => navigator.clipboard.writeText(text));
 let waitStart, waitTimer;
 function updateWaitTime() {
   const seconds = Math.floor((window.performance.now() - waitStart) / 1000);
@@ -163,6 +165,7 @@ function endWait(phase) {
 }
 // 離開上次啟動流程時，文字、燈號和計時必須一起重設。
 function resetStartup(text, phase = "idle") {
+  diagnosis.reset();
   endWait(phase);
   $("waitTime").hidden = true;
   $("waitTime").textContent = "";
@@ -180,7 +183,12 @@ const startupText = {
   waiting: "等待 DNS 更新…",
   certificate: "檢查安全連線…",
   issue: "準備安全連線…",
-  service: "啟動看板並測試 HTTPS 連線…",
+  cleanup: "核對網域驗證紀錄…",
+  service: "啟動看板服務…",
+  verifyDNS: "再次確認 DNS 指向…",
+  https: "測試 HTTPS 連線…",
+  refused: "看板服務拒絕連線",
+  timeout: "HTTPS 連線逾時",
 };
 $("cancelDNS").onclick = async () => {
   $("cancelDNS").disabled = true;
@@ -218,6 +226,8 @@ function setup(data) {
   $("offline").hidden = !!data.rows.length;
   $("startup").dataset.phase = "idle";
   state(data.rows.length ? "等待啟動" : "等待網路");
+  if (waitStart === undefined && !data.rows.some(r => !r.restricted && !r.hotspot))
+    diagnosis.show("adapter", "failed");
   input();
 }
 function firstTeacher(pending) {
@@ -233,6 +243,9 @@ function view(on) {
   $("tlsLive").hidden = !on;
   $("needLive").hidden = on;
   live = on;
+  // Browser handoff happens after the network selection panel has been hidden.
+  if (on) $("live").prepend($("startupDiagnostics"));
+  else $("startup").after($("startupDiagnostics"));
   roles.view(on);
   updateButtons();
   navigate("Home");
@@ -262,7 +275,7 @@ let commandId = 0;
 function setBusy(pending) {
   busy = pending;
   for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
-    b.disabled = pending;
+    if (b.id !== "copyDiagnostics") b.disabled = pending;
   if (!pending) input();
 }
 async function execute(cmd, value) {
@@ -271,6 +284,7 @@ async function execute(cmd, value) {
   const openAfterStart = cmd === "launch";
   if (openAfterStart) cmd = "start";
   if (cmd === "start") {
+    diagnosis.start();
     beginWait();
     state("正在啟動看板…");
   }
@@ -303,7 +317,10 @@ async function execute(cmd, value) {
     }
     if (cmd === "openBoard") {
       $("browserHint").hidden = true;
-      return await invoke("openBoard", value);
+      diagnosis.start("browser");
+      const result = await invoke("openBoard", value);
+      if (diagnosis.result === "running") diagnosis.show("browser", "pending");
+      return result;
     }
     const row = selectedRow();
     let r = cmd === "start"
@@ -362,8 +379,10 @@ async function execute(cmd, value) {
       $("google").textContent = $("ntpc").textContent = "尚未登入";
       if (openAfterStart) {
         state("開啟瀏覽器…");
+        diagnosis.show("browser");
         await invoke("openBoard");
-      }
+        if (diagnosis.result === "running") diagnosis.show("browser", "pending");
+      } else diagnosis.show("https", "ready");
       endWait("ready");
       state("看板運作中");
     }
@@ -372,11 +391,16 @@ async function execute(cmd, value) {
     const message = e.message || "請稍後重試。";
     if (cmd === "start") {
       const cancelled = message.includes("取消");
+      if (cancelled) diagnosis.show("waiting", "cancelled");
+      else diagnosis.fail();
       endWait(live ? "ready" : cancelled ? "idle" : "error");
       state(live ? "看板運作中" : cancelled ? "已取消等待，可重新啟動" : "啟動未完成，請查看上方提示");
+    } else if (cmd === "openBoard") {
+      diagnosis.fail();
     } else if (cmd === "scan" || cmd === "stop") {
       resetStartup(live ? "看板運作中" : "偵測未完成，請重新偵測", live ? "ready" : "error");
     }
+    if (cmd === "scan") diagnosis.show("adapter", "failed");
     error(message);
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
@@ -470,6 +494,7 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
   if (waitStart !== undefined && !live && Object.hasOwn(startupText, m.startup)) {
+    diagnosis.show(m.startup);
     const waiting = m.startup === "waiting";
     $("startup").dataset.phase = waiting ? "waiting" : "working";
     state(waiting && Number.isFinite(m.seconds)
@@ -478,8 +503,12 @@ window.pilot.change((m) => {
     $("cancelDNS").hidden = !waiting;
     $("cancelDNS").disabled = !waiting;
   }
-  if (live && typeof m.browserConnected === "boolean")
+  if (live && busy && m.openingStage && diagnosis.result === "running")
+    diagnosis.show(m.openingStage);
+  if (live && typeof m.browserConnected === "boolean") {
     $("browserHint").hidden = m.browserConnected;
+    diagnosis.browser(m.browserConnected);
+  }
   if(m.warning) notice(m.warning);
   if(m.lanCertificate && live){
     $("fingerprint").textContent=m.lanCertificate.fingerprint;

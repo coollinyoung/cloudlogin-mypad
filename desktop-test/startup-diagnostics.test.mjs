@@ -1,0 +1,123 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { pathToFileURL } from "node:url";
+import { chromium, webkit } from "playwright";
+const engine = process.env.PILOT_CHROME ? {launch: () => chromium.launch({channel:"chrome"})} : webkit;
+import { readyClassroom } from "../desktop/service.mjs";
+const launcherPath = "desktop/index.html";
+
+// No DNS or certificate issuance. Drive the actual launcher with a synthetic IPC boundary.
+async function launcher(t) {
+  const browser = await engine.launch();
+  t.after(() => browser.close());
+  const p = await browser.newPage({viewport:{width:840,height:720}});
+  p.setDefaultTimeout(5000);
+  const errors = [];
+  p.on("pageerror", e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await p.addInitScript(() => {
+    const row = {ip:"10.0.0.4", name:"secret-adapter", bits:24};
+    window.count = 0;
+    Object.defineProperty(navigator, "clipboard", {value:{writeText:async s => {
+      if (window.deny) throw Error("blocked");
+      window.copied = s;
+    }}});
+    window.pilot = {
+      change(fn) { window.signalStage = fn; },
+      async call(cmd) {
+        if (cmd === "scan") return {launcherVersion:"1.2.3", registered:true, rows:window.empty ? [] : [row], preferred:row};
+        if (cmd === "start") return new Promise(resolve => { window.finishStart = resolve; });
+        if (cmd === "cancelDNS") window.finishStart({error:"已取消等待。"});
+        if (cmd === "openBoard") {
+          window.count++;
+          if (window.failOpen) return {error:"無法開啟瀏覽器"};
+        }
+        return {};
+      }
+    };
+    window.ready = () => window.finishStart({publicTLS:true,classroom:true,firstTeacher:true,
+      name:"teacher.invalid",origin:"https://teacher.invalid",url:"https://teacher.invalid/class#TOKEN",
+      ip:row.ip,version:"1.2.3",expiry:Date.now()+60000});
+  });
+  await p.goto(pathToFileURL(launcherPath).href);
+  await p.waitForSelector("#launch:enabled");
+  return p;
+}
+
+test("每個啟動階段可定位失敗、複製去識別結果，重試時清除前次錯誤", async t => {
+  const p = await launcher(t);
+  for (const [step, expected] of [["adapter","網卡"],["registration","專屬網址"],["plan","專屬網址"],
+    ["address","DNS"],["waiting","DNS"],["certificate","公開憑證"],["issue","公開憑證"],
+    ["service","HTTPS"],["verifyDNS","DNS"],["https","HTTPS"]]) {
+    await p.click("#launch");
+    await p.evaluate(startup => window.signalStage({startup,seconds:32}),step);
+    assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"running");
+    assert.ok(await p.isHidden("#diagnosticHint"));
+    assert.equal(await p.locator("#diagnosticSteps li:visible").count(),7);
+    await p.evaluate(() => window.finishStart({error:"失敗 https://teacher.invalid/#TOKEN 10.0.0.4 teacher@example.org"}));
+    await p.waitForSelector("#launch:enabled");
+    assert.ok((await p.innerText("#diagnosticTitle")).includes(expected));
+    assert.equal(await p.locator('#diagnosticSteps [data-state="error"]').count(),1);
+    await p.click("#copyDiagnostics");
+    const text = await p.evaluate(() => window.copied);
+    assert.ok(text.includes(expected) && text.includes("未通過") && text.includes("已等待"));
+    assert.doesNotMatch(text,/TOKEN|secret|10\.0\.0\.4|teacher|https:|@/);
+  }
+  assert.equal(await p.evaluate(() => window.count),0);
+  await p.evaluate(() => window.empty = true);
+  await p.click("#scan");
+  assert.match(await p.innerText("#diagnosticTitle"),/網卡/);
+  assert.ok(await p.isDisabled("#launch"));
+});
+
+test("等待時可複製、拒絕剪貼簿可手動複製，取消、QR 與瀏覽器回應分流", async t => {
+  const p = await launcher(t);
+  await p.click("#launch");
+  await p.evaluate(() => {
+    window.deny = true;
+    window.signalStage({startup:"waiting",seconds:63});
+  });
+  await p.click("#copyDiagnostics");
+  await p.waitForSelector("#diagnosticReport");
+  assert.match(await p.inputValue("#diagnosticReport"),/等待 DNS 更新/);
+  await p.click("#cancelDNS");
+  await p.waitForSelector("#launch:enabled");
+  assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"cancelled");
+  assert.ok(await p.isHidden("#diagnosticReport"));
+  await p.click("#start");
+  await p.evaluate(() => window.ready());
+  await p.waitForSelector("#openBoard:enabled");
+  assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"ready");
+  assert.equal(await p.evaluate(() => window.count),0);
+  await p.evaluate(() => window.failOpen = true);
+  await p.click("#openBoard");
+  assert.match(await p.innerText("#diagnosticTitle"),/瀏覽器未通過/);
+  assert.ok(await p.isVisible("#live"));
+  await p.evaluate(() => window.failOpen = false);
+  await p.click("#openBoard");
+  assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"pending");
+  for (const [connected, expected] of [[false,"delayed"],[true,"connected"]]) {
+    await p.evaluate(browserConnected => window.signalStage({browserConnected}), connected);
+    assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),expected);
+  }
+  await p.evaluate(() => window.signalStage({offline:true}));
+  assert.ok(await p.isHidden("#startupDiagnostics"));
+});
+
+test("HTTPS 再驗證區分 DNS、憑證到期和暫時拒絕，診斷不另發請求", async () => {
+  const stages = [];
+  const info = {name:"teacher.invalid", expiry:Date.now()+10000};
+  const opts = {matches:async()=>false, pause:async()=>{}, progress:s=>stages.push(s)};
+  await assert.rejects(readyClassroom(info,"10.0.0.1",opts));
+  assert.deepEqual(stages, ["verifyDNS","verifyDNS","verifyDNS"]);
+  await assert.rejects(readyClassroom({...info,expiry:0},"10.0.0.1",opts));
+  assert.equal(stages.at(-1),"certificate");
+  stages.length = 0;
+  await assert.rejects(readyClassroom(info,"10.0.0.1",{...opts,matches:async()=>true,
+    probe:async()=>{throw Object.assign(Error(),{code:"ECONNREFUSED"});}}));
+  assert.deepEqual(stages, ["verifyDNS","https","verifyDNS","https","verifyDNS","https","refused"]);
+  stages.length = 0;
+  await assert.rejects(readyClassroom(info,"10.0.0.1",{...opts,matches:async()=>true,
+    probe:async()=>{throw Object.assign(Error(),{code:"ETIMEDOUT"});}}));
+  assert.equal(stages.at(-1),"timeout");
+});

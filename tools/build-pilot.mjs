@@ -66,6 +66,7 @@ for (const file of [
   "index.html",
   "host.png",
   "ui.js",
+  "startup-diagnostics.js",
   "roles.js",
   "style.css",
   "interfaces.mjs",

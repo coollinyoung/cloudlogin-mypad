@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css" />
     <script defer src="roles.js"></script>
     <script defer src="drive-ui.js"></script>
+    <script defer src="startup-diagnostics.js"></script>
     <script defer src="ui.js"></script>
   </head>
   <body>
@@ -77,6 +78,16 @@
               <span id="startupText" class="phase" role="status">準備中</span>
               <span id="waitTime" role="timer" aria-live="off" hidden></span>
               <button id="cancelDNS" class="secondary small" hidden>取消等待</button>
+            </div>
+            <div id="startupDiagnostics" hidden>
+              <details id="diagnosticDetails">
+                <summary><span id="diagnosticTitle"></span></summary>
+                <ol id="diagnosticSteps" aria-label="啟動檢查項目"></ol>
+              </details>
+              <button id="copyDiagnostics" type="button" class="secondary small">複製診斷結果</button>
+              <div id="diagnosticHint" role="status" hidden></div>
+              <div id="diagnosticFeedback" role="status"></div>
+              <textarea id="diagnosticReport" aria-label="啟動診斷結果" rows="6" readonly hidden></textarea>
             </div>
             <details id="mode">
               <summary>進階設定　·　限制連線裝置</summary>
@@ -370,7 +381,8 @@
         </section>
         <section class="card release-notes" aria-labelledby="notesTitle">
           <h2 id="notesTitle">版本更新說明</h2>
-          <ol><li data-version="1.0.56"><strong>v1.0.56</strong><span>斷線停板改為紅燈，清除舊秒數與邀請。恢復連線後請重新偵測網卡，再手動啟動。</span></li>
+          <ol><li data-version="1.0.57"><strong>v1.0.57</strong><span>啟動時顯示七項診斷及等待秒數。失敗時可查看處理建議，或複製不含帳號、IP、網址及邀請碼的診斷結果。</span></li>
+              <li data-version="1.0.56"><strong>v1.0.56</strong><span>斷線停板改為紅燈，清除舊秒數與邀請。恢復連線後請重新偵測網卡，再手動啟動。</span></li>
           <li data-version="1.0.55"><strong>v1.0.55</strong><span>選好網卡即可啟動，網卡下方顯示目前步驟和已等待秒數。等待 DNS 時可以取消。</span></li>
             <li data-version="1.0.54"><strong>v1.0.54</strong><span>換網卡後依教師登入帳號及逐板授權顯示看板，學生仍須掃當次新碼。</span></li>
             <li data-version="1.0.53"><strong>v1.0.53</strong><span>加快網卡偵測。換卡時顯示 DNS 等待進度，可取消。短暫拒絕連線時自動重試。</span></li>
@@ -423,6 +435,8 @@
             IP。按「啟動並開啟我的看板」，再選擇登入方式。若只需提供學生連線，按「啟動並產生
             QR Code」。
           </p>
+            <p>啟動時展開「啟動診斷」，查看主機、網卡、專屬網址、DNS、公開憑證、HTTPS 和瀏覽器的檢查結果。若有紅色叉號，先依下方提示處理。若只等候瀏覽器連線，不用停止看板。</p>
+            <p>需要協助時可按「複製診斷結果」。內容不含帳號、IP 位址、網址或邀請碼。若無法自動複製，請手動複製已選取的文字。只產生 QR 碼時不會開啟教師瀏覽器。</p>
             <p>啟動時，網卡下方會顯示目前步驟和已等待秒數。切換網卡後，請等候 DNS 更新。啟動器會自動重試，最長等待 75 秒，期間可按「取消等待」。若看板已運作但瀏覽器拒絕連線，請重新載入或按「開啟我的看板」，不用停止看板。</p>
             <p>藍燈表示啟動中，橘燈表示等待 DNS。網路或憑證變動導致停板時，紅燈亮起，舊秒數和邀請會清除。恢復網路後按「重新偵測」，選定可用網卡，手動啟動後從 0 秒計時。學生請重掃新碼。遇到憑證警告請停止登入。</p>
             <h3>2　準備平板</h3>

@@ -169,6 +169,7 @@ async function provision(
     async function cleanup() {
       const previous = secret.read(pending);
       if (!previous) return;
+      if (phase === "cleanup") progress("cleanup");
       await update("cleanup", previous.value);
       secret.write(pending, null);
     }

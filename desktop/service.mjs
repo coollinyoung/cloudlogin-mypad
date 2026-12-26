@@ -132,20 +132,30 @@ export async function checkHealth(origin, ca, expected) {
 
 // 系統剛切換網址時可能短暫拒絕連線。只有暫時性失敗可以重試，
 // 信任鏈、指紋、版本或回應內容錯誤一律停止。
-export async function readyClassroom(info, ip, {matches = addressMatches, probe = checkHealth, pause = wait} = {}) {
+export async function readyClassroom(info, ip, {matches = addressMatches, probe = checkHealth, pause = wait, progress = () => {}} = {}) {
+  let lastFailure;
   let dnsReady = false;
   for (const delay of [0, 300, 900]) {
     if (delay) await pause(delay);
-    if (Date.now() >= info.expiry) throw Error("公開憑證已過期，請重新啟動看板。");
+    if (Date.now() >= info.expiry) {
+      progress("certificate");
+      throw Error("公開憑證已過期，請重新啟動看板。");
+    }
+    lastFailure = undefined;
+    progress("verifyDNS");
     dnsReady = await matches(info.name, ip);
     if (!dnsReady) continue;
+    progress("https");
     try {
       return await probe(info.origin, undefined, {ip, fingerprint:info.fingerprint});
     } catch (err) {
+      lastFailure = err.code;
       if (!["ECONNREFUSED","ECONNRESET","ETIMEDOUT","ABORT_ERR"].includes(err.code))
         throw Error("專屬網址或看板安全核對失敗。請確認憑證與系統時間，請勿略過安全警告。");
     }
   }
+  if (lastFailure === "ECONNREFUSED") progress("refused");
+  if (lastFailure === "ETIMEDOUT" || lastFailure === "ABORT_ERR") progress("timeout");
   if (!dnsReady) throw Error("專屬網址尚未指向這張網卡，請稍後重試並確認校園 DNS。");
   throw Error("看板服務暫時無法連線。請確認網卡仍連線，再重試開啟看板。");
 }
@@ -347,7 +357,10 @@ export function controller({
       }
       info = {...inspect(fixture, ip), serverCert:fixture.cert, simulated:true};
     }
-    if (!simulate && !connected(row)) throw Error("位址已變動，請重新偵測。");
+    if (!simulate && !connected(row)) {
+      progress("adapter");
+      throw Error("位址已變動，請重新偵測。");
+    }
     const root = dataDirectory(h);
     const drive = driveUI ? driveSettings(driveUI.resources, crypto) : {};
     if (driveUI) drive.driveOptions.restoreBackup = async input => {
@@ -385,8 +398,12 @@ export function controller({
       let version;
       if (simulate) version = await checkHealth(ipOrigin, fixture.ca);
       else {
-        version = await readyClassroom(info, ip);
-        if (!connected(row) || Date.now() >= info.expiry) throw Error("網卡或公開憑證已變動，請重新偵測。");
+        version = await readyClassroom(info, ip, {progress});
+        const present = connected(row);
+        if (!present || Date.now() >= info.expiry) {
+          progress(present ? "certificate" : "adapter");
+          throw Error("網卡或公開憑證已變動，請重新偵測。");
+        }
       }
       const result = {
         origin,
@@ -490,7 +507,11 @@ export function controller({
       const a = active;
       if (!a?.info.publicTLS) throw Error("請先啟動專屬網址。");
       clearTimeout(a.browserTimer);
-      await readyClassroom(a.info, a.ip);
+      const progress = stage => {
+        if (a === active) notify({openingStage: stage});
+      };
+      await readyClassroom(a.info, a.ip, {progress});
+      progress("browser");
       if (a !== active || a.url !== connectionURL()) throw Error("連線已變更，請重新啟動看板。");
       // 作業系統接受網址不代表 Chrome 已連上。只提示重開，避免自動開出重複分頁。
       a.browserTimer = setTimeout(() => {
