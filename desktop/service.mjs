@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -159,6 +160,20 @@ export async function readyClassroom(info, ip, {matches = addressMatches, probe 
   if (!dnsReady) throw Error("專屬網址尚未指向這張網卡，請稍後重試並確認校園 DNS。");
   throw Error("看板服務暫時無法連線。請確認網卡仍連線，再重試開啟看板。");
 }
+// 僅在本次執行記住已成功開板的實體網卡，硬體位址不送到畫面或診斷。
+function hardware(row, adapters) {
+  const mac = adapters[row.name]?.find(n => !n.internal && n.address === row.ip && n.cidr === row.ip + "/" + row.bits)?.mac;
+  return mac && mac !== "00:00:00:00:00:00" ? mac : undefined;
+}
+export function replacement(rows, previous, verified, adapters = networkInterfaces()) {
+  if (!previous || rows.some(row => row.ip === previous.ip)) return;
+  const matches = rows.filter(row => {
+    const saved = verified.get(row.ip);
+    return !row.hotspot && !row.restricted && saved?.mac && saved.name === row.name &&
+      saved.bits === row.bits && hardware(row, adapters) === saved.mac;
+  });
+  if (matches.length === 1) return matches[0];
+}
 export function controller({
   directory,
   crypto,
@@ -170,6 +185,8 @@ export function controller({
   // 控制器的生命週期跟著桌面程式，active 只代表本次執行的教室。停止服務不等於刪除教室資料。
   const secret = vault(directory, crypto);
   let active = null, restoring = false, driveTasks = 0, pendingDNS;
+  const verified = new Map();
+  let closing, lostAdapter, classroomName;
   const host = (create = false) =>
     simulate && simulate !== "fresh"
       ? {
@@ -230,6 +247,7 @@ export function controller({
     }
   }
   async function scan() {
+    if (closing) await closing;
     const h = host();
     const settings = secret.read("mode.bin");
     const { rows, blocked } = await networks(h);
@@ -243,11 +261,13 @@ export function controller({
       accessMode: "dynv6",
       limitedIP: settings?.limitedIP || "",
       preferred: settings?.preferred,
+      reconnect: replacement(rows, lostAdapter, verified),
       blocked,
       rows,
     };
   }
   async function stop() {
+    lostAdapter = undefined;
     const a = active;
     if (!a) return;
     active = null;
@@ -290,6 +310,7 @@ export function controller({
   }
   async function start(selection, ipad, managed = false, accessMode = simulate ? "original" : undefined) {
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
+    if (closing) await closing;
     if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
     const progress = (stage, seconds) => {
@@ -298,7 +319,14 @@ export function controller({
     progress("adapter");
     const { rows, extraIP } = await networks(host());
     const row = selectedInterface(rows, selection);
+    // 自動換卡也要重新偵測，不能以過期的清單、索引或同 IP 的另一張卡啟動。
+    const previous = lostAdapter;
+    lostAdapter = undefined;
+    if (selection.automatic && replacement(rows, previous, verified) !== row)
+      throw Error("可用網卡已變更，請重新偵測並選擇網卡。");
     const { ip, name, bits } = row;
+    const mac = !simulate && hardware(row, networkInterfaces());
+    const presentOnAdapter = () => connected(row) && (!mac || hardware(row, networkInterfaces()) === mac);
     // 自測只能使用回送位址，正式教室一律使用專屬網址。
     if (simulate) {
       if (ip !== "127.0.0.1" || accessMode !== "original" || managed)
@@ -321,12 +349,17 @@ export function controller({
     const connection = simulate ? h : await classroomConnection(h, secret);
     const ipBroker = new Broker({ ...connection, origin:ipOrigin });
     let lan = null;
+    if (!simulate && !presentOnAdapter()) {
+      progress("adapter");
+      throw Error("網卡已變動，請重新偵測。");
+    }
     if (!simulate) {
       const controller = new AbortController();
       try {
         lan = await prepareLan({
           broker:ipBroker, ip, secret, signal:controller.signal,
           previousIP:secret.read("mode.bin")?.preferred?.ip,
+          expectedName:classroomName,
           progress(stage, seconds) {
             pendingDNS = stage === "waiting" ? controller : undefined;
             progress(stage, seconds);
@@ -357,7 +390,7 @@ export function controller({
       }
       info = {...inspect(fixture, ip), serverCert:fixture.cert, simulated:true};
     }
-    if (!simulate && !connected(row)) {
+    if (!simulate && !presentOnAdapter()) {
       progress("adapter");
       throw Error("位址已變動，請重新偵測。");
     }
@@ -399,7 +432,7 @@ export function controller({
       if (simulate) version = await checkHealth(ipOrigin, fixture.ca);
       else {
         version = await readyClassroom(info, ip, {progress});
-        const present = connected(row);
+        const present = presentOnAdapter();
         if (!present || Date.now() >= info.expiry) {
           progress(present ? "certificate" : "adapter");
           throw Error("網卡或公開憑證已變動，請重新偵測。");
@@ -433,14 +466,14 @@ export function controller({
       // 非同步檢查可能在重新啟動後才返回。停止前要確認 active.app 仍是當時檢查的實例。
       const watch = setInterval(async () => {
         let offline =
-          (!simulate && !connected(row)) || Date.now() >= info.expiry;
+          (!simulate && !presentOnAdapter()) || Date.now() >= info.expiry;
         // 長時間授課不換班級邀請。只在驗證完整新鏈後替換未來連線的 SNI 憑證。
         if (!offline && lan && Date.now() >= nextRenewal && active?.app === app) {
           nextRenewal=Date.now()+12*3600000;
           try {
             if (!isLocalHost(h.id)) await new Broker(h).network();
             if (active?.app !== app) return;
-            const next = await prepareLan({broker:ipBroker,ip,secret});
+            const next = await prepareLan({broker:ipBroker,ip,secret,expectedName:classroomName});
             if(active?.app !== app) return;
             transport.replace(next);
             if (next.warning) nextRenewal=Date.now()+3600000;
@@ -453,11 +486,21 @@ export function controller({
         }
         if (Date.now() >= info.expiry) offline = true;
         if (offline && active?.app === app) {
-          void stop().catch(() => {});
-          notify({ offline: true, restricted: row.restricted });
+          // 先清除舊邀請，再等舊服務完全關閉。不因憑證到期或還原而換卡。
+          const adapterLost = !simulate && !restoring && !driveTasks && !!lan &&
+            info.expiry > Date.now() && !presentOnAdapter();
+          closing = stop();
+          if (adapterLost) lostAdapter = row;
+          closing.catch(() => { lostAdapter = undefined; }).finally(() => { closing = undefined; });
+          notify({ offline: true, restricted: row.restricted, adapterLost });
         }
       }, 5000);
       info.ip = ip;
+      if (lan && !simulate) {
+        classroomName = info.name;
+        if (mac) verified.set(ip, {name, bits, mac});
+        else verified.delete(ip);
+      }
       active = {
         app,
         driveActions: driveUI && desktopActions(app, driveUI.shell, driveUI.pickZip),

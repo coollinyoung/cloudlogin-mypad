@@ -387,7 +387,7 @@ test("Teacher picks and switches networks, handles missing adapter, copies exact
   assert.ok(await page.isDisabled("#start"));
   assert.match(await page.innerText("#selectionHint"), /重新選擇/);
   await page.check(option(ip1));
-  await page.click("#start");
+  // 改選後自動重連，不再按第二次啟動。
   await page.waitForSelector("#copyUrl:enabled");
   locked = false;
   await page.click("#copyUrl");

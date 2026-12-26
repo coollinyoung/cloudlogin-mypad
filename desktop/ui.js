@@ -58,6 +58,8 @@ function inventory(data) {
       ? "本機已保存 " + data.boardCount + " 個看板"
       : "暫時無法讀取看板數量";
 }
+// 切換前有開啟教師瀏覽器才重開，僅供掃碼的看板維持原操作方式。
+let switching = false, teacherBrowser;
 const selectedRow = () =>
   snapshot?.rows.find(
     (r) =>
@@ -99,6 +101,7 @@ function showNetworks(data) {
       resetStartup("等待啟動");
       hint.textContent = prompt;
       input();
+      if (switching && !$("start").disabled) execute("start", "switch");
     });
     address.textContent = row.ip;
     detail.textContent = [
@@ -281,12 +284,15 @@ function setBusy(pending) {
 async function execute(cmd, value) {
   if (busy) return;
   const id = ++commandId;
-  const openAfterStart = cmd === "launch";
+  const resuming = cmd === "start" && (value === "switch" || value === "automatic");
+  const openAfterStart = cmd === "launch" || (resuming && !!teacherBrowser);
+  const browser = resuming ? teacherBrowser : undefined;
   if (openAfterStart) cmd = "start";
   if (cmd === "start") {
+    switching = false;
     diagnosis.start();
     beginWait();
-    state("正在啟動看板…");
+    state(resuming ? "換卡後正在恢復連線…" : "正在啟動看板…");
   }
   if (cmd === "scan") resetStartup("偵測中…", "working");
   if (cmd === "stop") resetStartup("停止中…", "working");
@@ -319,12 +325,13 @@ async function execute(cmd, value) {
       $("browserHint").hidden = true;
       diagnosis.start("browser");
       const result = await invoke("openBoard", value);
+      teacherBrowser = ["safari", "chrome"].includes(value) ? value : "default";
       if (diagnosis.result === "running") diagnosis.show("browser", "pending");
       return result;
     }
     const row = selectedRow();
     let r = cmd === "start"
-      ? await invoke("start", row, $("ipad").value.trim(), false, "dynv6")
+      ? await invoke("start", value === "automatic" ? {...row, automatic:true} : row, $("ipad").value.trim(), false, "dynv6")
       : await invoke(cmd);
     if (cmd === "copyUrl") {
       clearTimeout(copyTimer);
@@ -341,20 +348,33 @@ async function execute(cmd, value) {
       }
     }
     if (cmd === "stop") {
+      switching = value === "switch";
       const fromUpdates = !$("Updates").hidden;
       view(false);
       if (fromUpdates) navigate("Updates");
       r = await invoke("scan");
     }
     if (r.rows) setup(r);
-    if (cmd === "stop" && value === "switch") {
-      notice(
-        "看板已停止。請選擇網卡再啟動。重啟後請重掃專屬網址的 QR Code。",
-      );
+    if (cmd === "scan" && value === "lost") {
+      const next = r.rows.find(row => row.ip === r.reconnect?.ip &&
+        row.name === r.reconnect.name && row.bits === r.reconnect.bits);
+      if (next && !next.restricted && !next.hotspot) {
+        choice = next;
+        showNetworks(r);
+        setBusy(false);
+        return execute("start", "automatic");
+      }
+      resetStartup("已停止，請重新偵測網路", "error");
+      diagnosis.show("adapter", "failed");
+      switching = true;
+    }
+    if (switching && r.rows) {
+      notice("看板已停止。選擇另一張網卡後會自動恢復連線。學生請重掃新 QR 碼。");
       $("ip").querySelector("input:checked, input")?.focus();
     }
     if (cmd === "start") {
       if (!r.publicTLS || !r.classroom) throw Error("未取得專屬網址，請重新啟動。");
+      teacherBrowser = openAfterStart ? browser || "default" : undefined;
       view(true);
       firstTeacher(r.firstTeacher);
       roles.setTime(r.studentFrom);
@@ -380,11 +400,12 @@ async function execute(cmd, value) {
       if (openAfterStart) {
         state("開啟瀏覽器…");
         diagnosis.show("browser");
-        await invoke("openBoard");
+        await invoke("openBoard", browser === "default" ? undefined : browser);
         if (diagnosis.result === "running") diagnosis.show("browser", "pending");
       } else diagnosis.show("https", "ready");
       endWait("ready");
       state("看板運作中");
+      if (resuming && !r.warning) notice("已恢復連線。教師請使用原帳號，學生請重掃本次 QR 碼。");
     }
   } catch (e) {
     if (id !== commandId) return;
@@ -539,11 +560,18 @@ window.pilot.change((m) => {
     return;
   }
   if (m.offline) {
+    const recover = m.adapterLost && live && !busy && !m.restricted;
+    switching = false;
     ++commandId;
     view(false);
     setBusy(false);
     notice();
     resetStartup("已停止，請重新偵測網路", "error");
+    if (recover) {
+      $("confirm").close();
+      void execute("scan", "lost");
+      return;
+    }
     error(
       m.restricted
         ? "公網授權、網路或憑證無法核對，看板已停止，請重新偵測。"
@@ -589,7 +617,7 @@ $("switchAdapter").onclick = () => {
   const dialog = $("confirm");
   $("confirmTitle").textContent = "切換連線網卡";
   $("confirmBody").textContent =
-    "切換前會停止目前看板，中斷已連線的裝置。重新啟動後請重掃專屬網址的 QR Code。";
+    "切換會中斷目前連線。選擇另一張網卡後將自動驗證並恢復看板，學生須重掃新 QR 碼。";
   $("confirmYes").textContent = "停止並選擇網卡";
   dialog.returnValue = "";
   dialog.onclose = () => {
