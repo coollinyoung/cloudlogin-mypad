@@ -243,14 +243,116 @@ test("換網卡後直接啟動，等待秒數跨步驟持續，取消停止且�
     await page.clock.fastForward(3100);
     await page.evaluate(()=>window.progress({startup:"waiting",seconds:70}));
     assert.match(await page.innerText("#startupText"),/DNS.*70 秒/);
+    assert.equal(await page.getAttribute("#startup","data-phase"),"waiting");
     assert.equal(await page.innerText("#waitTime"),"已等待 3 秒");
     await page.clock.fastForward(2000);
     assert.equal(await page.innerText("#waitTime"),"已等待 5 秒");
     await page.click("#cancelDNS");
     await page.waitForSelector("#start:enabled");
     assert.match(await page.innerText("#startupText"),/已取消/);
+    assert.equal(await page.getAttribute("#startup","data-phase"),"idle");
     await page.clock.fastForward(2100);
     assert.equal(await page.innerText("#waitTime"),"已等待 5 秒");
   }
   assert.deepEqual(errors,[]);
+});
+
+async function offlinePanel(t) {
+  const browser = await webkit.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 760, height: 610 } });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, []));
+  await page.clock.install();
+  await page.addInitScript(() => {
+    window.rows = [{ name: "Wi-Fi", ip: "192.168.1.4", bits: 24 }];
+    window.starts = window.opens = 0;
+    window.pilot = {
+      change: cb => window.notify = cb,
+      call: async cmd => {
+        if (cmd === "scan") return window.rows
+          ? { rows: window.rows, local: true, registered: true }
+          : { error: "無法偵測網卡" };
+        if (cmd === "start") {
+          window.starts++;
+          return new Promise(resolve => {
+            window.finish = () => resolve({
+              publicTLS: true, classroom: true, firstTeacher: true,
+              origin: "https://teacher.invalid", url: "https://teacher.invalid/class#test",
+              board: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="
+            });
+          });
+        }
+        if (cmd === "openBoard") {
+          window.opens++;
+          return new Promise(resolve => window.finishOpen = resolve);
+        }
+        return {};
+      }
+    };
+  });
+  await page.goto(pathToFileURL("desktop/index.html").href);
+  await page.waitForSelector("#start:enabled");
+  return page;
+}
+
+test("NET-05 運作中斷線清除綠燈與秒數，重新偵測有效網卡後才可手動啟動", async t => {
+  const page = await offlinePanel(t);
+  await page.click("#start");
+  await page.clock.fastForward(5100);
+  assert.equal(await page.innerText("#waitTime"), "已等待 5 秒");
+  await page.evaluate(() => window.finish());
+  await page.waitForSelector("#stop:enabled");
+  assert.equal(await page.getAttribute("#startup", "data-phase"), "ready");
+  await page.evaluate(() => window.notify({ offline: true }));
+  assert.equal(await page.getAttribute("#startup", "data-phase"), "error");
+  assert.match(await page.innerText("#startupText"), /已停止.*重新偵測/);
+  assert.ok(await page.isHidden("#waitTime") && await page.isHidden("#cancelDNS"));
+  assert.equal(await page.textContent("#waitTime"), "");
+  assert.equal(await page.inputValue("#connectionUrl"), "");
+  assert.equal(await page.getAttribute("#board", "src"), null);
+  assert.equal(await page.locator("#ip input").count(), 0);
+  assert.ok(await page.isDisabled("#launch") && await page.isDisabled("#start"));
+  await page.click("#navData");
+  await page.click("#navHome");
+  assert.match(await page.innerText("#startupText"), /已停止/);
+  for (const rows of [null, [], [{ name: "Ethernet", ip: "192.168.1.5", bits: 24 }]]) {
+    await page.evaluate(rows => { window.rows = rows; }, rows);
+    await page.click("#scan");
+    assert.ok(await page.isDisabled("#launch") && await page.isDisabled("#start"));
+    assert.ok(await page.isHidden("#waitTime"));
+  }
+  await page.check("#ip input");
+  assert.equal(await page.getAttribute("#startup", "data-phase"), "idle");
+  assert.equal(await page.evaluate(() => window.starts), 1);
+  assert.ok(await page.isEnabled("#launch") && await page.isEnabled("#start"));
+  await page.click("#launch");
+  assert.equal(await page.innerText("#waitTime"), "已等待 0 秒");
+  await page.evaluate(() => window.finish());
+  await page.waitForSelector("#live:visible");
+  await page.evaluate(() => window.notify({ offline: true, restricted: true }));
+  await page.waitForSelector("#scan:enabled");
+  await page.evaluate(() => window.finishOpen({ error: "遲到的瀏覽器回覆" }));
+  assert.match(await page.innerText("#error"), /公網授權/);
+  assert.equal(await page.getAttribute("#startup", "data-phase"), "error");
+  assert.ok(await page.isHidden("#waitTime"));
+});
+
+test("NET-05 等待期間停板，遲到的啟動結果不得覆蓋新狀態或開啟登入", async t => {
+  const page = await offlinePanel(t);
+  await page.click("#launch");
+  await page.evaluate(() => window.notify({ startup: "waiting", seconds: 70 }));
+  assert.ok(await page.isVisible("#cancelDNS"));
+  await page.evaluate(() => window.notify({ offline: true }));
+  await page.clock.fastForward(6000);
+  assert.ok(await page.isHidden("#waitTime") && await page.isHidden("#cancelDNS"));
+  assert.equal(await page.textContent("#waitTime"), "");
+  await page.click("#scan");
+  await page.waitForSelector("#start:enabled");
+  await page.evaluate(() => window.finish());
+  assert.equal(await page.evaluate(() => window.opens), 0);
+  assert.equal(await page.getAttribute("#startup", "data-phase"), "idle");
+  assert.ok(await page.isHidden("#live") && await page.isEnabled("#launch"));
 });

@@ -96,9 +96,7 @@ function showNetworks(data) {
     radio.checked = selectedRow() === row;
     radio.addEventListener("change", () => {
       choice = row;
-      $("waitTime").hidden = true;
-      $("startup").dataset.phase = "idle";
-      state("等待啟動");
+      resetStartup("等待啟動");
       hint.textContent = prompt;
       input();
     });
@@ -163,6 +161,13 @@ function endWait(phase) {
   $("startup").dataset.phase = phase;
   $("cancelDNS").hidden = true;
 }
+// 離開上次啟動流程時，文字、燈號和計時必須一起重設。
+function resetStartup(text, phase = "idle") {
+  endWait(phase);
+  $("waitTime").hidden = true;
+  $("waitTime").textContent = "";
+  state(text);
+}
 function state(text) {
   $("startupText").textContent = text;
 }
@@ -211,6 +216,7 @@ function setup(data) {
   }
   showNetworks(data);
   $("offline").hidden = !!data.rows.length;
+  $("startup").dataset.phase = "idle";
   state(data.rows.length ? "等待啟動" : "等待網路");
   input();
 }
@@ -233,6 +239,11 @@ function view(on) {
   $("setup").hidden = $("guide").hidden = on;
   $("stop").hidden = $("live").hidden = !on;
   if (!on) {
+    snapshot = undefined;
+    $("ip").replaceChildren();
+    $("blocked").hidden = true;
+    $("selectionHint").textContent = "";
+    $("code").textContent = "";
     $("projection").close();
     $("projectQR").removeAttribute("src");
     $("projectCode").textContent = "";
@@ -246,33 +257,38 @@ function view(on) {
 }
 $("padSave").onclick = () => execute("openBoard", "save");
 $("padLoad").onclick = () => execute("openBoard", "load");
+// 停板通知可先於啟動或開瀏覽器的 IPC 回覆。舊命令不可再更新畫面或解鎖下一次啟動。
+let commandId = 0;
+function setBusy(pending) {
+  busy = pending;
+  for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
+    b.disabled = pending;
+  if (!pending) input();
+}
 async function execute(cmd, value) {
-  // 集中處理等待中的操作與錯誤復原。新增早退分支時要確認按鈕在失敗後仍可操作。
   if (busy) return;
-  busy = true;
+  const id = ++commandId;
   const openAfterStart = cmd === "launch";
   if (openAfterStart) cmd = "start";
-  if (cmd === "start") beginWait();
-  if (cmd === "scan" || cmd === "stop") {
-    $("waitTime").hidden = true;
-    $("startup").dataset.phase = "idle";
+  if (cmd === "start") {
+    beginWait();
+    state("正在啟動看板…");
   }
+  if (cmd === "scan") resetStartup("偵測中…", "working");
+  if (cmd === "stop") resetStartup("停止中…", "working");
   error("");
   notice();
-  state(
-    {
-      scan: "偵測中…",
-      start: "正在啟動看板…",
-      stop: "停止中…",
-      openBoard: "開啟瀏覽器…",
-    }[cmd] || "處理中…",
-  );
-  for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
-    b.disabled = true;
+  setBusy(true);
   try {
-    const invoke = async (action, parameter) => {
-      const reply = await window.pilot.call(action, parameter);
-      if (reply.error) throw Error(reply.error);
+    const invoke = async (action, ...args) => {
+      const reply = await window.pilot.call(action, ...args);
+      if (id !== commandId) throw Error("看板已停止。");
+      if (reply.error) {
+        if (action === "start" && (reply.error.includes("重新偵測") || !snapshot?.registered)) {
+          setup(await invoke("scan"));
+        }
+        throw Error(reply.error);
+      }
       return reply;
     };
     if (cmd === "openWorkshop" || cmd === "contactAuthor") return await invoke(cmd);
@@ -290,20 +306,9 @@ async function execute(cmd, value) {
       return await invoke("openBoard", value);
     }
     const row = selectedRow();
-    let r =
-      cmd === "start"
-        ? await window.pilot.call(
-            "start",
-            row,
-            $("ipad").value.trim(), false, "dynv6",
-          )
-        : await window.pilot.call(cmd);
-    if (r.error) {
-      if (cmd === "start" && (r.error.includes("重新偵測") || !snapshot?.registered)) {
-        setup(await invoke("scan"));
-      }
-      throw Error(r.error);
-    }
+    let r = cmd === "start"
+      ? await invoke("start", row, $("ipad").value.trim(), false, "dynv6")
+      : await invoke(cmd);
     if (cmd === "copyUrl") {
       clearTimeout(copyTimer);
       if (r.copied) {
@@ -322,9 +327,7 @@ async function execute(cmd, value) {
       const fromUpdates = !$("Updates").hidden;
       view(false);
       if (fromUpdates) navigate("Updates");
-      snapshot = undefined;
-      r = await window.pilot.call("scan");
-      if (r.error) throw Error(r.error);
+      r = await invoke("scan");
     }
     if (r.rows) setup(r);
     if (cmd === "stop" && value === "switch") {
@@ -361,21 +364,23 @@ async function execute(cmd, value) {
         state("開啟瀏覽器…");
         await invoke("openBoard");
       }
+      endWait("ready");
+      state("看板運作中");
     }
   } catch (e) {
-    error(e.message || "請稍後重試。");
+    if (id !== commandId) return;
+    const message = e.message || "請稍後重試。";
+    if (cmd === "start") {
+      const cancelled = message.includes("取消");
+      endWait(live ? "ready" : cancelled ? "idle" : "error");
+      state(live ? "看板運作中" : cancelled ? "已取消等待，可重新啟動" : "啟動未完成，請查看上方提示");
+    } else if (cmd === "scan" || cmd === "stop") {
+      resetStartup(live ? "看板運作中" : "偵測未完成，請重新偵測", live ? "ready" : "error");
+    }
+    error(message);
     $("error").scrollIntoView({ block: "nearest" });
   } finally {
-    if (cmd === "start") endWait(live ? "ready" : "error");
-    busy = false;
-    for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
-      b.disabled = false;
-    input();
-    if (cmd === "start" && !live) {
-      state($("error").textContent.includes("取消") ? "已取消等待，可重新啟動" : "啟動未完成，請查看上方提示");
-    } else if (cmd !== "scan" || !snapshot) {
-      state(live ? "看板運作中" : snapshot?.rows.length ? "等待啟動" : "等待網路");
-    }
+    if (id === commandId) setBusy(false);
   }
 }
 let updating = "",
@@ -466,6 +471,7 @@ $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
   if (waitStart !== undefined && !live && Object.hasOwn(startupText, m.startup)) {
     const waiting = m.startup === "waiting";
+    $("startup").dataset.phase = waiting ? "waiting" : "working";
     state(waiting && Number.isFinite(m.seconds)
       ? "等待 DNS 更新… 最多再等 " + m.seconds + " 秒"
       : startupText[m.startup]);
@@ -481,7 +487,6 @@ window.pilot.change((m) => {
   }
   if (typeof m.driveRestored === "boolean") {
     view(false);
-    state("等待啟動");
     execute("scan").then(() => {
       if (m.driveRestored) notice("已還原教材，原教室另存保留。請啟動看板並重新登入。");
       else error("還原失敗，請檢查原教室資料夾。");
@@ -499,20 +504,17 @@ window.pilot.change((m) => {
   }
   if (m.updateStopped) {
     view(false);
-    snapshot = undefined;
+    resetStartup("已停止");
+    input();
     navigate("Updates");
-    state("已停止");
     return;
   }
   if (m.offline) {
+    ++commandId;
     view(false);
-    snapshot = undefined;
-    $("launch").disabled = $("start").disabled = true;
-    $("ip").replaceChildren();
-    $("blocked").hidden = true;
-    $("selectionHint").textContent = "";
+    setBusy(false);
     notice();
-    state("已停止");
+    resetStartup("已停止，請重新偵測網路", "error");
     error(
       m.restricted
         ? "公網授權、網路或憑證無法核對，看板已停止，請重新偵測。"

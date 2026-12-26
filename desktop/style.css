@@ -884,7 +884,8 @@ dialog::backdrop {
   box-shadow: 0 0 0 4px #d6e6ff;
 }
 .connection-status[data-phase="ready"] .phase::before { background: #087865; }
-.connection-status[data-phase="error"] .phase::before { background: #b84a21; }
+.connection-status[data-phase="error"] .phase::before { background: #be2835; }
+.connection-status[data-phase="waiting"] .phase::before { background: #cd6800; }
 #waitTime {
   font-variant-numeric: tabular-nums;
   font-size: 15px;
