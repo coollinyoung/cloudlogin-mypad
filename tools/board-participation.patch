@@ -1,0 +1,111 @@
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -58,6 +58,7 @@
+ import { createStudentViewAccess } from "./student-view.js";
+ import { cleanLink, MAX_FILE_BYTES } from "./core.js";
+ import { setupWordCloud } from "./word-cloud-client.js";
++import { setupParticipation } from './participation-client.js';
+ import { setupLottery } from "./lottery-client.js";
+ import { setupBoardZoom } from "./board-zoom.js";
+ import { setupPreviews } from "./link-preview-client.js";
+@@ -661,6 +662,7 @@
+   $("sectionDialog").close();
+   $("sectionName").value = "";
+   state.sectionOperation = null;
++  participationUI.reset();
+   lotteryUI.reset();
+   saveDraft();
+   boardPolling.stop();
+@@ -797,6 +799,7 @@
+   shareUI.reset();
+   presentationUI.reset();
+   responseUI.reset();
++  participationUI.reset();
+   lotteryUI.reset();
+   sectionUI.reset();
+   postUI.reset();
+@@ -834,6 +837,7 @@
+     if (loaded) tell("");
+   } finally {
+     state.switchingView = false;
++    participationUI.sync();
+     syncStudentView();
+     $(testing ? 'testStudentButton' : 'studentViewButton').focus();
+   }
+@@ -1069,6 +1073,7 @@
+     postUI.reset();
+     highlightUI.reset();
+     sectionUI.reset();
++    participationUI.reset();
+     lotteryUI.reset();
+     document.querySelectorAll("dialog[open]").forEach((d) => {
+       if (!["boardsDialog", "boardDeleteDialog"].includes(d.id)) d.close();
+@@ -1118,6 +1123,7 @@
+  * render — 將目前可見看板快照重建成畫面，協調角色、卡片、欄位及功能模組。此函式不應自行改變服務端權限或把渲染當作已保存。
+  */
+ function render(force = false) {
++  participationUI.sync();
+   inkUI.update();
+   storagePanel(state.board,api,state,refresh);
+   teacherDriveUI.sync();
+@@ -2510,6 +2516,7 @@
+       shareUI.reset();
+       presentationUI.reset();
+       responseUI.reset();
++      participationUI.reset();
+       lotteryUI.reset();
+       sectionUI.reset();
+       postUI.reset();
+@@ -2747,6 +2754,15 @@
+   refresh,
+   handle,
+ });
++const participationUI = setupParticipation({
++  api, handle, tell,
++  context: () => ({
++    token: state.token, subject: state.identity?.sub, boardId, board: state.board,
++    inactive: !!embedMode || homeUI.active || viewAccess.active || studentLab.active || state.switchingView,
++  }),
++  showPost: (post) => postViewerUI.open(post),
++  showNote: (post) => stickyUI.open(post, renderStickyTool),
++});
+ const lotteryUI = setupLottery({
+   api,
+   context: () => ({
+--- a/src/web/bundle.js
++++ b/src/web/bundle.js
+@@ -11,6 +11,7 @@
+ export * from './sticky-board.js';
+ export { configuredEntry } from '../hosted-entry/routing.js';
+ export { MAX_ALBUM_ITEMS } from './photo-album.js';
++export * from './participation.js';
+ export * from './lottery.js';
+ export * from './word-cloud.js';
+ export { verifyGoogleJwt } from './crypto.js';
+--- a/src/web/share-data.js
++++ b/src/web/share-data.js
+@@ -265,7 +265,13 @@
+  * xlsx：產生 Excel 活頁簿並保留表格欄位。
+  */
+ export function xlsx(b) {
+-  const tables = Object.entries(exportTables(b)),
++  return workbook(exportTables(b));
++}
++/**
++ * workbook：共用活頁簿編碼，保留數字與文字的型別，不把使用者文字當成公式。
++ */
++export function workbook(sheets) {
++  const tables = Object.entries(sheets),
+     files = {},
+     main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+   const put = (k, v) =>
+--- a/src/server/boards.mjs
++++ b/src/server/boards.mjs
+@@ -520,6 +520,7 @@
+     if (name === "getStudentPeerReviews")
+       return C.studentPeerReviewState(b, identity);
+     if (name === "getStudentGroups") return C.groupRoster(b, identity);
++    if (name === "getParticipation") return C.getParticipation(b, identity);
+     if (name === "getLotteryState") return C.getLotteryState(b, identity);
+     if (name === "getStickyBoard" || name === "getStudentStickyBoard")
+       return C.publicStickyBoard(
