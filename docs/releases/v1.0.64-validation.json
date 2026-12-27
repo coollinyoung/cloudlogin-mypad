@@ -1,0 +1,51 @@
+{
+  "release": "v1.0.64",
+  "edition": "Windows 免啟用碼版",
+  "date": "2026-12-28",
+  "documentationRevision": 1,
+  "feature": "畫筆、步驟與蓋章後，背景維持滿版",
+  "tests": {
+    "board": 130,
+    "desktop": 95,
+    "auth": 17
+  },
+  "passed": 242,
+  "failed": 0,
+  "skipped": 0,
+  "summary": "本版通過 242 項自動測試，0 失敗、0 略過。另通過五組 iPhone WebKit 共 25 次模擬。Windows 安裝程式解包核對通過，隔離測試重開後保留原教師身分與三面看板。INK-01 使用空白「向陽草丘」看板，核對首筆、步驟與蓋章。Chrome 和 WebKit 在 1080 像素高的視窗中維持滿版，並檢查底部像素、復原、重做、縮放視窗與捲動。另以觸控模擬檢查背景，儲存後從隔離資料重新載入確認畫記仍在。\n\n另列真實 Gemini 與 OpenAI API 授權、評量與費用、成人教師真人登入、校內受管 iPad、實機安裝與升級、Excel 開檔、跨裝置同步、Drive 真人授權及雲端備份還原。只用隔離教室，不測正式學生或既有部署。另測校內換卡、DNS 與公開憑證。",
+  "iphoneSafari": {
+    "simulated": 25,
+    "settings": 5,
+    "physical": false
+  },
+  "preserveOriginal": true,
+  "productionClassroomTest": false,
+  "studentCrossDevice": false,
+  "productionDeploymentChanged": false,
+  "installer": {
+    "nsisMatches": true,
+    "setup": "MyPad-School-Login-Setup-1.0.64-x64.exe",
+    "sha256": "baf4d11e3504ee3744f0fa75a40837773acdcfc6986f7054d2dabcb158d54028",
+    "retainedBoards": 3,
+    "timer": true
+  },
+  "INK-01": {
+    "background": "lemon-hill",
+    "firstMark": [
+      "pen",
+      "step",
+      "stamp"
+    ],
+    "desktop": [
+      "Chrome",
+      "WebKit"
+    ],
+    "heightCSS": 1080,
+    "backgroundPixelComparison": true,
+    "touchWebKit": true,
+    "undoRedo": true,
+    "reloadMocked": true,
+    "resize": true,
+    "scrollBeyondViewport": true
+  }
+}
