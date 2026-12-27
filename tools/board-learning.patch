@@ -1,0 +1,189 @@
+--- a/src/web/bundle.js
++++ b/src/web/bundle.js
+@@ -11,6 +11,7 @@
+ export * from './sticky-board.js';
+ export { configuredEntry } from '../hosted-entry/routing.js';
+ export { MAX_ALBUM_ITEMS } from './photo-album.js';
++export * from './learning.js';
+ export * from './participation.js';
+ export * from './lottery.js';
+ export * from './word-cloud.js';
+--- a/src/web/ai-provider.js
++++ b/src/web/ai-provider.js
+@@ -1,7 +1,7 @@
+ // 只傳老師填寫的主題與數量。金鑰只用於這次請求，不進入看板、網址或紀錄。
+ import { aiError, buildAiPrompt, parseAiText, models } from './ai-format.js';
+-export function aiProviderRequest({ provider, key, model, topic, count, sectionCount }) {
+-  const input = buildAiPrompt(topic, count, sectionCount);
++export function aiProviderRequest({ provider, key, model, topic, count, sectionCount }, assessmentPrompt) {
++  const input = assessmentPrompt ?? buildAiPrompt(topic, count, sectionCount);
+   if (
+     !['gemini', 'openai'].includes(provider) ||
+     typeof key !== 'string' ||
+@@ -32,7 +32,7 @@
+     },
+   };
+ }
+-export function aiProviderResult(provider, status, response) {
++export function aiProviderResult(provider, status, response, assessment = false) {
+   if (status !== 200)
+     aiError(
+       status === 429
+@@ -68,5 +68,5 @@
+       data.candidates[0].finishReason !== 'STOP')
+   )
+     aiError('沒有完整的生成結果，請減少篇數或調整主題。');
+-  return parseAiText(text);
++  return assessment ? text : parseAiText(text);
+ }
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -1541,6 +1541,11 @@
+   const now = Date.now();
+   const b = displayedBoard(board, owner, now);
+   const projection = {
++    ...(!owner && identity.sub && board.learning?.policy ? {learningGuide:{
++      mode:board.learning.policy.mode, words:board.learning.policy.words
++    }}:{}),
++    ...(!owner && identity.sub && board.learning?.records?.some(r=>r.sub===identity.sub&&r.shared&&r.confirmed)
++      ? {learningFeedback:true}:{}),
+     ...(identity.displayNames ? { displayRevision: identity.displayNames.revision,
+       ...(identity.sub ? { myDisplayName: identity.displayNames.get(identity.sub) } : {}) } : {}),
+     ...(owner ? {
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1,3 +1,4 @@
++import {guide, rememberLearning} from './learning-rules.js';
+ import { installLeaveGuard, postSnapshot } from "./unsaved-changes.js";
+ import { vividPaper, addVividOptions, paintPaper } from './vivid-colors.js';
+ import {setupWallInk} from './wall-ink-client.js';
+@@ -164,7 +165,14 @@
+   voteMessages = new Map();
+ const studentLab = createStudentLab(sendAPI);
+ const viewAccess = createStudentViewAccess(studentLab.call);
+-const api = (name, ...args) => viewAccess.call(name, ...args);
++const api = (name, ...args) => {
++  const result=viewAccess.call(name,...args);
++  if(!['addComment','submitPost','saveStickyNote'].includes(name)) return result;
++  return Promise.resolve(result).then(r=>{
++    if(r?.saved && args[0]===state.token) rememberLearning(state,name,args[1]);
++    return r;
++  });
++};
+ /**
+  * sendAPI — 將 JSON 請求送往同源的本機 API；由伺服器驗證登入、看板成員與操作權限。
+  */
+@@ -309,6 +309,7 @@
+     || (peerReviewUI.hasUnsaved() && '互評尚未送出')
+     || (appearanceUI.hasUnsaved() && '看板外觀尚未儲存')
+     || (activityScheduleUI.hasUnsaved() && '活動時間尚未儲存')
++    || (participationUI.hasUnsaved() && '學習評量尚未儲存')
+     || (lotteryUI.hasUnsaved() && '抽籤名單尚未儲存')
+     || ($('sectionName').value.trim() && '新欄位尚未儲存')
+     || '';
+@@ -1946,6 +1955,7 @@
+ async function submit(e) {
+   e.preventDefault();
+   if (state.busy || $("submitButton").disabled) return;
++  if (!guide(state,$('postBody').value.trim()||$('postTitle').value,!!state.editingPostId)) return;
+   setBusy(true);
+   stopCamera();
+   saveDraft();
+--- a/src/web/responses-client.js
++++ b/src/web/responses-client.js
+@@ -1,3 +1,4 @@
++import { guide } from './learning-rules.js';
+ /**
+  * 【繁體中文註解版】貼文留言、回覆及按讚介面
+  * 以貼文回應資料建立留言串，處理自己的留言編輯／刪除／還原，以及貼文與留言的切換按讚。
+@@ -284,6 +285,7 @@
+       form.onsubmit = (e) => {
+         e.preventDefault();
+         if (submit.disabled) return;
++        if (!guide(context(), reply.body)) return;
+         reply.request = {
+           operationId: id(),
+           postId: p.id,
+@@ -505,6 +507,7 @@
+       editor.onsubmit = (e) => {
+         e.preventDefault();
+         if (commit.disabled) return;
++        if (!guide(context(), edit.body, true)) return;
+         edit.request = {
+           operationId: id(),
+           postId: p.id,
+@@ -542,6 +545,7 @@
+     form.onsubmit = (e) => {
+       e.preventDefault();
+       if (submit.disabled) return;
++      if (!guide(context(), input.value)) return;
+       d.request = { operationId: id(), postId: p.id, body: input.value };
+       save(p.id);
+       opened.add(p.id);
+--- a/src/web/sticky-client.js
++++ b/src/web/sticky-client.js
+@@ -1,3 +1,4 @@
++import { guide } from './learning-rules.js';
+ /**
+  * 【繁體中文註解版】滿版便利貼牆的操作控制器
+  * 開啟白板後處理六色輸入、拖曳、邊緣縮放與 Esc／返回；以畫布座標保存資料。
+@@ -422,6 +423,7 @@
+       $('stickyText').focus();
+       return false;
+     }
++    if (!guide(context(),body,!!editing.id)) return false;
+     operation = operation || id();
+     const input = {
+       operationId: operation,
+--- a/src/server/boards.mjs
++++ b/src/server/boards.mjs
+@@ -520,6 +520,12 @@
+     if (name === "getStudentPeerReviews")
+       return C.studentPeerReviewState(b, identity);
+     if (name === "getStudentGroups") return C.groupRoster(b, identity);
++    if (name === "learningAssessment") {
++      const before=b.version;
++      const result=C.learning(b,identity,input);
++      if (before!==b.version) save();
++      return result;
++    }
+     if (name === "getParticipation") return C.getParticipation(b, identity);
+     if (name === "getLotteryState") return C.getLotteryState(b, identity);
+     if (name === "getStickyBoard" || name === "getStudentStickyBoard")
+--- a/src/server/server.mjs
++++ b/src/server/server.mjs
+@@ -1,3 +1,4 @@
++import { finishLearning } from "../web/learning.js";
+ /** LAN 入口（Windows 預設 HTTPS）。僅接受本機網卡 Host、同源 JSON POST 與明確 RPC；不暴露資料目錄。 */
+ import express from "express";
+ import {createPilot} from "../../../../pilot/integration.mjs";
+@@ -367,7 +368,8 @@
+       } else {
+         const token = args[0],
+           identity = auth.session(token).identity;
+-        if (name === "aiAssistant" && ["issue","generate"].includes(args[1]?.action) &&
++        if (((name === "aiAssistant" && ["issue","generate"].includes(args[1]?.action)) ||
++            (name === "learningAssessment" && args[1]?.action==="model")) &&
+             !tls && !["127.0.0.1","localhost"].includes(new URL(req.mypadOrigin).hostname))
+           fail("AI_DENIED","請改用老師電腦的本機網址或 HTTPS。");
+         value = boards.call(
+@@ -378,6 +380,19 @@
+           req.mypadOrigin,
+         );
+         // 網路讀取在 SQLite 交易外等待；回覆前再次驗證登入與權限。
++        if (name === "learningAssessment" && args[1]?.action === "model") {
++          const {request}=value;
++          let status,text;
++          try {
++            const result=await fetch(request.url,{method:"POST",redirect:"error",
++              headers:{...request.headers,"Content-Type":"application/json"},
++              body:JSON.stringify(request.payload),signal:AbortSignal.timeout(75000)});
++            status=result.status;
++            text=await result.text();
++          } catch { fail("AI_PROVIDER","無法連線到模型或等待逾時，作品已保留。"); }
++          const checked=boards.call(boardId,name,[args[1]],auth.session(token).identity,req.mypadOrigin);
++          value=finishLearning(checked,status,text);
++        }
+         if (name === "aiAssistant" && args[1]?.action === "generate") {
+           value = await generateAi(args[1]);
+           boards.call(boardId, name, [args[1]], auth.session(token).identity, req.mypadOrigin);
