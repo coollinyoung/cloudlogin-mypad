@@ -1,3 +1,4 @@
+import { withTeacherGuide, guideLinks } from './teacher-guide.mjs';
 
 /** 把研習入口、程式下載與兩種 QR 圖嵌入 HTML。建置時讀取已發布的安裝檔資訊。 */
 import fs from 'node:fs';
@@ -49,12 +50,12 @@ const hero=`<div class="ws ws-split ws-home"><div class="ws-block">${level}${tit
 <section id="resources" class="ws ws-directory"><h2>研習教材與校驗檔</h2><div class="ws-actions"><a href="${release+links[0]}">霧藍 HTML</a><a href="${release+links[1]}">墨綠 HTML</a><a href="${release+deckName}.zip">雙配色簡報 ZIP</a><a href="${release+deckName}.zip.sha256">簡報校驗檔</a></div>
 <div class="ws-actions"><a href="${release+zip}">完整離線部署包</a><a href="${release+sum}">離線包校驗檔</a>${it?`<a href="${release+it}">教師部署包</a><a href="${release+itSum}">教師部署包校驗檔</a>`:''}<a href="${base}/releases/tag/${version}">正式發布頁</a></div><p class="ws-meta">兩色內容相同，下載單一 HTML 即可離線播放。首次登入與下載安裝檔需要網路連線。</p></section>`;
 const home=read('tools/workshop/home.html').replace('<!--WORKSHOP-->',()=>hero);
-write(folder+cfg.home,embed(home));
+write(folder+cfg.home,guideLinks(embed(home),''));
 
 
 // 單一課程來源、兩種配色。使用本機圖檔，免啟用碼版的 PowerPoint 另行保留。
 const source=read('tools/workshop/lesson.html')
  .replace('<button id="index"','<button id="wsButton" data-ws-open>下載</button>\n<button id="index"');
 for(const [file,theme] of [[blue,'blue'],[green,'forest']]){
- write(folder+file,embed(source.replace('<html lang=', '<html data-theme="'+theme+'" lang='),theme));
+ write(folder+file,withTeacherGuide(embed(source.replace('<html lang=', '<html data-theme="'+theme+'" lang='),theme), read('docs/MyPad-AI-API.html'),'win'));
 }
