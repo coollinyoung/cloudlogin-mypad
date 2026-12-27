@@ -1,0 +1,504 @@
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1,3 +1,4 @@
++import { installLeaveGuard, postSnapshot } from "./unsaved-changes.js";
+ import { vividPaper, addVividOptions, paintPaper } from './vivid-colors.js';
+ import {setupWallInk} from './wall-ink-client.js';
+ import {mediaType,MEDIA_BYTES} from './media-policy.js';
+@@ -279,32 +280,62 @@
+     (state.editingPostId ? ":post:" + state.editingPostId : "")
+   );
+ }
++// 這份快照只在本頁記憶體比較，不取代作者與看板各自的草稿。
++let initialPost = null;
++function pendingPost() {
++  if (!state.editorIdentity || initialPost === null) return '';
++  if (state.attachments.some(a => a.file && !a.remote))
++    return '貼文有尚未上傳的附件，離開後可能需要重新選取';
++  if ($('linkInput').value.trim() || postSnapshot(postDraft()) !== initialPost)
++    return '貼文尚未儲存或發布';
++  return '';
++}
++function pendingWork() {
++  if (!state.identity) return '';
++  return pendingPost()
++    || (responseUI.hasUnsaved() && '留言或回覆尚未送出')
++    || (inkUI.hasUnsaved() && '畫筆或共作白板尚未儲存')
++    || (stickyUI.hasUnsaved() && '便利貼尚未儲存')
++    || (wordCloudUI.hasUnsaved() && '文字雲尚未儲存')
++    || (peerReviewUI.hasUnsaved() && '互評尚未送出')
++    || (appearanceUI.hasUnsaved() && '看板外觀尚未儲存')
++    || (activityScheduleUI.hasUnsaved() && '活動時間尚未儲存')
++    || (lotteryUI.hasUnsaved() && '抽籤名單尚未儲存')
++    || ($('sectionName').value.trim() && '新欄位尚未儲存')
++    || '';
++}
++const leaveGuard = installLeaveGuard(window, pendingWork);
++function requestCloseEditor() {
++  if (state.busy) return;
++  if (leaveGuard.confirmLeave('關閉貼文框', pendingPost())) closeEditor();
++}
++
+ /**
+  * saveDraft — 只保存目前作者的編輯草稿與已取得的附件描述，排除無法序列化的 File 及暫時預覽 URL；草稿不代表發布成功。
+  */
+ function saveDraft() {
+   if (!state.identity || !state.editorIdentity) return;
+-  store.set(
+-    draftKey(),
+-    JSON.stringify({
+-      mapPin: pinEditor.read(),
+-      postTime: postTime.draft(),
+-      title: $("postTitle").value,
+-      body: $("postBody").value,
+-      sectionId: $("postSection").value,
+-      color: $("postColor").value,
+-      operationId: state.operationId,
+-      editingPostId: state.editingPostId || null,
+-      baseRevision: state.editBaseRevision,
+-      whiteboardEnabled: !!state.whiteboardEnabled,
+-      whiteboardDraft: state.stickyDraft,
+-      stickyCollaboration: state.stickyCollaboration,
+-      poll: state.pollDraft || null,
+-      photoLayout: state.photoLayout,
+-      attachments: state.attachments.map(({ file, preview, ...a }) => a),
+-      at: Date.now(),
+-    }),
+-  );
++  store.set(draftKey(), JSON.stringify(postDraft()));
++}
++function postDraft() {
++  return {
++    mapPin: pinEditor.read(),
++    postTime: postTime.draft(),
++    title: $("postTitle").value,
++    body: $("postBody").value,
++    sectionId: $("postSection").value,
++    color: $("postColor").value,
++    operationId: state.operationId,
++    editingPostId: state.editingPostId || null,
++    baseRevision: state.editBaseRevision,
++    whiteboardEnabled: !!state.whiteboardEnabled,
++    whiteboardDraft: state.stickyDraft,
++    stickyCollaboration: state.stickyCollaboration,
++    poll: state.pollDraft || null,
++    photoLayout: state.photoLayout,
++    attachments: state.attachments.map(({ file, preview, ...a }) => a),
++    at: Date.now(),
++  };
+ }
+ /**
+  * syncComposerFeatures：依老師功能開關更新編輯器可用的投稿工具。
+@@ -647,6 +678,7 @@
+   state.pollDraft = null;
+   state.token = null;
+   state.identity = null;
++  initialPost = null;
+   state.editorIdentity = null;
+   state.editingPostId = null;
+   inkUI.reset();
+@@ -739,9 +771,11 @@
+     tell("請先完成目前操作，再切換檢視。", true);
+     return;
+   }
++  if (!leaveGuard.confirmLeave('切換檢視')) return;
+   saveDraft();
+   stopCamera();
+   disposeAttachments();
++  initialPost = null;
+   state.editorIdentity = null;
+   state.editingPostId = null;
+   postViewerUI.reset();
+@@ -903,7 +937,7 @@
+   const destination = new URL(url, location.href);
+   if (destination.origin !== location.origin || destination.pathname !== "/")
+     throw new Error("課程連結不正確，請重新整理後再試。");
+-  location.assign(destination.href);
++  leaveGuard.navigate('切換看板', () => location.assign(destination.href));
+ }
+ /**
+  * blobFrom：把附件回應轉成瀏覽器 Blob，供預覽或下載使用。
+@@ -1531,10 +1565,11 @@
+     tell("此欄位僅限指定組別投稿。", true);
+     return;
+   }
++  const target = state.identity.sub + ":" + (post?.id || "new"),
++    already = state.editorIdentity === target;
++  if (!already && !leaveGuard.confirmLeave('切換貼文', pendingPost())) return;
+   postViewerUI.close();
+   state.lastFocus = document.activeElement;
+-  const target = state.identity.sub + ":" + (post?.id || "new"),
+-    already = state.editorIdentity === target;
+   if (!already) {
+     saveDraft();
+     state.editingPostId = post?.id || null;
+@@ -1572,6 +1607,13 @@
+         })),
+       ];
+     }
++    // 先記錄已發布的內容或空白表單，再還原尚未送出的本機草稿。
++    if (!post) {
++      if (section) $('postSection').value = section;
++      if (!mayPostToSection(state.board, $('postSection').value))
++        $('postSection').value = state.board.sections.find(s => mayPostToSection(state.board, s.id))?.id || '';
++    }
++    initialPost = postSnapshot(postDraft());
+     try {
+       const d = JSON.parse(store.get(draftKey()) || "null");
+       if (
+@@ -1962,6 +2004,7 @@
+     if (!r.saved) throw { message: "尚未確認保存，請保留草稿重試。" };
+     store.remove(draftKey());
+     disposeAttachments();
++    initialPost = null;
+     state.editorIdentity = null;
+     state.editingPostId = null;
+     $("editorOverlay").hidden = true;
+@@ -2061,6 +2104,7 @@
+   $("deleteDialog").close();
+   store.remove("mypad:draft:" + state.identity.sub + ":post:" + input.postId);
+   if (state.editingPostId === input.postId) {
++    initialPost = null;
+     state.editorIdentity = null;
+     state.editingPostId = null;
+     disposeAttachments();
+@@ -2081,6 +2125,7 @@
+     if (!post)
+       throw { message: "貼文已刪除或無法讀取，請關閉後查看我的回收區。" };
+     store.remove(draftKey());
++    initialPost = null;
+     state.editorIdentity = null;
+     $("reloadDialog").close();
+     openEditor(null, post);
+@@ -2179,7 +2224,7 @@
+ $("deletedLogout").onclick = () => $("logoutButton").click();
+ $("logoutButton").onclick = async () => {
+   if (studentLab.active) return toggleStudentView();
+-  if (state.busy) return;
++  if (state.busy || !leaveGuard.confirmLeave('登出')) return;
+   try {
+     await api("logout", state.token);
+   } catch {}
+@@ -2213,7 +2258,7 @@
+   }
+ };
+ $("newPostButton").onclick = () => { if (!boardMap.newPost()) openEditor(); };
+-$("closeEditor").onclick = closeEditor;
++$("closeEditor").onclick = requestCloseEditor;
+ $("minimizeEditor").onclick = closeEditor;
+ $("expandEditor").onclick = () => {
+   $("composer").classList.toggle("expanded");
+@@ -2390,7 +2435,7 @@
+     return;
+   if (e.key === "Escape") {
+     e.preventDefault();
+-    closeEditor();
++    requestCloseEditor();
+   }
+   if (e.key === "Tab") {
+     const items = [
+@@ -2436,6 +2481,7 @@
+     state.token = "demo";
+     state.identity = window.MYPAD_DEMO.identity;
+     $("demoSwitch").onclick = () => {
++      if (!leaveGuard.confirmLeave('切換身分')) return;
+       saveDraft();
+       homeUI.reset();
+       if (voting.size || viewAccess.busy || viewAccess.active || studentLab.active) return;
+@@ -2469,6 +2515,7 @@
+       postUI.reset();
+       highlightUI.reset();
+       state.identity = window.MYPAD_DEMO.toggle();
++      initialPost = null;
+       state.editorIdentity = null;
+       mediaCache.forEach((url) => URL.revokeObjectURL(url));
+       mediaCache.clear();
+@@ -2946,6 +2993,9 @@
+  * goTeacherHome：切換至師生共用首頁並保留正確的入口路由。
+  */
+ function goTeacherHome() {
++  return leaveGuard.navigate('返回我的看板', showTeacherHome);
++}
++function showTeacherHome() {
+   const url = document.body.dataset.homeUrl || new URL("/?view=home", location.href).href;
+   const link = document.createElement("a");
+   link.href = url;
+--- a/src/web/responses-client.js
++++ b/src/web/responses-client.js
+@@ -15,6 +15,8 @@
+  */
+ export function setupResponses({ api, askDelete, commentPreview, id, context, apply, refresh, render, tell, handle, store }) {
+   const reactions = setupReactionPicker();
++  const originalEdits = new WeakMap();
++  const changedEdit = edit => !!edit && edit.body !== originalEdits.get(edit);
+   const drafts = new Map(),
+     opened = new Set(),
+     archived = new Set(),
+@@ -261,6 +263,7 @@
+       cancel.type = 'button';
+       cancel.disabled = busy || uncertain;
+       cancel.onclick = () => {
++        if (reply.body.trim() && !confirm('回覆尚未送出，確定取消回覆？')) return;
+         delete d.reply;
+         save(p.id);
+         messages.delete(p.id);
+@@ -438,6 +441,7 @@
+       const edit = d.edit,
+         current = r.comments.find((c) => c.id === edit.commentId && !c.deleted),
+         stale = current && current.revision !== edit.baseRevision;
++      if (current && !originalEdits.has(edit)) originalEdits.set(edit, current.body);
+       const editor = el('form', 'comment-form comment-editor'),
+         editLabel = el('label', '', '編輯我的留言'),
+         field = el('textarea'),
+@@ -464,6 +468,7 @@
+       cancel.disabled = busy || uncertain;
+       cancel.dataset.responseFocus = 'edit-cancel:' + edit.commentId;
+       cancel.onclick = () => {
++        if (changedEdit(edit) && !confirm('留言修改尚未儲存，確定取消編輯？')) return;
+         delete d.edit;
+         save(p.id);
+         messages.delete(p.id);
+@@ -488,6 +493,7 @@
+         rebase.type = 'button';
+         rebase.disabled = busy || uncertain;
+         rebase.onclick = () => {
++          originalEdits.set(edit, current.body);
+           edit.baseRevision = current.revision;
+           save(p.id);
+           messages.delete(p.id);
+@@ -581,6 +587,12 @@
+     card.append(box);
+   }
+   return {
++    hasUnsaved() {
++      for (const d of drafts.values()) {
++        if (d.text.trim() || d.reply?.body?.trim() || changedEdit(d.edit)) return true;
++      }
++      return false;
++    },
+     decorate,
+     capture() {
+       document
+--- a/src/web/appearance-client.js
++++ b/src/web/appearance-client.js
+@@ -505,6 +505,7 @@
+     return save();
+   };
+   return {
++    hasUnsaved: () => !!(draft?.dirty || draft?.pending || saving),
+     sync,
+     flush() {
+       if (timer !== null) return save();
+--- a/src/web/sticky-client.js
++++ b/src/web/sticky-client.js
+@@ -754,7 +754,16 @@
+   $('stickyClose').onclick = () => close();
+   $('stickyZoom').onchange = () => setScale($('stickyZoom').value);
+   $('stickyRetry').onclick = load;
+-  $('stickyCancelEdit').onclick = cancelEdit;
++  function editedNote() {
++    if (!editing) return false;
++    const body = $('stickyText').value;
++    return editing.id
++      ? body !== editing.body || $('stickyColor').value !== editing.color
++      : !!body.trim();
++  }
++  $('stickyCancelEdit').onclick = () => {
++    if (!busy && (!editedNote() || confirm('便利貼尚未儲存，確定捨棄修改？'))) cancelEdit();
++  };
+   $('stickyText').oninput = () => (operation = null);
+   $('stickyColor').onchange = () => {
+     operation = null;
+@@ -793,6 +802,7 @@
+     if (selected) void close(true);
+   });
+   return {
++    hasUnsaved: () => busy || editedNote(),
+     open,
+     openDraft,
+     sync,
+--- a/src/web/lottery-client.js
++++ b/src/web/lottery-client.js
+@@ -554,6 +554,16 @@
+       : '放大展示';
+   };
+   return {
++    hasUnsaved() {
++      if (ui.pending) return true;
++      if (!ui.dirty || !ui.data) return false;
++      // 未建立名單時會預填已加入的學生。檢視預填名單並非修改。
++      const names = $('lotteryNames').value;
++      const saved = ui.data.entries.map(e => e.label).join('\n');
++      const suggested = !ui.data.entries.length && (ui.data.joinedNames || []).join('\n');
++      return $('lotteryExclude').checked !== ui.data.withoutReplacement ||
++        (names !== saved && names !== suggested);
++    },
+     sync() {
+       if (dialog.open) controls();
+     },
+--- a/src/web/activity-schedule-client.js
++++ b/src/web/activity-schedule-client.js
+@@ -326,5 +326,15 @@
+     } else if (!data || (loadedVersion !== context().board.version && !dirty)) load();
+     else paintTimes();
+   });
+-  return { sync, reset };
++  return {
++    hasUnsaved() {
++      if (pending) return true;
++      if (!dirty) return false;
++      const slot = data?.schedules[$('scheduleTarget').value];
++      return $('scheduleStart').value !== taipeiInput(slot?.startAt) ||
++        $('scheduleEnd').value !== taipeiInput(slot?.endAt) ||
++        $('scheduleKeepComments').checked !== (slot?.afterDeadline?.comments !== false) ||
++        $('scheduleKeepLikes').checked !== (slot?.afterDeadline?.likes !== false);
++    },
++    sync, reset };
+ }
+--- a/src/web/peer-review-client.js
++++ b/src/web/peer-review-client.js
+@@ -57,6 +57,7 @@
+     if (pending) store.set(prefix() + 'pending', JSON.stringify(pending));
+     else store.remove(prefix() + 'pending');
+   }
++  const restored = new WeakSet();
+   function getDraft() {
+     const key = draftKey();
+     if (!drafts.has(key)) {
+@@ -524,6 +525,8 @@
+         questions: $('peerReviewQuestions').value,
+         suggestions: $('peerReviewSuggestions').value,
+       };
++      if (['strengths', 'questions', 'suggestions'].every(k => draft[k] === (t.feedback?.[k] || '')))
++        restored.add(draft);
+       drafts.set(draftKey(), draft);
+       store.set(prefix() + 'draft:' + draftKey(), JSON.stringify(draft));
+       $('peerReviewDraftHint').textContent = '本機草稿尚未送出。';
+@@ -580,5 +583,7 @@
+     link.click();
+     setTimeout(() => URL.revokeObjectURL(url), 1000);
+   };
+-  return { sync, reset, open };
++  return {
++    hasUnsaved: () => !!pending || [...drafts.values()].some(d => !restored.has(d)),
++    sync, reset, open };
+ }
+--- a/src/web/word-cloud-client.js
++++ b/src/web/word-cloud-client.js
+@@ -95,7 +95,15 @@
+   });
+   const key = () => 'mypad:cloud-pending:' + context().identity?.sub;
+   const draftKey = () => 'mypad:cloud-draft:' + context().identity?.sub + ':' + selected;
++  const editedAnswers = new Set();
++  function answerChanged() {
++    return current && fields.some((field, i) => field.value !== (current.myWords?.[i] || ''));
++  }
+   function rememberDraft() {
++    if (selected && current) {
++      if (answerChanged()) editedAnswers.add(selected);
++      else editedAnswers.delete(selected);
++    }
+     if (!context().board?.studentView && selected && current)
+       store.set(
+         draftKey(),
+@@ -120,6 +128,7 @@
+     current = next;
+     syncActivityClock(next.serverNow);
+     if (cleared) {
++      editedAnswers.delete(next.id);
+       store.remove(draftKey());
+       fields.forEach((f) => (f.value = ''));
+       message = '老師已清空這個活動的結果，請重新填答。';
+@@ -311,6 +320,7 @@
+     const { identity, board } = context();
+     if (!identity || !board || document.body.dataset.embed) return;
+     if (sub !== identity.sub) {
++      editedAnswers.clear();
+       sub = identity.sub;
+       try {
+         pending = board.studentView ? null : JSON.parse(store.get(key()) || 'null');
+@@ -395,6 +405,7 @@
+       acceptActivity(r.activity);
+       selected = current.id;
+       if (job.method === 'submitWordCloud') {
++        editedAnswers.delete(selected);
+         store.remove(draftKey());
+         fillAnswer();
+         message = r.practice ? '練習答案已更新，僅保留在這個分頁。' : '答案已存入本機資料庫，文字雲已更新。';
+@@ -586,11 +597,19 @@
+     $('cloudTitleDialog').close();
+     start('updateWordCloudTitle', input);
+   };
++  function editedTitle() {
++    return !!titlePlan && $('cloudNewTitle').value !== current?.title;
++  }
++  function discardTitle() {
++    return !editedTitle() || confirm('文字雲題目尚未儲存，確定捨棄修改？');
++  }
+   $('cancelCloudTitle').onclick = () => {
++    if (!discardTitle()) return;
+     titlePlan = null;
+     $('cloudTitleDialog').close();
+   };
+-  $('cloudTitleDialog').addEventListener('cancel', () => {
++  $('cloudTitleDialog').addEventListener('cancel', (e) => {
++    if (!discardTitle()) return e.preventDefault();
+     titlePlan = null;
+   });
+   $('cloudClearResults').onclick = () => {
+@@ -670,6 +689,8 @@
+   };
+   $('cloudProject').onclick = () => dialog.classList.toggle('cloud-projecting');
+   return {
++    hasUnsaved: () => !!(pending || editedAnswers.size || answerChanged() ||
++      $('cloudTitleInput').value.trim() || editedTitle()),
+     sync,
+     setTarget,
+     pendingTarget: () => target || selected,
+@@ -678,6 +699,7 @@
+       stopRetry();
+       retryPaused = false;
+       rememberDraft();
++      editedAnswers.clear();
+       epoch++;
+       loading = false;
+       syncFailures = 0;
+--- a/src/web/sketch-client.js
++++ b/src/web/sketch-client.js
+@@ -614,7 +614,7 @@
+     const s = session;
+     if (!s || s.publishing) return;
+     if (s.pending.length && !confirm('仍有筆跡未確認儲存。確定要離開嗎？')) return;
+-    if (!s.postId && (s.marks.length || s.localImage) && !confirm('捨棄這份尚未發文的白板嗎？')) return;
++    if (!s.postId && (s.marks.length || s.localImage || el('Title').value.trim()) && !confirm('捨棄這份尚未發文的白板嗎？')) return;
+     leave();
+   }
+   dialog.oncancel = (e) => {
+@@ -932,5 +932,8 @@
+     };
+     return b;
+   }
+-  return { card, update, reset };
++  return {
++    hasUnsaved: () => !!(session && (session.pending.length || session.publishing ||
++      (!session.postId && (session.marks.length || session.localImage || el('Title').value.trim())))),
++    card, update, reset };
+ }
+--- a/src/web/wall-ink-client.js
++++ b/src/web/wall-ink-client.js
+@@ -309,7 +309,6 @@
+  }finally{if(key===scope)writing=false}
+ }
+ $('retry').onclick=flush;
+-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('online',flush);
+ function reset(){
+  wallPicker.close();
+@@ -716,5 +715,5 @@
+ const sketch = setupSketch({ api, getContext, refresh, path, tools, palette, figurePicker, figureBox, inkCursor, eraseBox, intersectsInk, stampChoices: $('stamps'), icon,
+  choices: $('choices'), closeTools: () => edit(false) });
+ sync();
+-return {update,reset,sketchCard:sketch.card};
+-}
++return {update,reset,sketchCard:sketch.card,hasUnsaved:()=>dirty||sketch.hasUnsaved()};
++}
