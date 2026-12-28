@@ -1,7 +1,18 @@
+--- a/src/web/ai-format.js
++++ b/src/web/ai-format.js
+@@ -11,7 +11,7 @@
+   violet: '粉紫',
+   ...vividNames,
+ };
+-export const models = { gemini: 'gemini-4-hydrogen', openai: 'gpt-5-mini' };
++export const models = { gemini: 'gemini-4-hydrogen', openai: 'gpt-6.1-terra' };
+ export function aiError(message, code = 'AI_INPUT') {
+   throw Object.assign(new Error(message), { code });
+ }
 --- a/src/web/ai-client.js
 +++ b/src/web/ai-client.js
 @@ -1,3 +1,4 @@
-+import { mountModelKey, forgetModelKey } from './model-key.js';
++import { mountModelKey, forgetModelKey, resetModelInput } from './model-key.js';
  // 只在教師打開工具時建立工作區。所有外部文字用 value/textContent 顯示。
  import { vividPaper } from './vivid-colors.js';
  import { aiBatch, aiColors, buildAiPrompt, models, parseAiText } from './ai-format.js';
@@ -47,10 +58,11 @@
        };
 +    const credentials = mountModelKey($('ModelKey'), $('Provider'), context);
 +    keys = credentials;
-+    $('Model').value = models[$('Provider').value];
++    resetModelInput($('Model'), $('Provider').value, models);
      $('Provider').onchange = () => {
 +      credentials.change();
-       $('Model').value = models[$('Provider').value];
+-      $('Model').value = models[$('Provider').value];
++      resetModelInput($('Model'), $('Provider').value, models);
 -      $('Secret').value = '';
 -    };
 -    $('Provider').onchange();

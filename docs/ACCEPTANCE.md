@@ -1,8 +1,14 @@
-# MyPad 免啟用碼版 v1.0.64 · 文件修訂 1｜操作說明與驗收
+# MyPad 免啟用碼版 v1.0.65 · 文件修訂 1｜操作說明與驗收
 
-## v1.0.64 本次驗收
+## v1.0.65 本次驗收
 
-[本版測試與待驗項目](releases/v1.0.64-validation.json) · [正式下載與更新驗收](releases/v1.0.64-docs-r1-publication.json)
+[本版測試與待驗項目](releases/v1.0.65-validation.json) · [正式下載與更新驗收](releases/v1.0.65-docs-r1-publication.json)
+
+## OpenAI 與 Gemini 生成及預覽修正
+
+在「看板工具 → AI 共用金鑰」選擇服務並套用金鑰。「已設定」只代表本分頁已暫存金鑰。開啟「AI 助教 → 生成貼文」，先試一篇不含個資的題目，按「生成並預覽」，核對後再發布。
+
+展開「指定模型」，留白使用預設值。OpenAI 改用 gpt-6.1-terra，Gemini 使用 gemini-4-hydrogen。若專案無權使用，請改選可用型號。費率依模型而異。失敗會保留題目，請依提示核對權限、額度或服務狀態後再手動重試。
 
 ## 畫筆、步驟與蓋章後，背景維持滿版
 
@@ -220,7 +226,7 @@
 
 請先備份並核對數量。按「取消」可保留內容，按「永久刪除」後無法還原。尚在共用的檔案、原始 Drive 教材與既有備份會保留。
 
-[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.64) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.64/MyPad-School-Login-Setup-1.0.64-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.64/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.64/MyPad-School-Login-1.0.64-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.64/MyPad-School-Login-1.0.64-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.64/MyPad-School-Login-Workshop-v1.0.64-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.64/MyPad-School-Login-Workshop-v1.0.64-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.64-docs-r1-publication.json)
+[專案](https://github.com/coollinyoung/cloudlogin-mypad) · [正式版](https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.65) · [Windows 安裝程式](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-Setup-1.0.65-x64.exe) · [安裝檔校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/SHA256.txt) · [完整離線包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-1.0.65-docs-r1.zip) · [獨立 SHA-256](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-1.0.65-docs-r1.sha256.txt) · [研習網站](https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html) · [藍色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html) · [綠色簡報](https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html) · [雙配色 HTML 下載](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-Workshop-v1.0.65-docs-r1.zip) · [簡報校驗](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-Workshop-v1.0.65-docs-r1.zip.sha256) · [PowerPoint（v1.0.10）](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.10/MyPad-Workshop-1.0.10.pptx) · [操作說明](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/WINDOWS-PILOT.md) · [共貼教學](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/STICKY-SHARING.md) · [驗收紀錄](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/ACCEPTANCE.md) · [公開驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.65-docs-r1-publication.json)
 
 ## 校內 iPad 免裝憑證
 
@@ -378,7 +384,7 @@ ACT-08 以合成貼文、留言和模擬模型檢查權限、文字預覽、加�
 
 ACT-07 驗收涵蓋教師及協同教師查閱、學生拒絕、同名與零參與、篩選、排序、編輯刪除還原、匿名投影、觸控定位和 Excel 明細。各版最終測試數及公開下載校驗見本版發布紀錄。真人與實機另列補測。
 
-[安裝前驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.64-validation.json) · [公開下載及線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.64-docs-r1-publication.json)
+[安裝前驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.65-validation.json) · [公開下載及線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.65-docs-r1-publication.json)
 
 ## 在哪裡可以看到版權宣告
 
@@ -390,9 +396,9 @@ ACT-07 驗收涵蓋教師及協同教師查閱、學生拒絕、同名與零參�
 
 ## 2026 年 12 月 18 日更新與回歸驗收
 
-在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後先備份再停止看板，然後按「安裝更新」。若使用舊版且尚未連接 Drive，可先停止看板，再複製整個教室資料夾備份。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.64、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
+在「MyPad登入」選「軟體更新」→「檢查更新」→「下載更新」。下課後先備份再停止看板，然後按「安裝更新」。若使用舊版且尚未連接 Drive，可先停止看板，再複製整個教室資料夾備份。用原 Windows 帳戶覆蓋安裝，不移除舊教室。重新開啟後確認 v1.0.65、原有看板與附件。主機位址與憑證設定沿用原值，重新啟動看板後請使用當次的班級連結。
 
-[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.64-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.64-docs-r1-publication.json)
+[本機測試](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.65-validation.json) · [正式發布後公開下載與線上更新驗收](https://github.com/coollinyoung/cloudlogin-mypad/blob/main/docs/releases/v1.0.65-docs-r1-publication.json)
 
 桌面、網頁看板與設定選單共用 desktop/index.html 署名。tools/patch-board.mjs 建置時匯入署名。desktop/ui.js 與 desktop/main.mjs 將桌面聯絡動作限定於製作者信箱。測試時核對短視窗與平板、手機直橫向，確定捲動到底仍可操作最後一個按鈕，版權宣告不遮住帳號或設定。
 
@@ -406,7 +412,7 @@ Windows 測試使用獨立的 LOCALAPPDATA。比對舊版偵測、正式下載�
 
 ## 以下為 v1.0.10 及更早版本的歷史紀錄
 
-舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.64 的驗收檔為準。
+舊統計與跨版驗收僅適用於當時版本。最新結果以上方 v1.0.65 的驗收檔為準。
 
 ## 文件修訂 3｜四版維護與追加驗收
 
@@ -615,6 +621,6 @@ ADE81DC4B0248FC61395E3C4C22B6040691646EC902272F40A32937FBEFABC2B  MyPad-Workshop
 
 [歷史交接與驗收（v1.0.5 文件修訂 3 及更早）](https://github.com/coollinyoung/cloudlogin-mypad/blob/4bf14c4485c6e19c7b46301df4cf2d2deddbedd2/docs/ACCEPTANCE.md)
 
-### NET-05　v1.0.64 斷線復原驗收
+### NET-05　v1.0.65 斷線復原驗收
 
 以隔離環境模擬等待 5 秒、成功開板再斷線、等待時停板及遲到回覆。重新偵測失敗、網卡空白或更換後尚未選定均維持停用。確認原網卡或重新選定可用網卡後，教師可手動啟動。首次並行驗證遇到本機 8943 埠衝突，另有模擬登出逾時。依序重跑整套測試均通過，未放寬檢查。

@@ -157,7 +157,7 @@ recycle|找回自己的作品或已刪欄位|先確認是隱藏、到期，還�
 #AI 助教
 aiAssistantButton|請 AI 先搭好一堂課的欄位|可以只建欄位、只寫貼文，或一起產生|從「看板工具」開啟「AI 助教」。選「欄位與貼文」，填入欄位數及貼文總篇數。|寫明年級、任務與想要的成果。例如「五年級比較樹下和操場，用三欄引導預測、觀察與提問」。|請用虛構情境在 ChatGPT 或 Gemini 練習，再匯入課堂素材。|此方式不需輸入模型 API 金鑰。請勿輸入學生姓名、帳號或個人作品。外部 AI 需要網路，投影前請先確認內容。
 aiimport|把 AI 的回覆匯入看板|先選預設欄位，再檢查每一篇貼文|複製 AI 回傳的 JSON。在「匯入」選預設發布欄位，貼上完整內容。|按「預覽貼文」，核對欄名、篇數、文字與發布位置。相同名稱的可見欄位會沿用。|編修後才按「確認發布」。第一次練習可以先按「欄位與貼文範例」。|匯入一次最多 20 篇。若預覽失敗，確認是否多貼了對話文字或漏掉結尾括號。建議先在空白研習看板試做。
-aiExample|用模型服務直接生成草稿|已備妥服務金鑰的講師可選用這條路徑|切回「生成貼文」，選 Google Gemini 或 OpenAI，私下填入對應的服務金鑰和模型。|按「生成並預覽」，查看題目是否適齡，確認答案與地點，刪去不適用的內容。|核對後按「確認發布」，再用「學生檢視」確認學員看到的版本。|模型 API 可能產生費用。簡報使用內建範例展示預覽流程。不要投影金鑰或把金鑰存進教材。
+aiExample|用模型服務直接生成草稿|已備妥服務金鑰的講師可選用這條路徑|在「AI 共用金鑰」套用 Gemini 或 OpenAI 金鑰。「指定模型」可留白，先試一篇。|按「生成並預覽」，查看題目是否適齡，確認答案與地點，刪去不適用的內容。|核對後按「確認發布」，再用「學生檢視」確認學員看到的版本。|模型 API 可能產生費用。簡報使用內建範例展示預覽流程。不要投影金鑰或把金鑰存進教材。
 aiapi|讓外部工具把草稿送進收件匣|串接前先決定誰能發布|在「API 串接」選「只送到收件匣，老師審核後發布」，再建立該看板的授權。|將串接網址與金鑰設在能連到主機的工具中。收到草稿後，到「收件匣」檢查再發布。|金鑰效期七天。用完可撤銷，已發布貼文會保留。|此金鑰與模型服務金鑰用途不同。直接發布權限可新增欄位、發布並修改同一次授權建立的貼文，只交給可信工具。不要把任何金鑰貼入 AI 對話。
 #分享與課後整理
 shareButton|選擇全班要使用的分享方式|從「看板工具」進入「分享與匯出」|按「複製連結與代碼」交給本班。若只複製看板連結，請另外提供班級代碼。|現場可選「QR 碼」全螢幕投影。代碼更換後，請重新下載圖片。|要保存閱讀版可用 PDF 匯出。要讓別班教師重新編輯，請改用課程分享包。|連結本身不會跳過登入或授權。學員裝置要能連到老師主機。研習投影片上的範例連結與代碼不提供實際登入。
@@ -253,7 +253,7 @@ const modes=['欄位','電子牆','表格','時間軸','地圖'],views=['teacher
 const tag=g=>'<div class="tag"><img src="'+pic.logo+'" alt="">'+g+'<small>MyPad　教師研習</small></div>';
 const em=s=>s.replace(/「([^」]+)」/g,'<b>「$1」</b>');
 const slide=(l,i)=>{
- if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.64</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
+ if(i===0)return '<div><img class="logo" src="'+pic.logo+'" alt=""><h1>MyPad<br>教師研習</h1><p class="lead">從安裝主機到帶領一堂共學課</p><button class="coverlink" data-page="1">開始研習</button><small>Windows x64 　v1.0.65</small></div><img src="'+pic.cover+'" alt="示範看板，校園裡哪裡最涼快">';
  if(i===1)return tag('研習導覽')+'<div class="indexwrap"><div><h2>研習目錄</h2><p>第一次開課，從安裝開始。<br>教室準備好了，就從登入開始。</p><p>點選章節直接跳到該頁。<br>點開畫面可放大操作細節。</p></div><div class="chapterlinks">'+chapters.map(({name,start},j)=>'<button data-page="'+start+'"><span>'+num(j+1)+'</span>'+name+'<small>第 '+(start+1)+' 頁</small></button>').join('')+'</div></div>';
  const ix=chapters.findIndex(c=>c.name===l.group);
  const switcher=l.key==='appearance', sizing=l.key==='tools';
@@ -294,7 +294,7 @@ $('find').oninput=results;
 $('index').onclick=()=>{$('find').value='';results();$('toc').showModal();$('toc').scrollTop=0;$('find').focus()};
 $('notes').onclick=()=>{
  const l=lessons[pos];
- $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.64 的示範教室。</p>';
+ $('noteBox').innerHTML='<h3>'+l.title+'</h3><p>'+l.note+'</p><hr><p>操作依據為 MyPad v1.0.65 的示範教室。</p>';
  const refs=[];
  if(l.group==='登入與身分')refs.push(['Google 帳號驗證','https://mypad-login-lab.pages.dev/']);
  if(l.key==='mapselect'||l.key==='appearance')refs.push(['OpenStreetMap 貢獻者','https://www.openstreetmap.org/copyright'],['圖資來源','https://openfreemap.org/']);

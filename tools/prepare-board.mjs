@@ -189,7 +189,7 @@ if (!process.argv.includes("--extract")) {
   execFileSync("git", ["apply", "--no-index", "--ignore-space-change", "--directory=.local/board", "tools/board-participation.patch"], {cwd:root, stdio:"inherit"});
   execFileSync("git", ["apply", "--no-index", "--ignore-space-change", "--directory=.local/board", "tools/board-learning.patch"], {cwd:root, stdio:"inherit"});
   execFileSync("git", ["apply", "--no-index", "--ignore-space-change", "--directory=.local/board", "tools/board-model-key.patch"], {cwd:root, stdio:"inherit"});
-  for (const file of ["participation.js", "participation-client.js", "participation-data.js", "participation-style.js", "learning-rules.js", "learning.js", "learning-client.js", "learning-style.js", "model-key.js"])
+  for (const file of ["participation.js", "participation-client.js", "participation-data.js", "participation-style.js", "learning-rules.js", "learning.js", "learning-client.js", "learning-style.js", "model-key.js", "ai-provider.js", "ai-schema.js"])
     writeFileSync(path.join(dir, "src/web", file), readFileSync(path.join(root, "pilot", file)));
   execFileSync(process.execPath, ["tools/build.mjs"], {
     cwd: dir,
