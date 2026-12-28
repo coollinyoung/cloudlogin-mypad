@@ -57,5 +57,5 @@ write(folder+cfg.home,guideLinks(embed(home),''));
 const source=read('tools/workshop/lesson.html')
  .replace('<button id="index"','<button id="wsButton" data-ws-open>下載</button>\n<button id="index"');
 for(const [file,theme] of [[blue,'blue'],[green,'forest']]){
- write(folder+file,withTeacherGuide(embed(source.replace('<html lang=', '<html data-theme="'+theme+'" lang='),theme), read('docs/MyPad-AI-API.html'),'win'));
+ write(folder+file,withTeacherGuide(embed(source.replace('<html lang=', '<html data-theme="'+theme+'" lang='),theme), read('docs/MyPad-AI-API.html'),'win',read('docs/MyPad-AI-Lesson.html')));
 }
