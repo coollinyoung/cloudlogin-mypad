@@ -8,12 +8,12 @@
   "blue": "MyPad-Workshop.html",
   "green": "MyPad-Workshop-forest.html",
   "exe": "MyPad-School-Login-Setup-1.0.66-x64.exe",
-  "zip": "MyPad-School-Login-1.0.66-docs-r1.zip",
-  "sum": "MyPad-School-Login-1.0.66-docs-r1.sha256.txt",
-  "revision": 1,
+  "zip": "MyPad-School-Login-1.0.66-docs-r2.zip",
+  "sum": "MyPad-School-Login-1.0.66-docs-r2.sha256.txt",
+  "revision": 2,
   "pages": 56,
   "deckName": "MyPad-School-Login-Workshop-v1.0.66-docs-r1",
   "lead": "老師先用 Google 或新北市教育帳號登入，再邀請學員掃碼，一起完成第一面共學牆。",
-  "notes": "換網卡時使用新連線更新位址。若仍查到舊網卡，會延長查詢並保留取消功能。",
+  "notes": "共用登入站已改善 DNS 位址更新約 8 秒逾時，原程式可直接使用。",
   "mb": 153
 }
