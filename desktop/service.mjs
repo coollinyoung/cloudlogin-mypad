@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { get } from "node:https";
-import { setTimeout as wait } from "node:timers/promises";
+import { verifyConnection } from "../pilot/connection-retry.mjs";
 import { DatabaseSync } from "node:sqlite";
 import QRCode from "qrcode";
 import { startServer } from "../.local/board/src/server/server.mjs";
@@ -99,11 +99,12 @@ export function vault(directory, crypto) {
   }
   return { read, write };
 }
-export async function checkHealth(origin, ca, expected) {
+export async function checkHealth(origin, ca, expected, signal) {
   return new Promise((resolve, reject) => {
     const req = get(
       origin + "/health",
-      { ca, agent: false, rejectUnauthorized: true, signal: AbortSignal.timeout(4000),
+      { ca, agent: false, rejectUnauthorized: true,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(4000)]) : AbortSignal.timeout(4000),
         // 解析結果已逐一核對。連線期間不再查第二次 DNS；仍以專屬名稱進行 TLS 及 Host 驗證。
         ...(expected ? { family:4, lookup: (_name, _opts, done) => done(null, expected.ip, 4) } : {}),
       },
@@ -133,32 +134,11 @@ export async function checkHealth(origin, ca, expected) {
 
 // 系統剛切換網址時可能短暫拒絕連線。只有暫時性失敗可以重試，
 // 信任鏈、指紋、版本或回應內容錯誤一律停止。
-export async function readyClassroom(info, ip, {matches = addressMatches, probe = checkHealth, pause = wait, progress = () => {}} = {}) {
-  let lastFailure;
-  let dnsReady = false;
-  for (const delay of [0, 300, 900]) {
-    if (delay) await pause(delay);
-    if (Date.now() >= info.expiry) {
-      progress("certificate");
-      throw Error("公開憑證已過期，請重新啟動看板。");
-    }
-    lastFailure = undefined;
-    progress("verifyDNS");
-    dnsReady = await matches(info.name, ip, undefined, delay === 900 ? 6500 : 2500);
-    if (!dnsReady) continue;
-    progress("https");
-    try {
-      return await probe(info.origin, undefined, {ip, fingerprint:info.fingerprint});
-    } catch (err) {
-      lastFailure = err.code;
-      if (!["ECONNREFUSED","ECONNRESET","ETIMEDOUT","ABORT_ERR"].includes(err.code))
-        throw Error("專屬網址或看板安全核對失敗。請確認憑證與系統時間，請勿略過安全警告。");
-    }
-  }
-  if (lastFailure === "ECONNREFUSED") progress("refused");
-  if (lastFailure === "ETIMEDOUT" || lastFailure === "ABORT_ERR") progress("timeout");
-  if (!dnsReady) throw Error("專屬網址尚未指向這張網卡，請稍後重試並確認校園 DNS。");
-  throw Error("看板服務暫時無法連線。請確認網卡仍連線，再重試開啟看板。");
+export async function readyClassroom(info, ip, {matches = addressMatches, probe = checkHealth, ...options} = {}) {
+  return verifyConnection(info, ip, {
+    ...options, matches,
+    probe: signal => probe(info.origin, undefined, {ip, fingerprint:info.fingerprint}, signal),
+  });
 }
 // 僅在本次執行記住已成功開板的實體網卡，硬體位址不送到畫面或診斷。
 function hardware(row, adapters) {
@@ -266,7 +246,19 @@ export function controller({
       rows,
     };
   }
+  async function checkConnection(info, ip, options) {
+    const controller = pendingDNS = new AbortController();
+    try {
+      return await readyClassroom(info, ip, {
+        ...options, signal:controller.signal,
+        onRetry: (attempt, total, confirming) => notify({attempt, total, confirming}),
+      });
+    } finally {
+      if (pendingDNS === controller) pendingDNS = undefined;
+    }
+  }
   async function stop() {
+    pendingDNS?.abort();
     dnsRetry = undefined;
     lostAdapter = undefined;
     const a = active;
@@ -351,6 +343,7 @@ export function controller({
     progress("registration");
     const connection = simulate ? h : await classroomConnection(h, secret);
     const ipBroker = new Broker({ ...connection, origin:ipOrigin });
+    const previousIP = !simulate && secret.read("mode.bin")?.preferred?.ip;
     let lan = null;
     if (!simulate && !presentOnAdapter()) {
       progress("adapter");
@@ -371,7 +364,7 @@ export function controller({
       try {
         lan = await prepareLan({
           broker:ipBroker, ip, secret, signal:controller.signal,
-          previousIP:secret.read("mode.bin")?.preferred?.ip,
+          previousIP,
           expectedName:classroomName || retry?.resume,
           retry, sameAdapter: mac ? presentOnAdapter : undefined,
           progress(stage, seconds) {
@@ -445,7 +438,10 @@ export function controller({
       let version;
       if (simulate) version = await checkHealth(ipOrigin, fixture.ca);
       else {
-        version = await readyClassroom(info, ip, {progress});
+        version = await checkConnection(info, ip, {
+          progress, valid:presentOnAdapter,
+          switched:!!((previousIP && previousIP !== ip) || secret.read("lan-switch.bin")?.pending),
+        });
         const present = presentOnAdapter();
         if (!present || Date.now() >= info.expiry) {
           progress(present ? "certificate" : "adapter");
@@ -471,6 +467,10 @@ export function controller({
         classroom: !!classroom,
         canExport: !simulate && !lan,
       };
+      if (!simulate && (!presentOnAdapter() || Date.now() >= info.expiry)) {
+        progress(Date.now() >= info.expiry ? "certificate" : "adapter");
+        throw Error("網卡或公開憑證已變動，請重新偵測。");
+      }
       if (!simulate && !row.restricted) {
         secret.write("mode.bin", { managed, accessMode, limitedIP: accessMode === "original" ? "" : ipad, preferred: { name, ip, bits } });
         if (secret.read("lan-switch.bin")?.pending) secret.write("lan-switch.bin", null);
@@ -516,7 +516,7 @@ export function controller({
         else verified.delete(ip);
       }
       active = {
-        app,
+        app, presentOnAdapter,
         driveActions: driveUI && desktopActions(app, driveUI.shell, driveUI.pickZip),
         info,
         broker,
@@ -567,7 +567,9 @@ export function controller({
       const progress = stage => {
         if (a === active) notify({openingStage: stage});
       };
-      await readyClassroom(a.info, a.ip, {progress});
+      await checkConnection(a.info, a.ip, {
+        progress, valid:() => a === active && a.presentOnAdapter(),
+      });
       progress("browser");
       if (a !== active || a.url !== connectionURL()) throw Error("連線已變更，請重新啟動看板。");
       // 作業系統接受網址不代表 Chrome 已連上。只提示重開，避免自動開出重複分頁。

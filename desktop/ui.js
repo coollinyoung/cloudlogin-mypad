@@ -280,7 +280,12 @@ function setBusy(pending) {
   busy = pending;
   for (const b of document.querySelectorAll("button:not(#drivePanel button, .backupGrid button),input,select:not(#drivePanel select)"))
     if (b.id !== "copyDiagnostics") b.disabled = pending;
-  if (!pending) input();
+  if (!pending) {
+    $("cancelDNS").hidden = true;
+    $("startup").append($("cancelDNS"));
+    $("cancelDNS").textContent = "取消等待";
+    input();
+  }
 }
 async function execute(cmd, value) {
   if (busy) return;
@@ -418,7 +423,8 @@ async function execute(cmd, value) {
       endWait(live ? "ready" : cancelled ? "idle" : "error");
       state(live ? "看板運作中" : cancelled ? "已取消等待，可重新啟動" : "啟動未完成，請查看上方提示");
     } else if (cmd === "openBoard") {
-      diagnosis.fail();
+      if (message.includes("取消")) diagnosis.show("browser", "cancelled");
+      else diagnosis.fail();
     } else if (cmd === "scan" || cmd === "stop") {
       resetStartup(live ? "看板運作中" : "偵測未完成，請重新偵測", live ? "ready" : "error");
     }
@@ -515,6 +521,15 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
   $(cmd).onclick = () => update(cmd);
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
+  if (busy && Number.isInteger(m.attempt) && Number.isInteger(m.total)) {
+    const label = m.confirming ? "換卡後再次確認連線" : "正在重試 DNS 與 HTTPS";
+    const text = label + "（第 " + m.attempt + "／" + m.total + " 次）";
+    if (live) $("startupDiagnostics").append($("cancelDNS"));
+    else state(text);
+    $("cancelDNS").textContent = live ? text + " · 取消等待" : "取消等待";
+    $("cancelDNS").hidden = false;
+    $("cancelDNS").disabled = false;
+  }
   if (waitStart !== undefined && !live && diagnosis.knows(m.startup)) {
     diagnosis.show(m.startup);
     if (!Object.hasOwn(startupText, m.startup)) return;

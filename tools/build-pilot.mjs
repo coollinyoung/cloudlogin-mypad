@@ -57,6 +57,7 @@ for (const file of [
   "address.mjs",
   "address-update.mjs",
   "classroom.mjs",
+  "connection-retry.mjs",
 ])
   copy(path.join(root, "pilot", file), path.join(dest, "pilot", file));
 for (const file of [

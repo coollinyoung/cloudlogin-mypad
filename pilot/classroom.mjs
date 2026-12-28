@@ -1,3 +1,4 @@
+import { registerEntryRetry, serveEntryRetry } from "./connection-retry.mjs";
 import { privateIP, classroomPublic } from "./address.mjs";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -74,12 +75,13 @@ export function createClassroom(origin, { localIP, legacy, single = false } = {}
       return next();
     const desktop = localIP && target.hostname !== localIP && req.socket.encrypted &&
       remote === localIP && req.socket.localAddress?.replace(/^::ffff:/, "") === localIP;
+    if (desktop && serveEntryRetry(req, res)) return;
     if (req.originalUrl === "/class") {
       if (req.method === "GET") {
         const nonce = token();
         res.set(
           "Content-Security-Policy",
-          `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`,
+          `default-src 'none'; worker-src ${desktop ? "'self'" : "'none'"}; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`,
         );
         return res.type("html")
           .send(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
@@ -88,6 +90,7 @@ export function createClassroom(origin, { localIP, legacy, single = false } = {}
 <b>MyPad</b><h1>班級入口</h1><p id="state" role="status">正在開啟看板…</p>
 <noscript>請使用允許 JavaScript 的 Safari 開啟班級入口。</noscript>\n<script nonce="${nonce}">
 // 同一個 Safari 分頁掃完失效的碼再掃新碼時，可能只改變片段而不重新載入頁面。
+${desktop ? registerEntryRetry : ""}
 let attempt=0;
 async function enter(){
  const current=++attempt;
@@ -108,7 +111,10 @@ async function enter(){
   const timer=setTimeout(()=>controller.abort(),15000);
   const reply=await fetch('/class',{method:'POST',headers:{'X-MyPad-Class':key},redirect:'error',signal:controller.signal})
     .finally(()=>clearTimeout(timer));
-  if(current===attempt && reply.status===204) return location.replace(target.href);
+  if(current===attempt && reply.status===204) {
+  ${desktop ? "await entryRetryReady;" : ""}
+  if(current===attempt) return location.replace(target.href);
+ }
  } catch {}
  if(current!==attempt) return;
  message.textContent=${JSON.stringify(desktop

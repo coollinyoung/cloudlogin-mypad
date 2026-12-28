@@ -27,9 +27,10 @@ async function launcher(t) {
       async call(cmd) {
         if (cmd === "scan") return {launcherVersion:"1.2.3", registered:true, rows:window.empty ? [] : [row], preferred:row};
         if (cmd === "start") return new Promise(resolve => { window.finishStart = resolve; });
-        if (cmd === "cancelDNS") window.finishStart({error:"已取消等待。"});
+        if (cmd === "cancelDNS") (window.finishOpen || window.finishStart)({error:"已取消等待。"});
         if (cmd === "openBoard") {
           window.count++;
+          if (window.delayOpen) return new Promise(done => { window.finishOpen = done; });
           if (window.failOpen) return {error:"無法開啟瀏覽器"};
         }
         return {};
@@ -109,15 +110,36 @@ test("HTTPS 再驗證區分 DNS、憑證到期和暫時拒絕，診斷不另發�
   const info = {name:"teacher.invalid", expiry:Date.now()+10000};
   const opts = {matches:async()=>false, pause:async()=>{}, progress:s=>stages.push(s)};
   await assert.rejects(readyClassroom(info,"10.0.0.1",opts));
-  assert.deepEqual(stages, ["verifyDNS","verifyDNS","verifyDNS"]);
+  assert.deepEqual(stages, Array(12).fill("verifyDNS"));
   await assert.rejects(readyClassroom({...info,expiry:0},"10.0.0.1",opts));
   assert.equal(stages.at(-1),"certificate");
   stages.length = 0;
   await assert.rejects(readyClassroom(info,"10.0.0.1",{...opts,matches:async()=>true,
     probe:async()=>{throw Object.assign(Error(),{code:"ECONNREFUSED"});}}));
-  assert.deepEqual(stages, ["verifyDNS","https","verifyDNS","https","verifyDNS","https","refused"]);
+  assert.deepEqual(stages, [...Array(12).fill(["verifyDNS","https"]).flat(),"refused"]);
   stages.length = 0;
   await assert.rejects(readyClassroom(info,"10.0.0.1",{...opts,matches:async()=>true,
     probe:async()=>{throw Object.assign(Error(),{code:"ETIMEDOUT"});}}));
   assert.equal(stages.at(-1),"timeout");
+});
+
+test("重試顯示次數，開啟前可取消並保留使用中的教室", async t => {
+  const p = await launcher(t);
+  await p.click("#launch");
+  await p.evaluate(()=>window.signalStage({attempt:5,total:12}));
+  assert.match(await p.innerText("#startupText"),/5／12/);
+  await p.click("#cancelDNS");
+  await p.waitForSelector("#launch:enabled");
+  await p.click("#start");
+  await p.evaluate(()=>window.ready());
+  await p.waitForSelector("#openBoard:enabled");
+  await p.evaluate(()=>window.delayOpen=true);
+  await p.click("#openBoard");
+  await p.evaluate(()=>window.signalStage({attempt:6,total:12}));
+  assert.match(await p.innerText("#cancelDNS"),/6／12/);
+  await p.click("#cancelDNS");
+  await p.waitForSelector("#openBoard:enabled");
+  assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"cancelled");
+  assert.ok(await p.isVisible("#live"));
+  assert.ok(await p.isHidden("#cancelDNS"));
 });
