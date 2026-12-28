@@ -1,0 +1,413 @@
+{
+  "release": "v1.0.65",
+  "edition": "Windows 免啟用碼版",
+  "date": "2026-12-28",
+  "documentationRevision": 1,
+  "feature": "OpenAI 與 Gemini 生成及預覽修正",
+  "tests": {
+    "board": 138,
+    "desktop": 95,
+    "auth": 17
+  },
+  "passed": 250,
+  "failed": 0,
+  "skipped": 0,
+  "summary": "本版通過 250 項自動測試，0 失敗、0 略過。另通過五組 iPhone WebKit 共 25 次模擬。Windows 安裝程式解包核對通過，隔離測試重開後保留原教師身分與三面看板。ACT-08 在 Chrome 及行動版 WebKit 驗證生成操作。另以模擬方式核對兩項服務共 20 次請求及 4 次評量格式檢查，未使用真實金鑰。",
+  "iphoneSafari": {
+    "simulated": 25,
+    "settings": 5,
+    "physical": false
+  },
+  "preserveOriginal": true,
+  "productionClassroomTest": false,
+  "studentCrossDevice": false,
+  "productionDeploymentChanged": false,
+  "installer": {
+    "nsisMatches": true,
+    "setup": "MyPad-School-Login-Setup-1.0.65-x64.exe",
+    "sha256": "7752fa6890a788f269449e51d608425a9f03aad0266b57a88db3b34f78a31e8e",
+    "retainedBoards": 3,
+    "timer": true,
+    "networkScope": "connected hardware only"
+  },
+  "ACT-08": {
+    "openai": "gpt-6.1-terra",
+    "gemini": "gemini-4-hydrogen",
+    "isolatedBrowsers": [
+      "Chrome",
+      "WebKit mobile"
+    ],
+    "mockRequests": 20,
+    "assessmentSchemaChecks": 4,
+    "realAPI": false,
+    "pending": "真實 API 金鑰、模型權限、費用與生成品質、成人教師真人登入、校內受管 iPad、實機安裝升級、跨裝置同步、雲端備份及還原另列補測。"
+  },
+  "source": "7dffe6fdb84206b146174b07aa8ff0389265e9de",
+  "releases": [
+    "https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.65"
+  ],
+  "publicHTTPS": true,
+  "onlineUpdate": {
+    "prior": "1.0.64",
+    "current": "1.0.65",
+    "downloadAndDigest": true,
+    "cache": true,
+    "noReoffer": true
+  },
+  "installationScope": "隔離更新檢查、下載、校驗與快取。未在正式電腦覆蓋安裝或替教師重新部署。",
+  "liveStudentTesting": false,
+  "productionDataChanged": false,
+  "publicDownloads": 13,
+  "bytes": 350405607,
+  "offline": {
+    "name": "MyPad-School-Login-1.0.65-docs-r1.zip",
+    "sha256": "458a8c80da9c78250d395c0e368ad5da9e0af0c886a818805ee3b16144c68be0",
+    "externalSha256Verified": true,
+    "internalChecksums": 66,
+    "instructionsMatch": true
+  },
+  "assets": [
+    {
+      "name": "ACCEPTANCE.md",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/ACCEPTANCE.md",
+      "bytes": 61905,
+      "sha256": "83cf724933e002452c4153195a5c9d76fa48dd34258510a0661337b1a1be01e7"
+    },
+    {
+      "name": "GOOGLE-DRIVE.md",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/GOOGLE-DRIVE.md",
+      "bytes": 18938,
+      "sha256": "988b845364aab730a1c52e1692b3b30e35c6fd1959b53e5795d73e76cb8160be"
+    },
+    {
+      "name": "MyPad-School-Login-1.0.65-docs-r1.sha256.txt",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-1.0.65-docs-r1.sha256.txt",
+      "bytes": 104,
+      "sha256": "6689765b552542e9e644dda7d6cdca86e2dea6db5c325c32da50f75b7f87b9c8"
+    },
+    {
+      "name": "MyPad-School-Login-1.0.65-docs-r1.zip",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-1.0.65-docs-r1.zip",
+      "bytes": 166287656,
+      "sha256": "458a8c80da9c78250d395c0e368ad5da9e0af0c886a818805ee3b16144c68be0"
+    },
+    {
+      "name": "MyPad-School-Login-Setup-1.0.65-x64.exe",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-Setup-1.0.65-x64.exe",
+      "bytes": 153393957,
+      "sha256": "7752fa6890a788f269449e51d608425a9f03aad0266b57a88db3b34f78a31e8e"
+    },
+    {
+      "name": "MyPad-School-Login-Workshop-v1.0.65-docs-r1.zip",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-Workshop-v1.0.65-docs-r1.zip",
+      "bytes": 8136025,
+      "sha256": "d43bce23b84c9b44096fce522cb1dc11e51fd1cb91af8d2d5ec130e426d07c95"
+    },
+    {
+      "name": "MyPad-School-Login-Workshop-v1.0.65-docs-r1.zip.sha256",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-School-Login-Workshop-v1.0.65-docs-r1.zip.sha256",
+      "bytes": 114,
+      "sha256": "e16071312bf2a21ee754024c07e9e642dc89c8f358a3c11b4c18a0089d8fef10"
+    },
+    {
+      "name": "MyPad-Workshop-blue-docs-r1.html",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-Workshop-blue-docs-r1.html",
+      "bytes": 5614208,
+      "sha256": "40816ee28aca47562f20f1e4c7a6969142874fe3bcf1b8db56763d907d0e0d7f"
+    },
+    {
+      "name": "MyPad-Workshop-forest-docs-r1.html",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-Workshop-forest-docs-r1.html",
+      "bytes": 5614210,
+      "sha256": "3e2111fd1368e6cae14306fdc204a70054823d2d0993c262beb725d880220029"
+    },
+    {
+      "name": "MyPad-Workshop-forest.html",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-Workshop-forest.html",
+      "bytes": 5614210,
+      "sha256": "3e2111fd1368e6cae14306fdc204a70054823d2d0993c262beb725d880220029"
+    },
+    {
+      "name": "MyPad-Workshop.html",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/MyPad-Workshop.html",
+      "bytes": 5614208,
+      "sha256": "40816ee28aca47562f20f1e4c7a6969142874fe3bcf1b8db56763d907d0e0d7f"
+    },
+    {
+      "name": "SHA256.txt",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/SHA256.txt",
+      "bytes": 1180,
+      "sha256": "bd6425f2ce6c6cc5fff685420982aa7c8ce713503866e6b1272fc766a785abf9"
+    },
+    {
+      "name": "WINDOWS-PILOT.md",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.65/WINDOWS-PILOT.md",
+      "bytes": 48892,
+      "sha256": "4fd541c046f721876b347503d8c2fb11d15d6b8bf0b102c143508331c4edc278"
+    }
+  ],
+  "checks": {
+    "openai": "gpt-6.1-terra",
+    "gemini": "gemini-4-hydrogen",
+    "isolatedBrowsers": [
+      "Chrome",
+      "WebKit mobile"
+    ],
+    "mockRequests": 20,
+    "assessmentSchemaChecks": 4,
+    "realAPI": false,
+    "pending": "真實 API 金鑰、模型權限、費用與生成品質、成人教師真人登入、校內受管 iPad、實機安裝升級、跨裝置同步、雲端備份及還原另列補測。"
+  },
+  "verifiedAt": "2026-12-28T04:13:28.968289+00:00",
+  "publicReads": [
+    {
+      "name": "docs/MyPad-AI-API.html",
+      "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-AI-API.html",
+      "bytes": 754178,
+      "sha256": "a89f3aa4ac741b53f3a906fa8ecc832d66968209003506963d7859f46c98cdc2"
+    },
+    {
+      "name": "docs/MyPad-AI-API.pdf",
+      "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-AI-API.pdf",
+      "bytes": 1019643,
+      "sha256": "41c05b44872a639060ea8ac5c0d7a88b8eecce575bb6199db99c333fd88eb8e7"
+    },
+    {
+      "name": "docs/MyPad-Workshop-forest.html",
+      "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop-forest.html",
+      "bytes": 5614210,
+      "sha256": "3e2111fd1368e6cae14306fdc204a70054823d2d0993c262beb725d880220029"
+    },
+    {
+      "name": "docs/MyPad-Workshop.html",
+      "url": "https://coollinyoung.github.io/cloudlogin-mypad/MyPad-Workshop.html",
+      "bytes": 5614208,
+      "sha256": "40816ee28aca47562f20f1e4c7a6969142874fe3bcf1b8db56763d907d0e0d7f"
+    },
+    {
+      "name": "docs/START-HERE.html",
+      "url": "https://coollinyoung.github.io/cloudlogin-mypad/START-HERE.html",
+      "bytes": 63385,
+      "sha256": "ea310393e6787c5dc231e6b24c97dcc8ab784686010185bcabc71e48ed95451c"
+    },
+    {
+      "name": "README.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/README.md",
+      "bytes": 52043,
+      "sha256": "00c5e9ed96e4831b7c2dab40dad32dcc49bedd237752455f60988410b158e9f6"
+    },
+    {
+      "name": "desktop/index.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/desktop/index.html",
+      "bytes": 31103,
+      "sha256": "24a4122ba74d78dcf195c67d6fe25714f91e393c13cef4d5ea5aaeb21109479b"
+    },
+    {
+      "name": "desktop/runtime-lock.json",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/desktop/runtime-lock.json",
+      "bytes": 75670,
+      "sha256": "b15a0c89eb779cf46faf00f4fc22f2ab6d20049bc3bd1247ea5e36bffe0c8975"
+    },
+    {
+      "name": "docs/ACCEPTANCE.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/ACCEPTANCE.md",
+      "bytes": 61905,
+      "sha256": "83cf724933e002452c4153195a5c9d76fa48dd34258510a0661337b1a1be01e7"
+    },
+    {
+      "name": "docs/AI-LEARNING.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/AI-LEARNING.md",
+      "bytes": 7426,
+      "sha256": "ae21a359d012514d2a42ea68fec5d0e19fda0c20f0d1d4453bdda85f872dbf99"
+    },
+    {
+      "name": "docs/FINAL-DELIVERY-ALL.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/FINAL-DELIVERY-ALL.md",
+      "bytes": 37514,
+      "sha256": "cb1c23da15f0daf01301c20133afcac1615fced7d6031982c41c939d5bf69e97"
+    },
+    {
+      "name": "docs/FINAL-DELIVERY-v1.0.65.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/FINAL-DELIVERY-v1.0.65.md",
+      "bytes": 3549,
+      "sha256": "467a2ba0acf3ec0637a8c44adf044484bdcf75479289865e65b5f591319be5f5"
+    },
+    {
+      "name": "docs/LAN-HTTPS.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/LAN-HTTPS.md",
+      "bytes": 17013,
+      "sha256": "17eaf169d9c99575bb916c6b387958c6858dfa5676ebbe747cdc5e26671796d2"
+    },
+    {
+      "name": "docs/MyPad-AI-API.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/MyPad-AI-API.html",
+      "bytes": 754178,
+      "sha256": "a89f3aa4ac741b53f3a906fa8ecc832d66968209003506963d7859f46c98cdc2"
+    },
+    {
+      "name": "docs/MyPad-AI-API.pdf",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/MyPad-AI-API.pdf",
+      "bytes": 1019643,
+      "sha256": "41c05b44872a639060ea8ac5c0d7a88b8eecce575bb6199db99c333fd88eb8e7"
+    },
+    {
+      "name": "docs/MyPad-Workshop-forest.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/MyPad-Workshop-forest.html",
+      "bytes": 5614210,
+      "sha256": "3e2111fd1368e6cae14306fdc204a70054823d2d0993c262beb725d880220029"
+    },
+    {
+      "name": "docs/MyPad-Workshop.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/MyPad-Workshop.html",
+      "bytes": 5614208,
+      "sha256": "40816ee28aca47562f20f1e4c7a6969142874fe3bcf1b8db56763d907d0e0d7f"
+    },
+    {
+      "name": "docs/PILOT.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/PILOT.md",
+      "bytes": 40546,
+      "sha256": "47023947241c0e764fe6c674954a4d1f9a2cc8493ea2a11549307de3dc1ea542"
+    },
+    {
+      "name": "docs/SCHOOL-ROLLOUT.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/SCHOOL-ROLLOUT.md",
+      "bytes": 36608,
+      "sha256": "ab97eb5a132985c0195b65f8fbd1c52f2fbd9a62f9fa0b98d3191cbb7906057d"
+    },
+    {
+      "name": "docs/SDD-ACT-08.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/SDD-ACT-08.md",
+      "bytes": 7320,
+      "sha256": "29e9feca871f625a3e2592adc6f9619c90413ef103c47ad53a4db26445a4cce6"
+    },
+    {
+      "name": "docs/SHA256-v1.0.65.txt",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/SHA256-v1.0.65.txt",
+      "bytes": 1180,
+      "sha256": "bd6425f2ce6c6cc5fff685420982aa7c8ce713503866e6b1272fc766a785abf9"
+    },
+    {
+      "name": "docs/START-HERE.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/START-HERE.html",
+      "bytes": 63385,
+      "sha256": "ea310393e6787c5dc231e6b24c97dcc8ab784686010185bcabc71e48ed95451c"
+    },
+    {
+      "name": "docs/WINDOWS-PILOT.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/WINDOWS-PILOT.md",
+      "bytes": 48892,
+      "sha256": "4fd541c046f721876b347503d8c2fb11d15d6b8bf0b102c143508331c4edc278"
+    },
+    {
+      "name": "docs/WORKSHOP.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/WORKSHOP.md",
+      "bytes": 46154,
+      "sha256": "1a441137f7487bb8da4bd580f50e6b34d01ead68232cf4237c7b214863e06e63"
+    },
+    {
+      "name": "docs/releases/v1.0.65-validation.json",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/releases/v1.0.65-validation.json",
+      "bytes": 1615,
+      "sha256": "e3eaf0096c84a3b85a05b53f24f4d2c2a6419568c4af65bbafd64f8ca9fc76e6"
+    },
+    {
+      "name": "docs/releases/v1.0.65.md",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/docs/releases/v1.0.65.md",
+      "bytes": 3549,
+      "sha256": "467a2ba0acf3ec0637a8c44adf044484bdcf75479289865e65b5f591319be5f5"
+    },
+    {
+      "name": "package-lock.json",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/package-lock.json",
+      "bytes": 105152,
+      "sha256": "b5e5914c4bd35ae9ab137fcb82144e1180d492df15b2d3801c7a8c956a9f542d"
+    },
+    {
+      "name": "package.json",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/package.json",
+      "bytes": 1118,
+      "sha256": "85e562a27617b925ad89bcade42b09320d8b21ca480b2095d92a3bcd7d872ed1"
+    },
+    {
+      "name": "pilot-test/ai-provider.test.mjs",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot-test/ai-provider.test.mjs",
+      "bytes": 8426,
+      "sha256": "8ac5eba66b0972d0c8e2f1646074063c51afd8033c86dd978af0cb8770647f47"
+    },
+    {
+      "name": "pilot/ai-provider.js",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot/ai-provider.js",
+      "bytes": 7193,
+      "sha256": "7e2052f6d284092e27141f3b185f2cae7ebcf6ff1d5f825da7aacd3223b345a8"
+    },
+    {
+      "name": "pilot/ai-schema.js",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot/ai-schema.js",
+      "bytes": 1882,
+      "sha256": "bc919fa26191f9297e827dd8352c812b1981933147df21aba6a8ec3d33b2a39d"
+    },
+    {
+      "name": "pilot/learning-client.js",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot/learning-client.js",
+      "bytes": 32111,
+      "sha256": "87722d0396c86de0d60faa7dff14551f20f68179aac2167654b2a38e73962643"
+    },
+    {
+      "name": "pilot/learning.js",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot/learning.js",
+      "bytes": 12739,
+      "sha256": "434453fd66df5b64ec686c6a57fb70c266c8357a4ecba774be9f319a24cc7f16"
+    },
+    {
+      "name": "pilot/model-key.js",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot/model-key.js",
+      "bytes": 12974,
+      "sha256": "89d3f4f1b7951fc68e4adb69816716aba0d85b9cc5a1bbf26de4d46b140ae615"
+    },
+    {
+      "name": "pilot/product.mjs",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/pilot/product.mjs",
+      "bytes": 648,
+      "sha256": "5ff392de9c7a3628793cfa3680be6c817d482085952639d76430eed4cde11286"
+    },
+    {
+      "name": "tools/board-learning.patch",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/tools/board-learning.patch",
+      "bytes": 7135,
+      "sha256": "0d9a8f6e1c6aa1b125b37d505e3f176a3bf2f995f603bdb66a623548b32ab62f"
+    },
+    {
+      "name": "tools/board-model-key.patch",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/tools/board-model-key.patch",
+      "bytes": 5528,
+      "sha256": "7a718a1704e66d58c8258dde72d47c3f088b33b7daff1c8daf3e0bd55552eac1"
+    },
+    {
+      "name": "tools/prepare-board.mjs",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/tools/prepare-board.mjs",
+      "bytes": 13234,
+      "sha256": "460a940420d78636cf3c6451e19f3f4ed80a20ee0d26056e46efcd6abfc3ab50"
+    },
+    {
+      "name": "tools/workshop/config.json",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/tools/workshop/config.json",
+      "bytes": 853,
+      "sha256": "0e20a1e5a9ce57d593709c1828eccc593d5c7ba6b3b90b4578e8558233e4231b"
+    },
+    {
+      "name": "tools/workshop/home.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/tools/workshop/home.html",
+      "bytes": 17946,
+      "sha256": "14890e64d2742c0b337d531fb9cf46baa7504673cd38e0dbc12fa42ca5465da0"
+    },
+    {
+      "name": "tools/workshop/lesson.html",
+      "url": "https://raw.githubusercontent.com/coollinyoung/cloudlogin-mypad/7dffe6fdb84206b146174b07aa8ff0389265e9de/tools/workshop/lesson.html",
+      "bytes": 4562395,
+      "sha256": "3cc035fb915ed6e4659a1165a380e31a55be28d64685c6c7668bf1ff294484a5"
+    }
+  ],
+  "verifiedPublicFiles": 41,
+  "managedIPad": false,
+  "isolatedBoardsRetained": 3
+}
