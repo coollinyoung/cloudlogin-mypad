@@ -194,7 +194,10 @@ const startupText = {
   refused: "看板服務拒絕連線",
   timeout: "HTTPS 連線逾時",
 };
+const switchMessage = "換網卡重新連線，自動嘗試3次，可以按取消。第一次連接成功後，往後可加快速度，請耐心等待...";
+let switchingConnection = false;
 $("cancelDNS").onclick = async () => {
+  if ($("switchText")) $("switchText").textContent = "正在取消等待…";
   $("cancelDNS").disabled = true;
   state("正在取消等待…");
   await window.pilot.call("cancelDNS");
@@ -283,6 +286,8 @@ function setBusy(pending) {
   if (!pending) {
     $("cancelDNS").hidden = true;
     $("startup").append($("cancelDNS"));
+    switchingConnection = false;
+    $("switchStatus")?.remove();
     $("cancelDNS").textContent = "取消等待";
     input();
   }
@@ -522,6 +527,30 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
   if (busy && Number.isInteger(m.attempt) && Number.isInteger(m.total)) {
+    if (m.total === 3) {
+      switchingConnection = true;
+      const text = switchMessage + "（第 " + m.attempt + "／3 次）";
+      if (live) {
+        if (!$("switchStatus")) {
+          const box = document.createElement("div");
+          box.id = "switchStatus";
+          box.className = "connection-status";
+          const label = document.createElement("span");
+          label.id = "switchText";
+          label.className = "phase";
+          label.setAttribute("role", "status");
+          box.append(label, $("cancelDNS"));
+          $("live").prepend(box);
+        }
+        $("switchText").textContent = text;
+      } else {
+        $("startup").dataset.phase = "waiting";
+        state(text);
+      }
+      $("cancelDNS").hidden = false;
+      $("cancelDNS").disabled = false;
+      return;
+    }
     const label = m.confirming ? "換卡後再次確認連線" : "正在重試 DNS 與 HTTPS";
     const text = label + "（第 " + m.attempt + "／" + m.total + " 次）";
     if (live) $("startupDiagnostics").append($("cancelDNS"));
@@ -532,10 +561,11 @@ window.pilot.change((m) => {
   }
   if (waitStart !== undefined && !live && diagnosis.knows(m.startup)) {
     diagnosis.show(m.startup);
+    if (switchingConnection && ["verifyDNS", "https"].includes(m.startup)) return;
     if (!Object.hasOwn(startupText, m.startup)) return;
     const waiting = m.startup === "waiting" || m.startup === "addressReconnect";
     $("startup").dataset.phase = waiting ? "waiting" : "working";
-    state(m.startup === "waiting" && Number.isFinite(m.seconds)
+    state(waiting && m.switched ? switchMessage : m.startup === "waiting" && Number.isFinite(m.seconds)
       ? "等待 DNS 更新… 最多再等 " + m.seconds + " 秒"
       : startupText[m.startup]);
     $("cancelDNS").hidden = !waiting;

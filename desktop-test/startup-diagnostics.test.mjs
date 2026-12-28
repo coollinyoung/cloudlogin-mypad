@@ -143,3 +143,26 @@ test("重試顯示次數，開啟前可取消並保留使用中的教室", async
   assert.ok(await p.isVisible("#live"));
   assert.ok(await p.isHidden("#cancelDNS"));
 });
+
+test("換卡提示逐字顯示，DNS 和 HTTPS 進度不遮蓋取消按鈕", async t => {
+  const p = await launcher(t);
+  await p.click("#launch");
+  await p.evaluate(()=>window.signalStage({attempt:1,total:3}));
+  await p.evaluate(()=>window.signalStage({startup:"verifyDNS"}));
+  await p.evaluate(()=>window.signalStage({startup:"https"}));
+  assert.equal(await p.innerText("#startupText"),"換網卡重新連線，自動嘗試3次，可以按取消。第一次連接成功後，往後可加快速度，請耐心等待...（第 1／3 次）");
+  await p.click("#cancelDNS");
+  await p.waitForSelector("#launch:enabled");
+  await p.click("#start");
+  await p.evaluate(()=>window.ready());
+  await p.waitForSelector("#openBoard:enabled");
+  await p.evaluate(()=>window.delayOpen=true);
+  await p.click("#openBoard");
+  await p.evaluate(()=>window.signalStage({attempt:2,total:3}));
+  assert.equal(await p.innerText("#switchText"),"換網卡重新連線，自動嘗試3次，可以按取消。第一次連接成功後，往後可加快速度，請耐心等待...（第 2／3 次）");
+  await p.click("#cancelDNS");
+  await p.waitForSelector("#openBoard:enabled");
+  assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"cancelled");
+  assert.ok(await p.isVisible("#live"));
+  assert.ok(await p.isHidden("#cancelDNS"));
+});

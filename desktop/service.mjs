@@ -343,7 +343,11 @@ export function controller({
     progress("registration");
     const connection = simulate ? h : await classroomConnection(h, secret);
     const ipBroker = new Broker({ ...connection, origin:ipOrigin });
-    const previousIP = !simulate && secret.read("mode.bin")?.preferred?.ip;
+    const preferred = !simulate && secret.read("mode.bin")?.preferred;
+    const previousIP = preferred?.ip;
+    const switched = !simulate && !!(selection.automatic || secret.read("lan-switch.bin")?.pending ||
+      (previousIP && (previousIP !== ip || (preferred.name && preferred.name !== name) ||
+        (preferred.bits != null && preferred.bits !== bits))));
     let lan = null;
     if (!simulate && !presentOnAdapter()) {
       progress("adapter");
@@ -369,7 +373,7 @@ export function controller({
           retry, sameAdapter: mac ? presentOnAdapter : undefined,
           progress(stage, seconds) {
             pendingDNS = (stage === "waiting" || stage === "addressReconnect") ? controller : undefined;
-            progress(stage, seconds);
+            notify({startup:stage, seconds, switched});
           },
         });
       } finally {
@@ -384,6 +388,7 @@ export function controller({
       : publicClassroom(createClassroom(origin, {localIP:ip, legacy, single:!!ipad}),lan.info, () => {
           if (active?.url !== url) return;
           clearTimeout(active.browserTimer);
+          active.switched = false;
           notify({browserConnected:true});
         });
     const url = classroom?.url ?? boardURL(ip);
@@ -440,7 +445,7 @@ export function controller({
       else {
         version = await checkConnection(info, ip, {
           progress, valid:presentOnAdapter,
-          switched:!!((previousIP && previousIP !== ip) || secret.read("lan-switch.bin")?.pending),
+          switched,
         });
         const present = presentOnAdapter();
         if (!present || Date.now() >= info.expiry) {
@@ -516,7 +521,7 @@ export function controller({
         else verified.delete(ip);
       }
       active = {
-        app, presentOnAdapter,
+        app, presentOnAdapter, switched,
         driveActions: driveUI && desktopActions(app, driveUI.shell, driveUI.pickZip),
         info,
         broker,
@@ -568,6 +573,7 @@ export function controller({
         if (a === active) notify({openingStage: stage});
       };
       await checkConnection(a.info, a.ip, {
+        switched:a.switched,
         progress, valid:() => a === active && a.presentOnAdapter(),
       });
       progress("browser");
@@ -575,7 +581,7 @@ export function controller({
       // 作業系統接受網址不代表 Chrome 已連上。只提示重開，避免自動開出重複分頁。
       a.browserTimer = setTimeout(() => {
         if (a === active) notify({browserConnected:false});
-      }, 8000);
+      }, a.switched ? 40000 : 8000);
       return () => clearTimeout(a.browserTimer);
     },
     async drive(command, email, arg, checksum) {
