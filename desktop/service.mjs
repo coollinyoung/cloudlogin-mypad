@@ -144,7 +144,7 @@ export async function readyClassroom(info, ip, {matches = addressMatches, probe 
     }
     lastFailure = undefined;
     progress("verifyDNS");
-    dnsReady = await matches(info.name, ip);
+    dnsReady = await matches(info.name, ip, undefined, delay === 900 ? 6500 : 2500);
     if (!dnsReady) continue;
     progress("https");
     try {
@@ -186,7 +186,7 @@ export function controller({
   const secret = vault(directory, crypto);
   let active = null, restoring = false, driveTasks = 0, pendingDNS;
   const verified = new Map();
-  let closing, lostAdapter, classroomName;
+  let closing, lostAdapter, classroomName, dnsRetry;
   const host = (create = false) =>
     simulate && simulate !== "fresh"
       ? {
@@ -267,6 +267,7 @@ export function controller({
     };
   }
   async function stop() {
+    dnsRetry = undefined;
     lostAdapter = undefined;
     const a = active;
     if (!a) return;
@@ -313,6 +314,8 @@ export function controller({
     if (closing) await closing;
     if (restoring) throw Error("還原中，請稍候。");
     if (active) throw Error("請先停止目前看板。");
+    const previousRetry = dnsRetry;
+    dnsRetry = undefined;
     const progress = (stage, seconds) => {
       if (!simulate) notify({startup:stage, seconds});
     };
@@ -355,13 +358,24 @@ export function controller({
     }
     if (!simulate) {
       const controller = new AbortController();
+      // 僅限這台主機、同一實體網卡和同一個已獲確認的私人位址。每次嘗試先消耗舊狀態。
+      const canResume = previousRetry && previousRetry.host === h.id && previousRetry.mac === mac &&
+        previousRetry.ip === ip && previousRetry.name === name && previousRetry.bits === bits &&
+        performance.now() < previousRetry.until;
+      const retry = !selection.automatic && mac && privateIP(ip) ? {
+        resume: canResume ? previousRetry.domain : undefined,
+        remember(domain) {
+          dnsRetry = {domain, host:h.id, mac, ip, name, bits, until:performance.now() + 120000};
+        },
+      } : undefined;
       try {
         lan = await prepareLan({
           broker:ipBroker, ip, secret, signal:controller.signal,
           previousIP:secret.read("mode.bin")?.preferred?.ip,
-          expectedName:classroomName,
+          expectedName:classroomName || retry?.resume,
+          retry, sameAdapter: mac ? presentOnAdapter : undefined,
           progress(stage, seconds) {
-            pendingDNS = stage === "waiting" ? controller : undefined;
+            pendingDNS = (stage === "waiting" || stage === "addressReconnect") ? controller : undefined;
             progress(stage, seconds);
           },
         });

@@ -182,7 +182,8 @@ const startupText = {
   registration: "核對教師主機登記…",
   plan: "取得教室連線設定…",
   dns: "核對網路位址…",
-  address: "更新網路位址…",
+  address: "更新專屬網址位址…",
+  addressReconnect: "連線尚未建立，正在重新連線…",
   waiting: "等待 DNS 更新…",
   certificate: "檢查安全連線…",
   issue: "準備安全連線…",
@@ -514,11 +515,12 @@ for (const cmd of ["updateCheck", "updateDownload", "updateInstall"])
   $(cmd).onclick = () => update(cmd);
 $("updateCancel").onclick = () => window.pilot.call("updateCancel");
 window.pilot.change((m) => {
-  if (waitStart !== undefined && !live && Object.hasOwn(startupText, m.startup)) {
+  if (waitStart !== undefined && !live && diagnosis.knows(m.startup)) {
     diagnosis.show(m.startup);
-    const waiting = m.startup === "waiting";
+    if (!Object.hasOwn(startupText, m.startup)) return;
+    const waiting = m.startup === "waiting" || m.startup === "addressReconnect";
     $("startup").dataset.phase = waiting ? "waiting" : "working";
-    state(waiting && Number.isFinite(m.seconds)
+    state(m.startup === "waiting" && Number.isFinite(m.seconds)
       ? "等待 DNS 更新… 最多再等 " + m.seconds + " 秒"
       : startupText[m.startup]);
     $("cancelDNS").hidden = !waiting;

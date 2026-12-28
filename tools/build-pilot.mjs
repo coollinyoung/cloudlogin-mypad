@@ -55,6 +55,7 @@ for (const file of [
   "integration.mjs",
   "roles.mjs",
   "address.mjs",
+  "address-update.mjs",
   "classroom.mjs",
 ])
   copy(path.join(root, "pilot", file), path.join(dest, "pilot", file));

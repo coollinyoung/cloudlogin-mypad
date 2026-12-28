@@ -1,0 +1,33 @@
+{
+  "version": "v1.0.66",
+  "edition": "免啟用碼版",
+  "feature": "NET-07",
+  "tests": 259,
+  "passed": 259,
+  "failed": 0,
+  "skipped": 0,
+  "groups": {
+    "reg0": 138,
+    "desktop": 104,
+    "auth": 17
+  },
+  "webKitIPhone": 25,
+  "installer": {
+    "nsisMatches": true,
+    "setup": "MyPad-School-Login-Setup-1.0.66-x64.exe",
+    "sha256": "345746d40f43bbc78f028992b5998cbdaf04f5a676b1962504611e3376a65766",
+    "retainedBoards": 3,
+    "timer": true
+  },
+  "offline": "MyPad-School-Login-1.0.66-docs-r1.zip",
+  "checks": "換卡時使用獨立 HTTPS 連線更新私有位址，保留公網綁定來源。分辨位址更新、服務拒絕、限流、網域設定、舊值、混合、空回覆及慢查。未建立連線時最多重連一次，僅限經核對的私有網卡。結果不明時不得重送寫入。已獲確認且確實換 IP 的教室，若等待結束仍有其他位址，核對原網卡後僅延長唯讀查詢 45 秒，總上限 120 秒。取消、換卡或逾時不得讓遲到結果開板。手動續查限同一主機、原網卡、私有 IP、網段和原專屬網址，兩分鐘內首次重試才可沿用，停板、公網及自動換卡不得沿用。必須所有解析結果正確並通過憑證及 HTTPS 才開放邀請。\n\n驗收須涵蓋公私網雙向切換、回覆遲延與混合、換卡期間取消、重查不重寫、更新結果不明及失敗不顯示綠燈。只用隔離資料，真人、校內受管 iPad、MDM、實機安裝、DNS 業者同步與憑證簽發續期另測，既有測試限制不變。",
+  "productionDNSChanged": false,
+  "pending": "校內實體網卡雙向切換、無線網路重新認證、校園與權威 DNS 同步、憑證簽發及續期、受管 iPad、真人登入、實機覆蓋安裝及還原、Drive 授權、真實 AI API 及多人負載均另列補測。",
+  "verified": 80,
+  "exe": "MyPad-School-Login-Setup-1.0.66-x64.exe",
+  "bytes": 153440985,
+  "sha256": "345746d40f43bbc78f028992b5998cbdaf04f5a676b1962504611e3376a65766",
+  "appAsar": "0deb8219b966f6457590934e36faacffe9fadd4b723e128dc7651def42ba4341",
+  "embeddedDeck": "395ee21ab12ef59394b7f61b6126e4a07bf52817ba0a5bc193efca348c42a40d",
+  "credits": 3
+}

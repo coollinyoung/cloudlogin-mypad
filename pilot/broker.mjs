@@ -1,3 +1,4 @@
+import { freshAddressRequest, AddressError, addressRejection, connectionFailure } from "./address-update.mjs";
 import { request as httpsRequest } from "node:https";
 import { setTimeout as pause } from "node:timers/promises";
 
@@ -73,9 +74,11 @@ export class Broker {
     this.id = host.id;
   }
   async #api(method, data, timeout = 10000, retry = false) {
+    const address = method === "lan" && data.action === "address";
+    let received = false;
     try {
-      const send = method === "lan" && data.action === "address" && classroomPublic(data.value) && this.#request === fetch
-        ? (url, args) => boundAddressRequest(url, args, data.value) : this.#request;
+      const send = address && classroomPublic(data.value) && this.#request === fetch
+        ? (url, args) => boundAddressRequest(url, args, data.value) : address && this.#request === fetch ? freshAddressRequest : this.#request;
       const res = await send(this.site + "/v2/" + method, {
         method: "POST",
         redirect: "error",
@@ -86,7 +89,9 @@ export class Broker {
         },
         body: new URLSearchParams(data),
       });
+      received = true;
       if (res.ok) return await res.json();
+      if (address) throw await addressRejection(res, data.value);
       // 僅在啟動時重試登記核對及同一台裝置的網址查詢。不得重送授權、
       // 登入兌換、DNS 寫入或被拒絕的請求。
       if (retry && [502,503,504].includes(res.status)) {
@@ -99,6 +104,10 @@ export class Broker {
         deny("這台教師主機尚未註冊或已停用，請聯絡管理者。");
       if (res.status === 410) deny();
     } catch (e) {
+      if (address) {
+        if (e instanceof AddressError) throw e;
+        throw received ? new AddressError() : connectionFailure(e);
+      }
       if (e.code === "PILOT") throw e;
       if (retry && (e.name === "TimeoutError" ||
           ["EAI_AGAIN","ECONNRESET","ETIMEDOUT","UND_ERR_SOCKET","UND_ERR_CONNECT_TIMEOUT"].includes(e.cause?.code))) {
