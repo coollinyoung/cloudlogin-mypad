@@ -195,7 +195,13 @@ const startupText = {
   timeout: "HTTPS 連線逾時",
 };
 const switchMessage = "換網卡重新連線，自動嘗試3次，可以按取消。第一次連接成功後，往後可加快速度，請耐心等待...";
-let switchingConnection = false;
+let switchingConnection = false, switchingAddress = false, addressAttempt;
+function showSwitch(stage, seconds) {
+  const detail = stage === "addressReconnect"
+    ? seconds + " 秒後進行第 " + addressAttempt + "／3 次連線"
+    : "第 " + addressAttempt + "／3 次 · " + startupText[stage];
+  state(switchMessage + "\n" + detail);
+}
 $("cancelDNS").onclick = async () => {
   if ($("switchText")) $("switchText").textContent = "正在取消等待…";
   $("cancelDNS").disabled = true;
@@ -286,7 +292,8 @@ function setBusy(pending) {
   if (!pending) {
     $("cancelDNS").hidden = true;
     $("startup").append($("cancelDNS"));
-    switchingConnection = false;
+    switchingConnection = switchingAddress = false;
+    addressAttempt = undefined;
     $("switchStatus")?.remove();
     $("cancelDNS").textContent = "取消等待";
     input();
@@ -303,13 +310,21 @@ async function execute(cmd, value) {
     switching = false;
     diagnosis.start();
     beginWait();
-    state(resuming ? "換卡後正在恢復連線…" : "正在啟動看板…");
+    const previous = snapshot?.preferred, row = selectedRow();
+    switchingAddress = !!(resuming || snapshot?.switchPending || (previous?.ip && row &&
+      (previous.ip !== row.ip || (previous.name && previous.name !== row.name) ||
+        (previous.bits != null && previous.bits !== row.bits))));
+    if (switchingAddress) {
+      addressAttempt = 1;
+      showSwitch("adapter");
+    } else state("正在啟動看板…");
   }
   if (cmd === "scan") resetStartup("偵測中…", "working");
   if (cmd === "stop") resetStartup("停止中…", "working");
   error("");
   notice();
   setBusy(true);
+  if (switchingAddress) $("cancelDNS").hidden = $("cancelDNS").disabled = false;
   try {
     const invoke = async (action, ...args) => {
       const reply = await window.pilot.call(action, ...args);
@@ -565,11 +580,20 @@ window.pilot.change((m) => {
     if (!Object.hasOwn(startupText, m.startup)) return;
     const waiting = m.startup === "waiting" || m.startup === "addressReconnect";
     $("startup").dataset.phase = waiting ? "waiting" : "working";
-    state(waiting && m.switched ? switchMessage : m.startup === "waiting" && Number.isFinite(m.seconds)
-      ? "等待 DNS 更新… 最多再等 " + m.seconds + " 秒"
-      : startupText[m.startup]);
-    $("cancelDNS").hidden = !waiting;
-    $("cancelDNS").disabled = !waiting;
+    if (typeof m.switched === "boolean") switchingAddress = m.switched;
+    const showingSwitch = switchingAddress &&
+      ["adapter","registration","plan","dns","address","addressReconnect","waiting"].includes(m.startup);
+    if (showingSwitch) {
+      if (snapshot && m.startup === "address") snapshot.switchPending = true;
+      addressAttempt = m.addressAttempt ?? addressAttempt ?? 1;
+      showSwitch(m.startup, m.seconds);
+    } else {
+      state(m.startup === "waiting" && Number.isFinite(m.seconds)
+        ? "等待 DNS 更新… 最多再等 " + m.seconds + " 秒"
+        : startupText[m.startup]);
+    }
+    const cancellable = m.cancellable ?? (waiting || showingSwitch);
+    $("cancelDNS").hidden = $("cancelDNS").disabled = !cancellable;
   }
   if (live && busy && m.openingStage && diagnosis.result === "running")
     diagnosis.show(m.openingStage);

@@ -73,7 +73,7 @@ export class Broker {
     this.school = schoolDisplay(host.school);
     this.id = host.id;
   }
-  async #api(method, data, timeout = 10000, retry = false) {
+  async #api(method, data, timeout = 10000, retry = false, signal) {
     const address = method === "lan" && data.action === "address";
     let received = false;
     try {
@@ -82,7 +82,7 @@ export class Broker {
       const res = await send(this.site + "/v2/" + method, {
         method: "POST",
         redirect: "error",
-        signal: AbortSignal.timeout(timeout),
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeout)]) : AbortSignal.timeout(timeout),
         headers: {
           Authorization: "Bearer " + this.#host.key,
           "X-MyPad-Host": this.id,
@@ -117,10 +117,10 @@ export class Broker {
     }
     deny("暫時無法連線到 Google 共用登入站。可以重試或改用新北市教育帳號。");
   }
-  async lan(action, name, value) {
+  async lan(action, name, value, signal) {
     const fields = action === "plan" ? {action,terms:"1.8"} : {action, name, value};
     const reply = action === "plan" ? await this.#api("lan", fields, 7000, true)
-      : await this.#api("lan", fields, 30000);
+      : await this.#api("lan", fields, 30000, false, signal);
     if (action !== "plan" && reply.ok !== true) deny();
     return reply;
   }

@@ -7,7 +7,7 @@ import { readyClassroom } from "../desktop/service.mjs";
 const launcherPath = "desktop/index.html";
 
 // No DNS or certificate issuance. Drive the actual launcher with a synthetic IPC boundary.
-async function launcher(t) {
+async function launcher(t, switching = false) {
   const browser = await engine.launch();
   t.after(() => browser.close());
   const p = await browser.newPage({viewport:{width:840,height:720}});
@@ -15,7 +15,7 @@ async function launcher(t) {
   const errors = [];
   p.on("pageerror", e => errors.push(e.message));
   t.after(() => assert.deepEqual(errors, []));
-  await p.addInitScript(() => {
+  await p.addInitScript(switching => {
     const row = {ip:"10.0.0.4", name:"secret-adapter", bits:24};
     window.count = 0;
     Object.defineProperty(navigator, "clipboard", {value:{writeText:async s => {
@@ -25,7 +25,7 @@ async function launcher(t) {
     window.pilot = {
       change(fn) { window.signalStage = fn; },
       async call(cmd) {
-        if (cmd === "scan") return {launcherVersion:"1.2.3", registered:true, rows:window.empty ? [] : [row], preferred:row};
+        if (cmd === "scan") return {launcherVersion:"1.2.3", registered:true, rows:window.empty ? [] : switching ? [row,{...row,name:"second",ip:"163.20.25.11",publicAddress:true}] : [row], preferred:row};
         if (cmd === "start") return new Promise(resolve => { window.finishStart = resolve; });
         if (cmd === "cancelDNS") (window.finishOpen || window.finishStart)({error:"已取消等待。"});
         if (cmd === "openBoard") {
@@ -39,7 +39,7 @@ async function launcher(t) {
     window.ready = () => window.finishStart({publicTLS:true,classroom:true,firstTeacher:true,
       name:"teacher.invalid",origin:"https://teacher.invalid",url:"https://teacher.invalid/class#TOKEN",
       ip:row.ip,version:"1.2.3",expiry:Date.now()+60000});
-  });
+  }, switching);
   await p.goto(pathToFileURL(launcherPath).href);
   await p.waitForSelector("#launch:enabled");
   return p;
@@ -164,5 +164,30 @@ test("換卡提示逐字顯示，DNS 和 HTTPS 進度不遮蓋取消按鈕", asy
   await p.waitForSelector("#openBoard:enabled");
   assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"cancelled");
   assert.ok(await p.isVisible("#live"));
+  assert.ok(await p.isHidden("#cancelDNS"));
+});
+
+test("換卡點啟動即顯示完整原文，等待位址更新時可取消，倒數至第二次不跳失敗", async t => {
+  const p = await launcher(t, true);
+  const message = "換網卡重新連線，自動嘗試3次，可以按取消。第一次連接成功後，往後可加快速度，請耐心等待...";
+  await p.locator("#ip label").nth(1).click();
+  await p.click("#launch");
+  for (const [startup,seconds,addressAttempt,match] of [
+    [null,null,null,/第 1／3 次/],["adapter",null,null,/第 1／3 次/],
+    ["plan",null,null,/第 1／3 次/],["address",null,1,/第 1／3 次/],
+    ["addressReconnect",10,2,/10 秒後.*第 2／3 次/],["addressReconnect",1,2,/1 秒後.*第 2／3 次/],
+    ["address",null,2,/第 2／3 次/],["addressReconnect",10,3,/10 秒後.*第 3／3 次/]
+  ]) {
+    if (startup) await p.evaluate(m=>window.signalStage(m), {startup,seconds,addressAttempt,switched:true});
+    const text = await p.innerText("#startupText");
+    assert.ok(text.startsWith(message));
+    assert.match(text,match);
+    assert.ok(await p.isVisible("#cancelDNS"));
+    assert.ok(await p.isEnabled("#cancelDNS"));
+    assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"running");
+  }
+  await p.click("#cancelDNS");
+  await p.waitForSelector("#launch:enabled");
+  assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"cancelled");
   assert.ok(await p.isHidden("#cancelDNS"));
 });

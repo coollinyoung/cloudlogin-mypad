@@ -241,6 +241,7 @@ export function controller({
       accessMode: "dynv6",
       limitedIP: settings?.limitedIP || "",
       preferred: settings?.preferred,
+      switchPending: !simulate && !!secret.read("lan-switch.bin")?.pending,
       reconnect: replacement(rows, lostAdapter, verified),
       blocked,
       rows,
@@ -301,7 +302,16 @@ export function controller({
       until: published.expires * 1000,
     };
   }
-  async function start(selection, ipad, managed = false, accessMode = simulate ? "original" : undefined) {
+  // 讓首次網卡偵測及登記期間的取消也能阻止後續位址更新。
+  async function start(...args) {
+    const controller = pendingDNS = new AbortController();
+    try {
+      return await startOnAdapter(controller, ...args);
+    } finally {
+      if (pendingDNS === controller) pendingDNS = undefined;
+    }
+  }
+  async function startOnAdapter(controller, selection, ipad, managed = false, accessMode = simulate ? "original" : undefined) {
     // 網卡清單可能已過期，啟動前重新取得介面並核對選項。確認位址後才建立該 IP 的 HTTPS 端點。
     if (closing) await closing;
     if (restoring) throw Error("還原中，請稍候。");
@@ -313,6 +323,7 @@ export function controller({
     };
     progress("adapter");
     const { rows, extraIP } = await networks(host());
+    if (controller.signal.aborted) throw Error("已取消等待。");
     const row = selectedInterface(rows, selection);
     // 自動換卡也要重新偵測，不能以過期的清單、索引或同 IP 的另一張卡啟動。
     const previous = lostAdapter;
@@ -354,7 +365,7 @@ export function controller({
       throw Error("網卡已變動，請重新偵測。");
     }
     if (!simulate) {
-      const controller = new AbortController();
+      if (controller.signal.aborted) throw Error("已取消等待。");
       // 僅限這台主機、同一實體網卡和同一個已獲確認的私人位址。每次嘗試先消耗舊狀態。
       const canResume = previousRetry && previousRetry.host === h.id && previousRetry.mac === mac &&
         previousRetry.ip === ip && previousRetry.name === name && previousRetry.bits === bits &&
@@ -368,12 +379,15 @@ export function controller({
       try {
         lan = await prepareLan({
           broker:ipBroker, ip, secret, signal:controller.signal,
-          previousIP,
+          previousIP, switched,
           expectedName:classroomName || retry?.resume,
           retry, sameAdapter: mac ? presentOnAdapter : undefined,
-          progress(stage, seconds) {
-            pendingDNS = (stage === "waiting" || stage === "addressReconnect") ? controller : undefined;
-            notify({startup:stage, seconds, switched});
+          progress(stage, seconds, addressAttempt) {
+            if (controller.signal.aborted) return;
+            const cancellable = stage === "waiting" || stage === "addressReconnect" ||
+              (switched && ["plan", "dns", "address"].includes(stage));
+            pendingDNS = cancellable ? controller : undefined;
+            notify({startup:stage, seconds, switched, addressAttempt, cancellable});
           },
         });
       } finally {
