@@ -1,0 +1,172 @@
+{
+  "product": "MyPad Windows 免啟用碼版 v1.0.72",
+  "tag": "v1.0.72",
+  "release": "https://github.com/coollinyoung/cloudlogin-mypad/releases/tag/v1.0.72",
+  "commit": "5b80f1f73e8de1790ca99982faf0965354e5a5cb",
+  "revision": 1,
+  "automated": {
+    "version": "1.0.72",
+    "edition": "Windows 免啟用碼版",
+    "tests": {
+      "final-reg0": 162,
+      "final-desktop": 120,
+      "final-auth": 25
+    },
+    "passed": 307,
+    "failed": 0,
+    "skipped": 0,
+    "iphoneWebKit": 25,
+    "requirements": [
+      "C01",
+      "C02",
+      "C03",
+      "C04",
+      "C07",
+      "C08",
+      "C12"
+    ],
+    "notes": "自動測試 307 項通過，另完成 25 次 iPhone WebKit 模擬。首次檢查時研習首頁尚未重新產生，更新後完整重跑桌面測試通過。",
+    "limitations": "真人登入、真實 Google Drive 備份還原、外部 AI 服務、校內網路、實體手機與多人負載仍待補測。自動測試採合成資料。 下課後先備份，使用原版別的軟體更新，保留原網址、帳號與教學資料。",
+    "realWorldAcceptance": false
+  },
+  "update": {
+    "prior": "1.0.71",
+    "current": "1.0.72",
+    "downloadAndDigest": true,
+    "cache": true,
+    "noReoffer": true
+  },
+  "downloadCount": 16,
+  "downloadVerification": "anonymous HTTPS / bytes / SHA-256",
+  "assets": [
+    {
+      "file": "MyPad-School-Login-Setup-1.0.72-x64.exe",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-School-Login-Setup-1.0.72-x64.exe",
+      "sha256": "f78351a282251d395448933bed530e93099e5349e69f9bc909c0903459201e79",
+      "bytes": 153494812,
+      "downloaded": "2026-12-31T16:18:27.004Z"
+    },
+    {
+      "file": "MyPad-School-Login-1.0.72-docs-r1.zip",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-School-Login-1.0.72-docs-r1.zip",
+      "sha256": "1932127621075bbca11179dcc1ba63367793b0578aab11bab68613139ed3f4d6",
+      "bytes": 170062573,
+      "downloaded": "2026-12-31T16:18:30.847Z"
+    },
+    {
+      "file": "MyPad-Workshop-forest-docs-r1.html",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-Workshop-forest-docs-r1.html",
+      "sha256": "d4d3cae3c7b02c0579d5d90f3958cbaa429cbb56538d80132faec72cd012411e",
+      "bytes": 6443655,
+      "downloaded": "2026-12-31T16:18:32.496Z"
+    },
+    {
+      "file": "MyPad-Workshop-forest.html",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-Workshop-forest.html",
+      "sha256": "d4d3cae3c7b02c0579d5d90f3958cbaa429cbb56538d80132faec72cd012411e",
+      "bytes": 6443655,
+      "downloaded": "2026-12-31T16:18:36.236Z"
+    },
+    {
+      "file": "MyPad-School-Login-Workshop-v1.0.72-docs-r1.zip",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-School-Login-Workshop-v1.0.72-docs-r1.zip",
+      "sha256": "a0804c14da31a1f2e48e756ae1bcfb2a1cf4e82652b32c406a5ec749627d54bc",
+      "bytes": 9289199,
+      "downloaded": "2026-12-31T16:18:36.821Z"
+    },
+    {
+      "file": "MyPad-Workshop-blue-docs-r1.html",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-Workshop-blue-docs-r1.html",
+      "sha256": "234c966b7d36c34db6163c94aa8ec984b16bc64f51d0083de1ed8c732fcfd1a0",
+      "bytes": 6443653,
+      "downloaded": "2026-12-31T16:18:37.493Z"
+    },
+    {
+      "file": "MyPad-Teacher-Workshop.pptx",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-Teacher-Workshop.pptx",
+      "sha256": "99f251207fbef83763654c96220456857c64e628cc1a786ab30ff6b8046b0304",
+      "bytes": 1088834,
+      "downloaded": "2026-12-31T16:18:38.326Z"
+    },
+    {
+      "file": "MyPad-AI-Lesson.html",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-AI-Lesson.html",
+      "sha256": "06223ead016a5144d968bdc3ceda0cb73aa6680c65b40f2e537c775b53ad8c41",
+      "bytes": 570020,
+      "downloaded": "2026-12-31T16:18:38.943Z"
+    },
+    {
+      "file": "ACCEPTANCE.md",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/ACCEPTANCE.md",
+      "sha256": "e91f28e1d49cc62d95ad16264dbbf3cb3c2cff4a3fbf0d4202ebf9371ef7bb7a",
+      "bytes": 73058,
+      "downloaded": "2026-12-31T16:18:39.442Z"
+    },
+    {
+      "file": "WINDOWS-PILOT.md",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/WINDOWS-PILOT.md",
+      "sha256": "d286343a76f48624b65b6beb5402e66994e247b64f289d837547a3a0d44a40b9",
+      "bytes": 56621,
+      "downloaded": "2026-12-31T16:18:40.015Z"
+    },
+    {
+      "file": "MyPad-Workshop.html",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-Workshop.html",
+      "sha256": "234c966b7d36c34db6163c94aa8ec984b16bc64f51d0083de1ed8c732fcfd1a0",
+      "bytes": 6443653,
+      "downloaded": "2026-12-31T16:18:40.057Z"
+    },
+    {
+      "file": "GOOGLE-DRIVE.md",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/GOOGLE-DRIVE.md",
+      "sha256": "988b845364aab730a1c52e1692b3b30e35c6fd1959b53e5795d73e76cb8160be",
+      "bytes": 18938,
+      "downloaded": "2026-12-31T16:18:40.566Z"
+    },
+    {
+      "file": "SHA256.txt",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/SHA256.txt",
+      "sha256": "b37cb6234afa6ac9ffdb4bb93661f6587387eb486eae458df3867e31a5a309ba",
+      "bytes": 1462,
+      "downloaded": "2026-12-31T16:18:40.631Z"
+    },
+    {
+      "file": "MyPad-School-Login-Workshop-v1.0.72-docs-r1.zip.sha256",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-School-Login-Workshop-v1.0.72-docs-r1.zip.sha256",
+      "sha256": "10b3213cc1cb153240887d8af22be85fc22f12d8b0f0af45935ed7a828f996bd",
+      "bytes": 114,
+      "downloaded": "2026-12-31T16:18:41.059Z"
+    },
+    {
+      "file": "MyPad-School-Login-1.0.72-docs-r1.sha256.txt",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-School-Login-1.0.72-docs-r1.sha256.txt",
+      "sha256": "5c98288143c3eeb61dc317d531999b75c14346b38fecb0a6772ff50e4489409b",
+      "bytes": 104,
+      "downloaded": "2026-12-31T16:18:41.122Z"
+    },
+    {
+      "file": "MyPad-Teacher-Workshop.pptx.sha256",
+      "tag": "v1.0.72",
+      "url": "https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.72/MyPad-Teacher-Workshop.pptx.sha256",
+      "sha256": "6108f459ffef15a813f5fae7e7d559f2d4e591c8960e16b6f230202b635fe912",
+      "bytes": 94,
+      "downloaded": "2026-12-31T16:18:41.573Z"
+    }
+  ],
+  "productionClassroomChanged": false
+}
