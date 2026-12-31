@@ -95,7 +95,7 @@ async function run() {
         const choice = await dialog.showMessageBox(win, {
           type:"warning", title:"MyPad · 還原完整教材",
           message:"確定停止看板並還原這份 ZIP？",
-          detail: "備份包含 " + summary.boards + " 個看板、" + summary.posts + " 篇貼文、" + summary.files + " 份附件與背景。請先結束授課。原教室將另外保留，還原後須重新登入及授權。",
+          detail: "整機還原預演 · "+summary.before+"\n備份包含 " + summary.boards + " 個看板、" + summary.posts + " 篇貼文、" + summary.comments + " 則留言、" + summary.files + " 份附件與背景。請先結束授課。原教室將另外保留，還原後須重新登入及授權。",
           buttons:["取消","停止並還原"], cancelId:0, defaultId:0,
         });
         return choice.response === 1 && !quitting;
@@ -216,6 +216,17 @@ async function run() {
     )
       return { error: "無法確認操作來源。" };
     // Checking and downloading must never block classroom controls.
+    if(cmd==='classHealth'){
+      try{
+        const data=await host.scan();
+        const room=data.hasData?host.dataDirectory():directory;
+        let url;
+        try{url=host.connectionURL();}catch{}
+        const ips=data.rows.map(r=>r.ip);
+        return await classHealth(room,backupFolder(room),url,
+          url&&data.preferred?.ip&&ips.includes(data.preferred.ip)?[data.preferred.ip]:ips);
+      }catch{return {error:true};}
+    }
     if (cmd === "cancelDNS") {
       host.cancelDNS();
       return {};
@@ -383,3 +394,37 @@ run().catch((e) => {
   else dialog.showErrorBox("MyPad", safeMessage(e));
   app.exit(1);
 });
+
+// 僅核對主程序持有的教室網址。只傳固定狀態，絕不接受前端提供的測試目標。
+async function classHealth(root,folder,url,ips){
+  const fs=await import('node:fs'), dns=await import('node:dns/promises'), tls=await import('node:tls');
+  const report={adapter:ips.length>0,free:null,last:0,host:!!url,dns:'unknown',tls:'unknown'};
+  try{const s=fs.statfsSync(root);report.free=Math.floor(s.bavail*s.bsize/1048576);}catch{}
+  try{
+    for(const name of fs.readdirSync(folder)){
+      if(!/\.zip$/i.test(name))continue;
+      const stat=fs.lstatSync(path.join(folder,name));
+      if(stat.isFile()&&stat.size>0)report.last=Math.max(report.last,stat.mtimeMs);
+    }
+  }catch{}
+  if(!url||!ips.length)return report;
+  let timer;
+  try{
+    const target=new URL(url);
+    if(target.protocol!=='https:')return report;
+    const answers=await Promise.race([dns.lookup(target.hostname,{family:4,all:true}),
+      new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),4500);})]);
+    const selected=answers.filter(a=>ips.includes(a.address));
+    report.dns=selected.length===0?'old':selected.length===answers.length?'ready':'mixed';
+    if(report.dns!=='ready')return report;
+    report.tls=await new Promise(resolve=>{
+      const sock=tls.connect({host:selected[0].address,port:Number(target.port||443),servername:target.hostname,
+        rejectUnauthorized:true});
+      const end=code=>{sock.destroy();resolve(code);};
+      sock.setTimeout(4500,()=>end('slow'));
+      sock.once('secureConnect',()=>end('ready'));
+      sock.once('error',e=>end(e.code==='ECONNREFUSED'?'refused':e.code==='ETIMEDOUT'?'slow':'invalid'));
+    });
+  }catch{report.dns='slow';}finally{clearTimeout(timer);}
+  return report;
+}

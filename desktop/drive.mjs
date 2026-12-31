@@ -227,6 +227,7 @@ export async function restoreClassroom(app, input, confirm, shutdown) {
       db.close();
     }
     input.report("ZIP 已驗證，請回教師主機確認還原。");
+    prepared.before=classTotals(app.store);
     if (!(await confirm(prepared))) return false;
     input.check();
     await app.prepareUpdate();
@@ -247,4 +248,12 @@ export async function restoreClassroom(app, input, confirm, shutdown) {
     if (drained) app.cancelUpdate();
     if (prepared) discardStage(prepared.stage, parent);
   }
+}
+
+function classTotals(store) {
+  const data=store.db.prepare('SELECT data FROM boards').all();
+  const posts=data.flatMap(row=>JSON.parse(row.data).posts||[]);
+  return '目前有 '+data.length+' 個看板、'+posts.length+' 篇貼文、'+
+    posts.reduce((n,p)=>n+(p.comments?.length||0),0)+' 則留言、'+
+    store.db.prepare('SELECT COUNT(*) AS n FROM files').get().n+' 份附件／背景。';
 }

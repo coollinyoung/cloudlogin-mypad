@@ -1,5 +1,15 @@
 # MyPad 四版本最終交付清單
 
+## MyPad Windows 免啟用碼版 v1.0.71
+
+[安裝檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.71/MyPad-School-Login-Setup-1.0.71-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.71/MyPad-School-Login-1.0.71-docs-r1.zip) · [校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.71/MyPad-School-Login-1.0.71-docs-r1.sha256.txt)
+
+上課前可檢查連線、預演備份還原和測試 AI 模型。教師可收藏常用工具、合併共作筆畫並各自復原。
+
+下課後先備份，使用原版別的軟體更新，保留原網址、帳號與教學資料。
+
+## 歷次交付
+
 ## MyPad Windows 免啟用碼版 v1.0.70
 
 [安裝檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.70/MyPad-School-Login-Setup-1.0.70-x64.exe) · [完整離線部署包](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.70/MyPad-School-Login-1.0.70-docs-r1.zip) · [校驗檔](https://github.com/coollinyoung/cloudlogin-mypad/releases/download/v1.0.70/MyPad-School-Login-1.0.70-docs-r1.sha256.txt)

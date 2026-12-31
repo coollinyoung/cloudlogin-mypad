@@ -191,3 +191,24 @@ test("換卡點啟動即顯示完整原文，等待位址更新時可取消，�
   assert.equal(await p.getAttribute("#startupDiagnostics","data-result"),"cancelled");
   assert.ok(await p.isHidden("#cancelDNS"));
 });
+
+test('B01 上課前檢查辨識連線遭拒、磁碟不足、過期備份，複製結果不含主機資訊',async t=>{
+
+  const page=await launcher(t);
+  await page.evaluate(()=>{
+    const call=window.pilot.call;
+    window.pilot.call=async(cmd,...args)=>{
+      if(cmd==='classHealth')return {free:512,last:Date.now()-8*86400000,host:true,adapter:true,dns:'ready',tls:'refused'};
+      if(cmd==='updateCheck')return {state:'current',version:'1.2.3'};
+      if(cmd==='macCheck')return {current:'1.2.3',latest:'1.2.3'};
+      return call(cmd,...args);
+    };
+  });
+  await page.click('#classHealth');
+  await page.waitForFunction(()=>document.querySelector('#classHealth + button')?.hidden===false);
+  const text=await page.innerText('#classHealth ~ p');
+  for(const label of ['拒絕連線','空間偏低','超過 7 天','更新檢查'])assert.ok(text.includes(label),text);
+  assert.doesNotMatch(text,/secret|https:|TOKEN|@|10\.0\.0|10\.55/);
+  await page.click('#classHealth + button');
+  assert.equal(await page.innerText('#classHealth + button'),'已複製');
+});

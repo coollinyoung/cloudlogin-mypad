@@ -1,0 +1,631 @@
+diff --git a/src/server/backup.mjs b/src/server/backup.mjs
+--- a/src/server/backup.mjs
++++ b/src/server/backup.mjs
+@@ -106,7 +106,7 @@
+     const allowed = new Set(files.map((f) => f.id + ".bin"));
+     for (const name of readdirSync(path.join(directory, "files")))
+       if (!allowed.has(name)) throw Error("備份有未知附件");
+-    let posts = 0,
++    let comments=0,posts = 0,
+       boards = 0;
+     for (const row of db.prepare("SELECT data,meta FROM boards").all()) {
+       const data = JSON.parse(row.data),
+@@ -120,6 +120,7 @@
+         throw Error("看板資料不完整");
+       boards++;
+       posts += data.posts.length;
++      for(const post of data.posts) comments+=Array.isArray(post?.comments)?post.comments.length:0;
+     }
+     if (!boards) throw Error("備份沒有可還原的看板");
+     const owner = db
+@@ -130,7 +131,7 @@
+       .get("identityProfile:" + hash(ownerIdentity.sub));
+     summary = {
+       boards,
+-      posts,
++      posts, comments,
+       files: files.length,
+       ownerEmail: identityProfile ? JSON.parse(identityProfile.value).email : ownerIdentity?.email || "",
+     };
+diff --git a/src/server/board-backup.mjs b/src/server/board-backup.mjs
+--- a/src/server/board-backup.mjs
++++ b/src/server/board-backup.mjs
+@@ -133,7 +133,7 @@
+ export async function boardBackup(drive, token, boardId, input) {
+   const { boards, store } = drive;
+   if (input?.scope != null && input.scope !== "board") fail("INVALID_INPUT", "請使用整機備份入口。");
+-  if (input?.action === "list" || input?.action === "read") {
++  if (input?.action === "list" || input?.action === "check" || input?.action === "read") {
+     const who = drive.teacher(token);
+     const index = store.record("board-archives", hash(who.sub)) || [];
+     const folder = vaultPath(store.directory);
+@@ -143,6 +143,14 @@
+       const stat = fs.lstatSync(fileFor(item), { throwIfNoEntry: false });
+       return stat?.isFile() && stat.size === item.size;
+     });
++    if(input.action==="check"){
++      let free=null,at=0;
++      try{const stats=fs.statfsSync(store.directory);free=Math.floor(stats.bavail*stats.bsize/1048576);}catch{}
++      for(const item of available){
++        try{at=Math.max(at,fs.statSync(fileFor(item)).mtimeMs);}catch{}
++      }
++      return {at,free};
++    }
+     if (input.action === "list") {
+       let remote = [], warning = "";
+       try {
+diff --git a/src/web/board-backup-client.js b/src/web/board-backup-client.js
+--- a/src/web/board-backup-client.js
++++ b/src/web/board-backup-client.js
+@@ -1,3 +1,4 @@
++import {archiveScope,restorePreview} from './course-archive.js';
+ /** 齒輪只處理單一看板。每次開啟重新取得清單，匯入一定另做確認。 */
+ export function setupBoardBackup({ context, api, id, handle }) {
+   const $ = key => document.getElementById(key);
+@@ -68,11 +69,12 @@
+       try { await fn(); }
+       catch (e) {
+         if (valid()) {
+-          msg(e.message || '操作未完成，請重試。');
++          msg((load?'檢查或匯入失敗。':'備份失敗。')+(e.message || '操作未完成，請重試。'));
+           if (e.code === 'LOGIN_REQUIRED') handle(e);
+         }
+       } finally { if (valid()) controls(false); }
+     }
++    $('vaultHint').textContent += ' '+archiveScope;
+     let files = [];
+     if (!load) await task(async () => {
+       msg('正在核對可備份的看板…');
+diff --git a/src/web/core.js b/src/web/core.js
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -1980,6 +1980,15 @@
+   const possible=new Set(['','page',...board.sections.map(s=>'s:'+s.id),...board.posts.map(p=>'p:'+p.id)]);
+   for(const m of current.marks){possible.add(m.a);if(m.end)possible.add(m.end)}
+   if(next.marks.some(m=>!possible.has(m.a)||!possible.has(m.end??'')))fail("INVALID_INPUT","找不到標註位置，請重新整理看板。");
++  // 圖層標籤只依已驗證的身分產生，學生投影及可攜課程不含作者資訊。
++  const layer=isOwner(board,identity)?0:1+(board.coTeachers||[]).findIndex(t=>
++    t.sub?t.sub===identity.sub:!!teacherEmail(identity)&&t.email===teacherEmail(identity));
++  const previous=new Map(current.marks.filter(m=>m.strokeId).map(m=>[m.strokeId,m]));
++  for(const m of next.marks)if(m.strokeId){
++    const old=previous.get(m.strokeId);
++    m.layer=old?.layer??layer;m.at=old?.at??Date.now();
++  }
++  next=cleanInk(next);
+   next.rev++;
+   board.wallInk=next;
+   board.inkBaseVersion=board.inkLastVersion===board.version?board.inkBaseVersion:board.version;
+diff --git a/src/web/course-archive.js b/src/web/course-archive.js
+--- a/src/web/course-archive.js
++++ b/src/web/course-archive.js
+@@ -173,6 +173,8 @@
+   } catch (e) {
+     throw Error(e.message || '課程資料無法讀取。');
+   }
++  const missing=manifest.files.filter(f=>!entries.has('files/'+f.key));
++  if(missing.length) throw Error('備份缺少 '+missing.length+' 個附件或背景。請重新匯出，原看板未變更。缺少「'+missing[0].name+'」');
+   if (entries.size !== manifest.files.length + 1) invalid();
+   const blobs = new Map();
+   for (const [i, f] of manifest.files.entries()) {
+@@ -187,3 +189,12 @@
+   check();
+   return { manifest, blobs };
+ }
++
++export const archiveScope = '教材分享包供跨班使用。教師完整課程 ZIP 包含成員、作品與附件，不含 AI 學習評量紀錄。單板備份只保存所選看板，整機備份供原教師移轉全部看板。';
++export function restorePreview({boards=1,posts=0,comments=0,files=0}) {
++  return '還原預演 · 原資料不變，確認後另增 '+boards+' 個看板、'+posts+' 篇貼文、'+comments+' 則留言、'+files+' 個附件／背景。';
++}
++export function archivePreview(manifest) {
++  const board=manifest.board || manifest;
++  return restorePreview({posts:board.posts.length,comments:board.posts.reduce((n,p)=>n+(p.comments?.length||0),0),files:manifest.files.length});
++}
+diff --git a/src/web/course-client.js b/src/web/course-client.js
+--- a/src/web/course-client.js
++++ b/src/web/course-client.js
+@@ -1,3 +1,4 @@
++import {archiveScope,archivePreview} from './course-archive.js';
+ /**
+  * 【繁體中文註解版】課程下載與匯入進度介面
+  * 整理快照、下載分塊、建立 ZIP，再以相同檔案及名稱續傳到新獨立看板。
+@@ -58,13 +59,14 @@
+     if (!allowed() || busy) return;
+     revoke();
+     archive = null;
++    $('courseSummary').textContent=archiveScope;
+     selected = null;
+     epoch++;
+     $('courseFile').value = '';
+     $('courseName').value = '';
+     $('courseImportStart').disabled = true;
+     $('courseOpen').hidden = true;
+-    $('courseSummary').textContent = '';
++    $('courseSummary').textContent = archiveScope;
+     $('courseImportOptions').hidden = mode !== 'import';
+     $('courseExportOptions').hidden = mode !== 'export';
+     $('courseTitle').textContent = mode === 'import' ? '匯入課程分享包' : '下載課程分享包';
+@@ -145,6 +147,7 @@
+     });
+   $('courseFile').onchange = () => {
+     archive = null;
++    $('courseSummary').textContent=archiveScope;
+     selected = $('courseFile').files?.[0];
+     $('courseOpen').hidden = true;
+     if (!selected) {
+@@ -163,6 +166,7 @@
+         ' 篇貼文 · ' +
+         m.files.length +
+         ' 個附件／背景檔案';
++      $('courseSummary').textContent += '。'+archivePreview(m)+archiveScope;
+       message('檔案檢查完成。匯入會建立新看板與獨立本機附件。');
+     });
+   };
+@@ -272,6 +276,7 @@
+     epoch++;
+     busy = false;
+     archive = null;
++    $('courseSummary').textContent=archiveScope;
+     selected = null;
+     revoke();
+     dialog.close();
+diff --git a/src/web/learning-client.js b/src/web/learning-client.js
+--- a/src/web/learning-client.js
++++ b/src/web/learning-client.js
+@@ -711,7 +711,7 @@
+       box.append(
+         node(
+           'h3',
+-          '送出前核對 · ' + group.length + ' 人 · ' + plans.reduce((s, p) => s + p.packets.length, 0) + ' 批',
++          '送出前核對 · ' + group.length + ' 人 · ' + plans.reduce((s, p) => s + p.packets.length, 0) + ' 批（預估同等次數的模型請求，不含重試）',
+         ),
+         node(
+           'p',
+diff --git a/src/web/menu-client.js b/src/web/menu-client.js
+--- a/src/web/menu-client.js
++++ b/src/web/menu-client.js
+@@ -1,3 +1,4 @@
++import {setupClassTools} from './class-tools.js';
+ import { setupModelKeyMenu, forgetModelKey } from './model-key.js';
+ import { setupBoardBackup } from './board-backup-client.js';
+ /**
+@@ -34,7 +35,8 @@
+   $('quickWordCloud').onclick = () => $('wordCloudButton').click();
+   $('quickLottery').onclick = () => $('lotteryButton').click();
+   const assistant = createAiAssistant({ context, api, refresh, id });
+-  const syncModelKey = setupModelKeyMenu(context);
++  const syncModelKey = setupModelKeyMenu(context, api);
++  const classTools = setupClassTools({context,api,store,id,cloud:false});
+   const names = FEATURE_NAMES;
+   const list = $('featureSettingsList');
+   for (const [group, label] of Object.entries(FEATURE_GROUPS)) {
+@@ -108,6 +110,7 @@
+     $('menuAddSection').hidden = !teacher;
+     $('aiAssistantButton').hidden = !teacher;
+     syncModelKey();
++    classTools();
+     if (!teacher || board.deleted || board.studentView) {
+       assistant.reset();
+       forgetModelKey();
+@@ -271,6 +274,7 @@
+     sync,
+     hasUnsaved: assistant.hasUnsaved,
+     reset() {
++      classTools(true);
+       assistant.reset();
+       forgetModelKey();
+       $('quickWordCloud').hidden = $('quickLottery').hidden = true;
+diff --git a/src/web/model-key.js b/src/web/model-key.js
+--- a/src/web/model-key.js
++++ b/src/web/model-key.js
+@@ -1,3 +1,4 @@
++import { models as testModels } from './ai-format.js';
+ // One in-memory credential per live teacher/board. Never put the key in board state or a form value again.
+ const external = (service) => service === 'gemini' || service === 'openai';
+ function owner({ token, identity, subject, board, boardId, inactive }) {
+@@ -30,7 +31,24 @@
+     if (!external(service) || provider(ctx) !== service) return '';
+     return current.key;
+   }
+-  return { apply, provider, read, clear };
++  function tested(ctx, service) {
++    if (provider(ctx) === service) return current?.tested;
++  }
++  async function probe(ctx, service, name, send) {
++    const key = read(ctx, service), model = name.trim() || testModels[service];
++    if (!key || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{1,89}$/.test(model) ||
++        /^(sk-|AIza|AQ\.|mp1\.)/.test(model) || model === key)
++      throw Error('請檢查模型名稱與服務。');
++    const session = current;
++    if (session.busy) throw Error('測試進行中。');
++    session.busy = true;
++    try {
++      await send('aiAssistant', ctx.token, { action:'generate', provider:service, key, model,
++        topic:'連線測試，請只回傳一篇內容為「成功」的短貼文。', count:1, sectionCount:0 });
++      if (session === current) session.tested = { model, at:Date.now() };
++    } finally { session.busy = false; }
++  }
++  return { apply, provider, read, clear, probe, tested };
+ }
+ export const modelSession = createModelSession();
+ 
+@@ -46,7 +64,17 @@
+   return window.isSecureContext && !window.MYPAD_DEMO && !document.body.dataset.embed && !!owner(ctx);
+ }
+ 
+-let active, editor;
++let active, editor, sendProbe;
++export function testFailure(reason) {
++  const text = String(reason?.message || '');
++  if (/401|金鑰無效|金鑰已失效/.test(text)) return '金鑰無效，請清除後重新設定。';
++  if (/403|404|權限|無權|模型名稱|停用|限制，須允許/.test(text)) return '請核對模型名稱、服務啟用狀態與存取權限。';
++  if (/速率|限流/.test(text)) return '請求過於頻繁，請稍候重試或檢查用量限制。';
++  if (/額度|計費|402/.test(text)) return '請檢查專案額度與計費設定。';
++  if (/429/.test(text)) return '服務限流，請稍後再試。';
++  if (/網路|逾時|連線失敗|timeout|fetch|network|408/i.test(text)) return '網路連線失敗或逾時。';
++  return '無法確認相容性，請核對服務與模型，稍後再試。';
++}
+ export function forgetModelKey() {
+   modelSession.clear();
+   editor?.dismiss();
+@@ -92,6 +120,13 @@
+         <a class="mk-provider" target="_blank" rel="noopener noreferrer"></a>
+       </div>
+       <strong role="status" hidden></strong>
++      <section class="mk-check" hidden>
++        <label>測試模型<input class="mk-model" maxlength="90" autocomplete="off" spellcheck="false"></label>
++        <p>預設為本服務的生成模型。更改型號後請重測相容性，助教與評量若有指定模型，請填入相同型號。測試可能計費。</p>
++        <button type="button" class="mk-test">測試 API 連線</button>
++        <p class="mk-result" role="status"></p>
++        <small class="mk-last"></small>
++      </section>
+       <p class="mk-hint">僅限本看板分頁使用。切換服務、重新整理或登出會清除。請勿輸入看板金鑰或登入密碼。</p>
+       <div class="mk-actions">
+         <button type="button" class="mk-cancel">取消</button>
+@@ -126,6 +161,26 @@
+     guide.href = links.guide;
+     guide.setAttribute('aria-label', '查看 API 金鑰申請圖解（' + serviceName(service.value) + '，另開分頁）');
+   }
++  const model = find('.mk-model'), probe = find('.mk-test'), result = find('.mk-result');
++  function history() {
++    const last = modelSession.tested(source.context(), service.value);
++    find('.mk-last').textContent = last ? '本次金鑰最近測試成功 · ' + last.model + ' · ' +
++      new Date(last.at).toLocaleString('zh-TW') : '本次金鑰尚無成功測試紀錄';
++  }
++  model.oninput = () => { result.textContent = '型號已變更，請重新測試。'; };
++  probe.onclick = async () => {
++    if (!valid() || probe.disabled || !confirm('將送出一筆不含學生資料的短文生成測試，可能產生 API 費用。確定繼續？')) return;
++    const before = source;
++    model.disabled = probe.disabled = true;
++    result.textContent = '正在測試連線與短文生成…';
++    let message;
++    try {
++      await modelSession.probe(source.context(), service.value, model.value, sendProbe);
++      message = '模型已回應，短文生成測試成功。';
++    } catch (e) { message = testFailure(e); }
++    finally { model.disabled = probe.disabled = false; }
++    if (source === before && valid()) { result.textContent = message; history(); }
++  };
+   function open(context, tool) {
+     const ctx = context();
+     if (!available(ctx) || dialog.open) return;
+@@ -134,6 +189,12 @@
+     service.value = stored || tool?.service() || 'gemini';
+     updateLink();
+     find('.mk-entry').hidden = apply.hidden = !!stored;
++    find('.mk-check').hidden = !stored || !sendProbe;
++    const specified=tool?.model?.();
++    model.value = tool ? (specified || testModels[service.value]) :
++      modelSession.tested(ctx, stored)?.model || testModels[service.value];
++    result.textContent = '';
++    history();
+     clear.hidden = find('strong').hidden = !stored;
+     find('strong').textContent = stored ? serviceName(stored) + ' 金鑰已設定' : '';
+     cancel.textContent = stored ? '完成' : '取消';
+@@ -172,7 +233,8 @@
+   editor.open(context, tool);
+ }
+ 
+-export function setupModelKeyMenu(context) {
++export function setupModelKeyMenu(context, api) {
++  sendProbe = api;
+   const button = document.createElement('button');
+   button.type = 'button';
+   button.hidden = true;
+@@ -226,6 +288,7 @@
+   const ready = () => active === control && available(context()) && initial === owner(context());
+   const control = {
+     service: () => select.value,
++    model: () => host.closest('dialog')?.querySelector('#aiModel, [name="model"]')?.value.trim(),
+     detach() {
+       if (active !== control) return;
+       active = undefined;
+@@ -282,7 +345,10 @@
+         forgetModelKey();
+         host.querySelector('button')?.focus();
+       };
+-      row.append(status);
++      const test=document.createElement('button');
++      test.type='button';test.className='secondary';test.textContent = '測試 API 連線';
++      test.onclick=()=>{if(ready())openEditor(context,control);};
++      row.append(status,test);
+     } else {
+       button.textContent = '設定共用金鑰';
+       button.onclick = () => { if (ready()) openEditor(context, control); };
+diff --git a/src/web/sketch-client.js b/src/web/sketch-client.js
+--- a/src/web/sketch-client.js
++++ b/src/web/sketch-client.js
+@@ -584,6 +584,16 @@
+     renderTools();
+     flush();
+   };
++  window.addEventListener('online', async () => {
++    const s=session;
++    if(!s?.blocked || s.pending[0]?.sketchAction!=='append')return;
++    try { await refresh(); } catch { return; }
++    if(s!==session || !s.blocked || s.key!==getContext().key || !canWrite(s.state) ||
++       s.pending[0]?.epoch!==s.state.epoch || s.settingRevision!==board().settingRevisions.sketchBoard)return;
++    // 原操作識別提供冪等確認，不重播清除或刪除。
++    if(s.pending.some(op=>op.sketchAction!=='append'))return;
++    s.blocked=false;renderTools();flush();
++  });
+   function enqueue(action, data = {}) {
+     const s = session;
+     if (!canWrite(s?.state) || s.publishing || s.blocked) return;
+diff --git a/src/web/teacher-course-client.js b/src/web/teacher-course-client.js
+--- a/src/web/teacher-course-client.js
++++ b/src/web/teacher-course-client.js
+@@ -1,3 +1,4 @@
++import {archiveScope,archivePreview} from './course-archive.js';
+ /** 教師完整課程 ZIP：匯出單一看板；匯入先驗證再續傳，完成前不顯示半套課程。 */
+ import {
+   createCourseArchive,
+@@ -77,7 +78,7 @@
+     revoke();
+     $("teacherCourseFile").value = "";
+     $("teacherCourseName").value = "";
+-    $("teacherCourseSummary").textContent = "";
++    $("teacherCourseSummary").textContent = archiveScope;
+     $("teacherCourseOpen").hidden = true;
+     $("teacherCourseExportOptions").hidden = mode !== "export";
+     $("teacherCourseImportOptions").hidden = mode !== "import";
+@@ -159,6 +160,7 @@
+   });
+   function loadFile(file) {
+     archive = null;
++    $("teacherCourseSummary").textContent = archiveScope;
+     if (!file) {
+       controls();
+       return;
+@@ -171,7 +173,7 @@
+       });
+       check();
+       $("teacherCourseName").value = archive.manifest.title;
+-      $("teacherCourseSummary").textContent = summary(archive.manifest);
++      $("teacherCourseSummary").textContent = summary(archive.manifest) + "。"+archivePreview(archive.manifest)+archiveScope;
+       message(
+         "ZIP 檢查完成。確認後建立您擁有的新看板；學生名單保留，協同教師管理權須重新授予。",
+       );
+diff --git a/src/web/teacher-course.js b/src/web/teacher-course.js
+--- a/src/web/teacher-course.js
++++ b/src/web/teacher-course.js
+@@ -96,6 +96,10 @@
+   for (const key of FIELDS)
+     if (source[key] !== undefined) selected[key] = source[key];
+   const board = clean(selected);
++  // 不攜出當次書寫者與時間，匯入後這些圖層屬於既有課程筆跡。
++  if(Array.isArray(board.wallInk?.marks))for(const mark of board.wallInk.marks){
++    if(mark && typeof mark==='object'){delete mark.strokeId;delete mark.layer;delete mark.at;}
++  }
+   // 成員只保留授課所需資料，避免攜帶登入畫面或 Google 連接資訊。
+   board.members = (source.members || []).map((m) => {
+     if (!plain(m)) invalid();
+diff --git a/src/web/wall-ink-client.js b/src/web/wall-ink-client.js
+--- a/src/web/wall-ink-client.js
++++ b/src/web/wall-ink-client.js
+@@ -1,5 +1,5 @@
+ import { setupSketch } from './sketch-client.js';
+-import {emptyInk,cleanInk,figureLabels} from './wall-ink.js';
++import {emptyInk,cleanInk,figureLabels,joinInk} from './wall-ink.js';
+ 
+ // INK-03、COL-05 共用同一個圖庫。資料只帶內建代號及兩個角，向量輪廓由本機產生。
+ const stationery = {
+@@ -265,7 +265,40 @@
+  $('saving').hidden=!s&&!retry;
+ }
+ function snapshot(){return {rev,next:nextNumber,co,visible,marks:records}}
++let baseline=emptyInk(),merges=0;
++let interruptedInk=false,manualConflict=null,lastRead;
++const writers=document.createElement('span');
++writers.setAttribute('aria-live','polite');
++writers.style.cssText='font-size:13px;max-width:14em;overflow-wrap:anywhere';
++$('saveState').after(writers);
++let writerExpiry;
++function showWriters(){
++ clearTimeout(writerExpiry);
++ const layers=new Set(records.filter(m=>m.at>Date.now()-20000).map(m=>m.layer));
++ writers.textContent=teacher&&layers.size?' · 近期畫記 '+[...layers].map(n=>n?'協同教師 '+n:'授課教師').join('、'):'';
++ if(writers.textContent){
++  $('saving').hidden=false;
++  writerExpiry=setTimeout(showWriters,20000);
++ }else if(!$('saveState').textContent&&$('retry').hidden)$('saving').hidden=true;
++}
++function rebase(x){
++ const result=joinInk(baseline,snapshot(),x);
++ if(!result)return false;
++ const {merged,theirs,changed}=result;
++ // 同步調整本分頁的復原快照，避免按復原時一起刪除其他教師的筆畫。
++ for(const entry of [...undo,...redo]){
++   entry.records=entry.records.concat(theirs);
++   if(theirs.some(m=>m.type==='step'))entry.nextNumber=Math.max(entry.nextNumber,x.next);
++ }
++ baseline=x;rev=x.rev;records=merged.marks;nextNumber=merged.next;dirty=changed;received=null;
++ sync();schedule();showWriters();return true;
++}
+ function receive(x){
++ if(teacher&&x.rev>rev&&!dirty&&(undo.length||redo.length)&&x.marks.length>=baseline.marks.length){
++  try{if(rebase(x))return}catch{}
++ }
++ interruptedInk=false;manualConflict=null;
++ baseline=x;merges=0;
+  rev=x.rev;co=x.co;visible=x.visible;records=x.marks;nextNumber=x.next;
+  undo=[];redo=[];dirty=false;received=null;
+  sync();schedule();
+@@ -283,6 +316,8 @@
+ async function flush(){
+  clearTimeout(delay);
+  if(!dirty||writing||!mayWrite())return;
++ if(manualConflict){status('這次修改無法安全合併，筆跡暫留本分頁。按重試核對。',true);return}
++ interruptedInk=false;
+  const batch=serial,c=context(),sent=snapshot(),key=scope;
+  writing=true;status('儲存中…');
+  try{
+@@ -290,25 +325,48 @@
+   if(key!==scope||c.token!==context().token)return;
+   const remote=result.wallInk;
+   if(result.conflict){
++   if(owner||remote.co){
++    if(gesture){received=remote;delay=setTimeout(flush,350);return}
++    if(rebase(remote)){
++     if(!dirty){status('筆畫已核對');merges=0;return}
++     if(++merges<=4){status('正在合併其他教師的筆畫…');delay=setTimeout(flush,120);return}
++     merges=0;status('多人同時畫記，請重試合併。',true);return;
++    }
++   }
+    stop(true);
++   if((owner||remote.co)&&records.some(m=>m.strokeId&&!baseline.marks.some(n=>m.strokeId===n.strokeId))){
++    manualConflict=remote;
++    status('另一位教師已變更畫面，未確認的新筆跡暫留本分頁。按重試核對。',true);
++    return;
++   }
+    receive(remote);teacher=owner||co;
+    if(!teacher)edit(false);
+    status('另一位教師已更新，請重新畫記。');sync();schedule();return;
+   }
+   if(!result.saved)throw Error('看板尚未確認保存。');
++  baseline=remote;merges=0;
++  if(serial===batch)records=remote.marks;
+   rev=remote.rev;
+   if(serial===batch){
+    dirty=false;
+    if(received&&received.rev>rev)receive(received);
+-   status('已儲存');setTimeout(()=>{if(!dirty&&$('saveState').textContent==='已儲存')status('')},1700);
++   status('已儲存');showWriters();setTimeout(()=>{if(!dirty&&$('saveState').textContent==='已儲存'){status('');showWriters()}},1700);
+   }else delay=setTimeout(flush,60);
+  }catch(e){
+   if(key!==scope)return;
+   status(e?.code==='FORBIDDEN'?'權限已變更，無法儲存。':'尚未儲存，請檢查連線或復原。',true);
+   if(e?.code==='FORBIDDEN')refresh();
++  else interruptedInk=!e?.code||['OFFLINE','NETWORK','NETWORK_ERROR','TIMEOUT'].includes(e.code);
+  }finally{if(key===scope)writing=false}
+ }
+-$('retry').onclick=flush;
++$('retry').onclick=()=>{
++ if(manualConflict){
++  if(!confirm('他人已清除筆畫或更改設定，不能自動合併。確定放棄本分頁未儲存的修改，載入已保存的畫面？按取消可繼續保留。'))return;
++  const latest=received?.rev>manualConflict.rev?received:manualConflict;
++  manualConflict=null;receive(latest);status('已載入其他教師的變更');refresh();return;
++ }
++ flush();
++};
+ window.addEventListener('online',flush);
+ function reset(){
+  wallPicker.close();
+@@ -316,6 +374,7 @@
+  document.body.style.removeProperty('--ink-page-height');
+  board.classList.remove('has-ink');board.style.removeProperty('--ink-height');board.style.removeProperty('--ink-width');
+  $('visible').checked=true;
++ lastRead=undefined;interruptedInk=false;manualConflict=null;
+  clearTimeout(delay);stop(true);active=false;teacher=false;owner=false;scope='';writing=false;opened=false;
+  receive(emptyInk());root.hidden=true;toggle.hidden=true;openPrefs(false);status('');
+ }
+@@ -332,6 +391,11 @@
+  teacher=b.role==='teacher'&&!b.studentView&&(owner||x.co);
+  if(!teacher&&opened){stop(true);opened=false;openPrefs(false)}
+  if(!teacher&&(dirty||writing)){clearTimeout(delay);dirty=false;writing=false;receive(x)}
++ // 網路恢復時不一定會觸發 online。收到該板輪詢後再以原版號嘗試一次。
++ if(interruptedInk&&dirty&&!writing&&mayWrite()&&!gesture&&x!==lastRead){
++   interruptedInk=false;clearTimeout(delay);delay=setTimeout(flush,300);
++ }
++ lastRead=x;
+  if(x.rev>rev||(!teacher&&x.rev===rev)){
+   if(dirty||writing||gesture)received=x;
+   else receive(x)
+@@ -350,6 +414,7 @@
+  message(figureLabels[key]+' · 點一下放置，或拖曳調整大小。');
+ });
+ function sync(){
++ showWriters();
+  if(!opened)wallPicker.close();
+  ui.querySelector('[data-tool=figure]').title='圖形 · '+figureLabels[selectedFigure];
+  $('toggle').setAttribute('aria-pressed',opened);
+@@ -489,6 +554,10 @@
+ }
+ function commit(next,number=nextNumber){
+  if(next===records&&number===nextNumber)return;
++ if(next.length>records.length){
++  const bytes=crypto.getRandomValues(new Uint8Array(12));
++  next.at(-1).strokeId='ink-'+Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
++ }
+  try{cleanInk({...snapshot(),marks:next,next:number})}
+  catch{draw();message('筆跡已達上限，請先清除部分標記。');return}
+  undo.push({records,nextNumber});if(undo.length>100)undo.shift();
+diff --git a/src/web/wall-ink.js b/src/web/wall-ink.js
+--- a/src/web/wall-ink.js
++++ b/src/web/wall-ink.js
+@@ -16,6 +16,7 @@
+  if(!x||!Number.isSafeInteger(x.rev)||x.rev<0||!Number.isSafeInteger(x.next)||x.next<1||x.next>1000000||
+     typeof x.visible!=='boolean'||typeof x.co!=='boolean'||!Array.isArray(x.marks)||x.marks.length>800)reject();
+  let total=0;
++ const ids=new Set();
+  const marks=x.marks.map(m=>{
+   if(!m||typeof m.type!=='string'||!Object.prototype.hasOwnProperty.call(inkWidths,m.type)||
+      !inkWidths[m.type].includes(m.w)||!validAnchor(m.a)||!Array.isArray(m.points)||!m.points.length||
+@@ -47,6 +48,13 @@
+    if(!Number.isSafeInteger(m.number)||m.number<1||m.number>=1000000)reject();
+    mark.number=m.number;
+   }
++  if(m.strokeId!=null){
++   if(typeof m.strokeId!=='string'||!/^ink-[a-f0-9]{24}$/.test(m.strokeId)||ids.has(m.strokeId))reject();
++   ids.add(m.strokeId);mark.strokeId=m.strokeId;
++   if(Number.isSafeInteger(m.layer)&&m.layer>=0&&m.layer<=10000&&Number.isSafeInteger(m.at)){
++    mark.layer=m.layer;mark.at=m.at;
++   }
++  }
+   return mark;
+  });
+  const result={rev:x.rev,next:x.next,co:x.co,visible:x.visible,marks};
+@@ -59,13 +67,14 @@
+  if(teacher)return x;
+  const anchors=new Set(['','page',...view.sections.map(s=>'s:'+s.id),...view.posts.map(p=>'p:'+p.id)]);
+  return {...emptyInk(),rev:x.rev,co:false,visible:x.visible,
+-  marks:x.visible?x.marks.filter(m=>anchors.has(m.a)&&anchors.has(m.end??'')):[]};
++  marks:x.visible?x.marks.filter(m=>anchors.has(m.a)&&anchors.has(m.end??'')).map(({layer,at,strokeId,...m})=>m):[]};
+ }
+ // 課程 ZIP 不帶來源看板 ID，使用清單索引。匯入時改接到新建貼文和欄位。
+ function remap(source,anchors,strict){
+  const raw=cleanInk(source),marks=[];
+  for(const m of raw.marks){
+   if(!anchors.has(m.a)||!anchors.has(m.end??'')){if(strict)reject();continue}
++  delete m.layer;delete m.at;delete m.strokeId;
+   m.a=anchors.get(m.a);
+   if(m.type==='arrow')m.end=anchors.get(m.end);
+   marks.push(m);
+@@ -80,3 +89,18 @@
+  return remap(ink,new Map([['',''],['page','page'],...sections.map((s,i)=>['s:'+i,'s:'+(s.id??i)]),
+    ...posts.map((p,i)=>['p:'+i,'p:'+(p.id??i)])]),true);
+ }
++
++// 只接合可證明為新增的筆畫。遇到移除、設定或錨點變動，交由教師核對。
++export function joinInk(base,local,remote){
++ const [a,b,c]=[base,local,remote].map(cleanInk);
++ const shape=({layer,at,...m})=>JSON.stringify(m);
++ if(c.rev<=a.rev||[b,c].some(x=>x.co!==a.co||x.visible!==a.visible||
++   x.next<a.next||a.marks.some((m,i)=>!x.marks[i]||shape(m)!==shape(x.marks[i]))))return null;
++ const extra=c.marks.slice(a.marks.length);
++ const added=b.marks.slice(a.marks.length);
++ const fresh=added.filter(m=>!extra.some(n=>n.strokeId===m.strokeId&&shape(n)===shape(m)));
++ if([...added,...extra].some(m=>!m.strokeId))return null;
++ const theirs=extra.filter(n=>!added.some(m=>m.strokeId===n.strokeId));
++ const merged=cleanInk({...c,next:Math.max(b.next,c.next),marks:c.marks.concat(fresh)});
++ return {merged,theirs,changed:!!fresh.length||merged.next!==c.next};
++}
