@@ -1,0 +1,462 @@
+diff --git a/src/server/boards.mjs b/src/server/boards.mjs
+--- a/src/server/boards.mjs
++++ b/src/server/boards.mjs
+@@ -426,6 +426,11 @@
+       if (name === "getStudentBoard") C.requireStudentPreview(b, identity);
+       else C.requireMember(b, identity);
+       this.store.profile(identity);
++      if(name==='getBoard' && !C.isTeacher(b,identity)){
++        const key=row.id+':'+identity.sub;
++        if(Date.now()-(this.store.record('lesson-live',key)||0)>30000)
++          this.store.put('lesson-live',key,Date.now(),120000);
++      }
+       if (C.boardUnchanged(b, input, identity.displayNames?.revision))
+         return {
+           notModified: true,
+@@ -526,6 +531,15 @@
+       if (before!==b.version) save();
+       return result;
+     }
++    if (name === "lessonControl") {
++      C.requireMember(b,identity);
++      const online=new Set();
++      if(input?.action==='read' && C.isTeacher(b,identity))
++        for(const m of b.members) if(this.store.record('lesson-live',row.id+':'+m.sub)) online.add(m.sub);
++      const version=b.version, result=C.lessonControl(b,identity,input,online);
++      if(version!==b.version) save();
++      return result;
++    }
+     if (name === "getParticipation") return C.getParticipation(b, identity);
+     if (name === "getLotteryState") return C.getLotteryState(b, identity);
+     if (name === "getStickyBoard" || name === "getStudentStickyBoard")
+diff --git a/src/web/bundle.js b/src/web/bundle.js
+--- a/src/web/bundle.js
++++ b/src/web/bundle.js
+@@ -29,3 +29,4 @@
+ export * from './groups.js';
+ 
+ export * from './peer-review.js';
++export {lessonControl} from './lesson.js';
+diff --git a/src/web/class-tools.js b/src/web/class-tools.js
+--- a/src/web/class-tools.js
++++ b/src/web/class-tools.js
+@@ -2,7 +2,7 @@
+ const tools = {
+   classAccessButton:'班級 QR 碼', menuNewPost:'新增貼文', menuAddSection:'增加欄位',
+   wallInkButton:'畫筆', wordCloudButton:'文字雲', lotteryButton:'抽籤', shareButton:'分享與匯出',
+-  presentationMenuButton:'課程簡報', participationButton:'學生參與統計', peerReviewButton:'同儕互評',
++  presentationMenuButton:'課程簡報', participationButton:'學生參與統計', lessonButton:'課堂教學', peerReviewButton:'同儕互評',
+   aiAssistantButton:'AI 助教', modelKeyButton:'AI 共用金鑰', sectionVisibilityButton:'欄位顯示設定',
+   menuNewBoard:'新增看板',
+ };
+diff --git a/src/web/client.js b/src/web/client.js
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -1,3 +1,4 @@
++import {setupLesson} from './lesson-client.js';
+ import {guide, rememberLearning} from './learning-rules.js';
+ import { installLeaveGuard, postSnapshot } from "./unsaved-changes.js";
+ import { vividPaper, addVividOptions, paintPaper } from './vivid-colors.js';
+@@ -672,7 +673,7 @@
+   $("sectionDialog").close();
+   $("sectionName").value = "";
+   state.sectionOperation = null;
+-  participationUI.reset();
++  participationUI.reset(); lessonUI.reset();
+   lotteryUI.reset();
+   saveDraft();
+   boardPolling.stop();
+@@ -809,7 +810,7 @@
+   shareUI.reset();
+   presentationUI.reset();
+   responseUI.reset();
+-  participationUI.reset();
++  participationUI.reset(); lessonUI.reset();
+   lotteryUI.reset();
+   sectionUI.reset();
+   postUI.reset();
+@@ -847,7 +848,7 @@
+     if (loaded) tell("");
+   } finally {
+     state.switchingView = false;
+-    participationUI.sync();
++    participationUI.sync(); lessonUI.sync();
+     syncStudentView();
+     $(testing ? 'testStudentButton' : 'studentViewButton').focus();
+   }
+@@ -930,6 +931,7 @@
+ }
+ /** 主入口的學生先選課程，即使已加入預設看板，也不強制回到預設課程。 */
+ function showJoinPanel() {
++  lessonUI.reset();
+   postViewerUI.reset();
+   albumUI.reset();
+   boardPolling.stop();
+@@ -1083,7 +1085,7 @@
+     postUI.reset();
+     highlightUI.reset();
+     sectionUI.reset();
+-    participationUI.reset();
++    participationUI.reset(); lessonUI.reset();
+     lotteryUI.reset();
+     document.querySelectorAll("dialog[open]").forEach((d) => {
+       if (!["boardsDialog", "boardDeleteDialog"].includes(d.id)) d.close();
+@@ -1133,7 +1135,7 @@
+  * render — 將目前可見看板快照重建成畫面，協調角色、卡片、欄位及功能模組。此函式不應自行改變服務端權限或把渲染當作已保存。
+  */
+ function render(force = false) {
+-  participationUI.sync();
++  participationUI.sync(); lessonUI.sync();
+   inkUI.update();
+   storagePanel(state.board,api,state,refresh);
+   teacherDriveUI.sync();
+@@ -2527,7 +2529,7 @@
+       shareUI.reset();
+       presentationUI.reset();
+       responseUI.reset();
+-      participationUI.reset();
++      participationUI.reset(); lessonUI.reset();
+       lotteryUI.reset();
+       sectionUI.reset();
+       postUI.reset();
+@@ -2774,6 +2776,12 @@
+   showPost: (post) => postViewerUI.open(post),
+   showNote: (post) => stickyUI.open(post, renderStickyTool),
+ });
++const lessonUI = setupLesson({
++  api,refresh,showPost:post=>postViewerUI.open(post),edit:post=>openEditor(null,post),
++  assess:id=>participationUI.assess(id),
++  context:()=>({token:state.token,subject:state.identity?.sub,boardId,board:state.board,
++    inactive:!!embedMode||homeUI.active||viewAccess.active||studentLab.active||state.switchingView}),
++});
+ const lotteryUI = setupLottery({
+   api,
+   context: () => ({
+diff --git a/src/web/copying.js b/src/web/copying.js
+--- a/src/web/copying.js
++++ b/src/web/copying.js
+@@ -1,3 +1,4 @@
++import {rule} from './lesson-rules.js';
+ import { copySketch } from './sketch-board.js';
+ /**
+  * 【繁體中文註解版】同一看板內複製欄位與貼文的規則
+@@ -197,7 +198,7 @@
+         ...(teacher && source.hiddenByTeacher === true ? { hiddenByTeacher: true } : {}),
+         pinned: teacher && source.pinned === true,
+         recommended: teacher && source.recommended === true,
+-        status: teacher ? source.status : requiresModeration(b) ? 'pending' : 'published',
++        status: teacher ? source.status : (rule(b,source.sectionId).mode==='review'||requiresModeration(b)) ? 'pending' : 'published',
+         createdAt: now,
+         revision: 1,
+         poll: source.poll
+diff --git a/src/web/core.js b/src/web/core.js
+--- a/src/web/core.js
++++ b/src/web/core.js
+@@ -1,3 +1,4 @@
++import {lessonReader,lessonGuard,visibleColumn,rule,lessonView,recordRevision,expired} from './lesson-rules.js';
+ import { vividPaper } from './vivid-colors.js';
+ import { nextStep, sketchMarks, sketchHeight, sketchBackground } from './sketch-board.js';
+ import {projectInk,cleanInk,emptyInk} from './wall-ink.js';
+@@ -273,6 +274,7 @@
+  * assertCanPost：核對投稿身分、鎖定狀態與功能開關。
+  */
+ export function assertCanPost(b, identity, now = Date.now(), timed = true) {
++  if(timed) lessonGuard(b,identity,'posting');
+   requireMember(b, identity);
+   if (b.locked && !isTeacher(b, identity))
+     fail("BOARD_LOCKED", "老師已暫停投稿，草稿仍保留。");
+@@ -285,7 +287,11 @@
+ }
+ 
+ /** 只過濾上課畫面。備份、課程移轉及原始資料保留隱藏內容。 */
+-function displayedBoard(b, teacher = false, now = Date.now()) {
++function displayedBoard(b, teacher = false, now = Date.now(), who) {
++  if(!teacher && b.lesson){
++    const readable=lessonReader(b,who,now);
++    b={...b,sections:b.sections.filter(s=>visibleColumn(b,who,s.id)),posts:b.posts.filter(readable)};
++  }
+   const hidden = new Set(b.sections.filter((s) => s.hidden === true).map((s) => s.id));
+   if (!hidden.size && (teacher || !b.posts.some((p) => p.displayWindow || p.hiddenByTeacher === true))) return b;
+   return {
+@@ -298,7 +304,7 @@
+ /** 首頁數量與進入看板後可見的內容一致。 */
+ export function boardContentCounts(board, identity) {
+   const teacher = isTeacher(board, identity), now = Date.now();
+-  const b = displayedBoard(board, teacher, now);
++  const b = displayedBoard(board, teacher, now, identity);
+   return {
+     sectionCount: b.sections.length,
+     postCount: b.posts.filter((p) =>
+@@ -347,7 +353,7 @@
+   return (
+     !p.deletedAt &&
+     !isSectionHidden(b, p.sectionId) &&
+-    (isTeacher(b, identity) || postVisibleAt(p)) &&
++    (isTeacher(b, identity) || postVisibleAt(p)) && lessonReader(b,identity)(p) &&
+     (isTeacher(b, identity) ||
+       p.status === "published" ||
+       p.authorSub === identity.sub)
+@@ -386,7 +392,8 @@
+ /**
+  * submissionStatus：依角色與審核設定決定投稿後的狀態。
+  */
+-function submissionStatus(b, identity) {
++function submissionStatus(b, identity, column) {
++  if(!isTeacher(b,identity) && rule(b,column).mode==='review') return 'pending';
+   return isTeacher(b, identity) || !requiresModeration(b)
+     ? "published"
+     : "pending";
+@@ -784,7 +791,7 @@
+     authorSub: identity.sub,
+     authorName: identity.name,
+     ...fields,
+-    status: submissionStatus(b, identity),
++    status: submissionStatus(b, identity, fields.sectionId),
+     createdAt: now,
+     revision: 1,
+   };
+@@ -826,11 +833,12 @@
+ 
+ /** 僅刪除可由授課教師代為操作，編輯與還原仍限原作者。 */
+ function postForMutation(b, identity, input, kind) {
++  lessonGuard(b,identity,'posting');
+   checkBoard(b);
+   requireMember(b, identity);
+   operation(input);
+   const p = b.posts.find((p) => p.id === input.postId);
+-  if (!p || isSectionHidden(b, p.sectionId) || (p.hiddenByTeacher === true && !isTeacher(b, identity)))
++  if (!p || !visibleColumn(b,identity,p.sectionId) || isSectionHidden(b, p.sectionId) || (p.hiddenByTeacher === true && !isTeacher(b, identity)))
+     fail("NOT_FOUND", "找不到這篇貼文。");
+   if (p.authorSub !== identity.sub) {
+     if (kind !== "delete") fail("FORBIDDEN", "只有原作者可以編輯或還原這篇貼文。");
+@@ -922,7 +930,8 @@
+       fail('OPERATION_CONFLICT', '這張便利貼已刪除，請建立新便利貼。');
+     fields.stickyNotes = [...p.stickyNotes, ...fields.stickyNotes];
+   }
+-  const status = submissionStatus(b, identity);
++  const status = submissionStatus(b, identity, fields.sectionId);
++  recordRevision(b,p,fields,status,now);
+   if (p.sectionId !== fields.sectionId || p.status !== status)
+     touchPostOrder(b);
+   Object.assign(p, fields, { status });
+@@ -957,7 +966,7 @@
+   assertCanPostInSection(b, identity, p.sectionId);
+   if (!p.deletedAt) fail("POST_NOT_DELETED", "這篇貼文已經還原。");
+   delete p.deletedAt;
+-  p.status = submissionStatus(b, identity);
++  p.status = submissionStatus(b, identity, p.sectionId);
+   touchPostOrder(b);
+   markMutation(b, p, input, "restore", now);
+   return { post: p, changed: true };
+@@ -972,7 +981,11 @@
+   const post = b.posts.find((p) => p.id === postId);
+   if (!post || post.deletedAt) fail("NOT_FOUND", "找不到這篇作品。");
+   checkRevision(post, revision);
+-  if (post.status === decision) return false;
++  if(decision==='published' && b.lesson?.history?.some(h=>h.id===post.id && h.returned))
++    fail('INVALID_INPUT','請等待學生修改後重新繳交。');
++  if (post.status === decision && !(decision==='published' && rule(b,post.sectionId).mode==='review' && !post.lessonApproved)) return false;
++  if(b.lesson && decision==='published')post.lessonApproved=true;
++  else delete post.lessonApproved;
+   post.status = decision;
+   post.revision = postRevision(post) + 1;
+   touchPostOrder(b);
+@@ -1055,7 +1068,7 @@
+   )
+     fail("INVALID_INPUT", "貼文移動設定不正確。");
+   const p = b.posts.find((p) => p.id === postId);
+-  if (!p || isSectionHidden(b, p.sectionId) || (p.hiddenByTeacher === true && !isTeacher(b, identity)))
++  if (!p || !visibleColumn(b,identity,p.sectionId) || isSectionHidden(b, p.sectionId) || (p.hiddenByTeacher === true && !isTeacher(b, identity)))
+     fail("NOT_FOUND", "找不到這篇貼文。");
+   if (!isTeacher(b, identity) && p.authorSub !== identity.sub)
+     fail("FORBIDDEN", "學生只能移動自己的貼文。");
+@@ -1079,6 +1092,9 @@
+   if (p.deletedAt) fail("POST_DELETED", "貼文已在回收區，請先還原。");
+   assertCanPostInSection(b, identity, p.sectionId);
+   assertCanPostInSection(b, identity, targetSectionId);
++  if (targetSectionId!==p.sectionId && !isTeacher(b,identity) && b.lesson &&
++      (b.lesson.history?.some(h=>h.id===p.id) || b.lesson.groups || rule(b,p.sectionId).mode!=='open' || rule(b,targetSectionId).mode!=='open'))
++    fail('FORBIDDEN','課堂作答請留在原欄位。');
+   checkRevision(p, baseRevision);
+   if (postOrderRevision(b) !== baseOrderRevision)
+     fail("POST_ORDER_CONFLICT", "貼文位置已更新，請載入最新看板後重新移動。");
+@@ -1466,11 +1482,12 @@
+  * castVote — 每個身分在一篇投票中保留一票，允許改選。投票只增加同步 version，不增加作者內容 revision，以免投票妨礙作者修改文字。
+  */
+ export function castVote(b, identity, input) {
++  lessonGuard(b,identity,'poll');
+   checkBoard(b);
+   requireMember(b, identity);
+   operation(input);
+   const p = b.posts.find((p) => p.id === input.postId);
+-  if (!p || p.deletedAt || p.status !== "published" || !postVisibleAt(p) || isSectionHidden(b, p.sectionId))
++  if (!p || p.deletedAt || p.status !== "published" || !postVisibleAt(p) || !lessonReader(b,identity)(p) || isSectionHidden(b, p.sectionId))
+     fail("POLL_UNAVAILABLE", "投票尚未發布或已移除，請重新整理看板。");
+   if (!p.poll) fail("POLL_UNAVAILABLE", "這篇貼文沒有投票。");
+   if (p.poll.revision !== input.pollRevision)
+@@ -1539,8 +1556,9 @@
+  */
+ function boardView(board, identity, owner) {
+   const now = Date.now();
+-  const b = displayedBoard(board, owner, now);
++  const b = displayedBoard(board, owner, now, identity);
+   const projection = {
++    ...lessonView(board,identity,owner),
+     ...(!owner && identity.sub && board.learning?.policy ? {learningGuide:{
+       mode:board.learning.policy.mode, words:board.learning.policy.words
+     }}:{}),
+@@ -1584,7 +1602,7 @@
+         }))
+       : [],
+     version: b.version,
+-    locked: b.locked,
++    locked: b.locked || (!owner && b.lesson?.timer?.target==='posting' && expired(b.lesson.timer)),
+     moderationRequired: requiresModeration(b),
+     moderationRevision: moderationRevision(b),
+     role: owner ? "teacher" : "student",
+@@ -1666,11 +1684,12 @@
+  * responsePost：尋找允許互動的貼文，先檢查可見性與狀態。
+  */
+ function responsePost(b, identity, input) {
++  lessonGuard(b,identity,'interaction');
+   checkBoard(b);
+   requireMember(b, identity);
+   operation(input);
+   const p = b.posts.find((p) => p.id === input.postId);
+-  if (!p || p.deletedAt || p.status !== "published" || !postVisibleAt(p) || isSectionHidden(b, p.sectionId))
++  if (!p || p.deletedAt || p.status !== "published" || !postVisibleAt(p) || !lessonReader(b,identity)(p) || isSectionHidden(b, p.sectionId))
+     fail("RESPONSE_UNAVAILABLE", "這篇貼文尚未發布或已移除，請重新整理。");
+   return p;
+ }
+@@ -2070,6 +2089,7 @@
+ }
+ 
+ function saveSketch(b, identity, input) {
++  lessonGuard(b,identity,'whiteboard');
+   checkBoard(b);
+   requireMember(b, identity);
+   requireInteraction(b, 'sketchBoard');
+@@ -2193,6 +2213,7 @@
+   }
+   const ids = new Set(posts.map(p => p.id));
+   b.posts = b.posts.filter(p => !ids.has(p.id));
++  if(b.lesson?.history) b.lesson.history=b.lesson.history.filter(h=>!ids.has(h.id));
+   const linked = rows => new Set(rows.flatMap(p => (p.attachments || []).map(a => a.id)));
+   const candidates = linked(posts), retained = linked(b.posts);
+   for (const p of posts) candidates.add(p.sketch?.background?.assetId);
+diff --git a/src/web/learning.js b/src/web/learning.js
+--- a/src/web/learning.js
++++ b/src/web/learning.js
+@@ -321,6 +321,13 @@
+           : r,
+       );
+       records.push(entry);
++      // 只把這篇作品本人的核對結果留在教師可讀的重交紀錄。
++      const version = scope.post && board.posts.some(p => p.id === scope.post && p.authorSub === sub)
++        && board.lesson?.history?.find(h => h.id === scope.post)?.versions.at(-1);
++      if (version) version.assessment = {
++        score: entry.score, comment: entry.comment, confirmed: entry.confirmed,
++        ai: entry.answer?.score || null, time: entry.time,
++      };
+       const history = records.filter((r) => r.sub === sub);
+       if (history.length > 12) records = records.filter((r) => r !== history[0]);
+     }
+diff --git a/src/web/participation-client.js b/src/web/participation-client.js
+--- a/src/web/participation-client.js
++++ b/src/web/participation-client.js
+@@ -361,5 +361,8 @@
+   };
+   dialog.oncancel=e=>{if (anchor) {e.preventDefault();dismiss(true);}};
+   dialog.onclose=()=>{if (!dialog.open && key) close();};
+-  return {sync,reset,hasUnsaved:learningUI.dirty};
++  return {sync,reset,hasUnsaved:learningUI.dirty,assess(post){
++    launcher.click();
++    if(current() && dialog.open && key===current())learningUI.open({section:'',kind:'all',post});
++  }};
+ }
+diff --git a/src/web/peer-review.js b/src/web/peer-review.js
+--- a/src/web/peer-review.js
++++ b/src/web/peer-review.js
+@@ -1,3 +1,4 @@
++import {lessonGuard,lessonReader} from './lesson-rules.js';
+ /**
+  * 【繁體中文註解版】同儕互評的任務與回饋規則
+  * 教師指定個人或小組及受評作品，略過自己或組員作品；回饋可見範圍限定教師、受派者與設定允許的作品作者。
+@@ -70,7 +71,8 @@
+   const teacher = isTeacher(board, identity),
+     enabled = boardSettings(board).peerReview;
+   const hiddenSections = new Set(board.sections.filter((s) => s.hidden === true).map((s) => s.id));
+-  const hiddenPosts = new Set(board.posts.filter((p) => hiddenSections.has(p.sectionId) || !postVisibleAt(p)).map((p) => p.id));
++  const readable=lessonReader(board,identity);
++  const hiddenPosts = new Set(board.posts.filter((p) => !readable(p) || hiddenSections.has(p.sectionId) || !postVisibleAt(p)).map((p) => p.id));
+   const project = (a, t, assigned) => {
+     const post = visiblePost(board, t.postId);
+     return {
+@@ -110,7 +112,7 @@
+             : a.tasks.filter(
+                 (t) =>
+                   t.feedback &&
+-                  visiblePost(board, t.postId)?.authorSub === identity.sub &&
++                  !hiddenPosts.has(t.postId) && visiblePost(board, t.postId)?.authorSub === identity.sub &&
+                   !mine(t, identity),
+               );
+         return {
+@@ -282,6 +284,7 @@
+  * submitPeerReview — 先核對學生是任務成員，再核對重送憑據、開關、時間及版號，只有有效的新送出才更新回饋。
+  */
+ export function submitPeerReview(board, identity, input, now) {
++  lessonGuard(board,identity,'peer');
+   requireMember(board, identity);
+   operation(input);
+   const a = locate(board, input),
+@@ -302,7 +305,7 @@
+   requireInteraction(board, 'peerReview');
+   if (!a.open) fail('REVIEW_CLOSED', '老師已結束互評，既有回饋仍保留。');
+   requireActivityTime(board, 'peerReview', a.id, now);
+-  if (!visiblePost(board, task.postId))
++  if (!visiblePost(board, task.postId) || !lessonReader(board,identity)(visiblePost(board,task.postId)))
+     fail('POST_NOT_FOUND', '作品已刪除或尚未發布，目前無法互評。');
+   if (task.revision !== input.baseRevision)
+     fail(
+diff --git a/src/web/post-time.js b/src/web/post-time.js
+--- a/src/web/post-time.js
++++ b/src/web/post-time.js
+@@ -27,6 +27,13 @@
+ // 時間跨界不會修改看板版號。只傳下一次切換時間，不下發尚未公開的貼文。
+ export function nextPostChangeAt(board, now = Date.now()) {
+   let next = Infinity;
++  const l=board.lesson;
++  if(l){
++    for(const x of [l.rule,...(l.columns||[])]){
++      if(x?.mode==='timed' && x.at>now) next=Math.min(next,x.at);
++    }
++    if(l.timer && l.timer.paused==null && l.timer.end>now) next=Math.min(next,l.timer.end);
++  }
+   const hidden = new Set(board.sections.filter((s) => s.hidden).map((s) => s.id));
+   for (const post of board.posts) {
+     if (!post.displayWindow || post.deletedAt || post.status !== 'published' ||
+diff --git a/src/web/sticky-board.js b/src/web/sticky-board.js
+--- a/src/web/sticky-board.js
++++ b/src/web/sticky-board.js
+@@ -1,3 +1,4 @@
++import {lessonGuard,lessonReader} from './lesson-rules.js';
+ /**
+  * 【繁體中文註解版】貼文內便利貼白板的規則
+  * 便利貼保存文字、六色之一、座標、寬高、作者及版號。學生修改自己的便利貼，老師可管理可讀白板上的便利貼。
+@@ -33,7 +34,7 @@
+     !p ||
+     !p.whiteboardEnabled ||
+     !canReadPost(b, identity, p) ||
+-    (preview && (p.status !== 'published' || !postVisibleAt(p)))
++    (preview && (!lessonReader(b,{sub:null})(p) || p.status !== 'published' || !postVisibleAt(p)))
+   )
+     fail('WHITEBOARD_UNAVAILABLE', '白板已關閉或貼文無法查看。');
+   return p;
+@@ -174,6 +175,7 @@
+  * mutateStickyNote — 以 note revision 保護單張便利貼，保存座標及尺寸。相同 operationId 的重試不重複新增；學生無法冒用別人的 noteId 修改內容。
+  */
+ export function mutateStickyNote(b, identity, input, now) {
++  lessonGuard(b,identity,'whiteboard');
+   if (
+     !input ||
+     !['add', 'edit', 'move', 'resize', 'delete', 'sharing', 'removeBoard'].includes(input.kind) ||
