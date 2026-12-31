@@ -1,0 +1,413 @@
+--- a/src/web/client.js
++++ b/src/web/client.js
+@@ -310,4 +310,5 @@
+     || (appearanceUI.hasUnsaved() && '看板外觀尚未儲存')
+     || (activityScheduleUI.hasUnsaved() && '活動時間尚未儲存')
++    || (menuUI.hasUnsaved() && 'AI 助教草稿尚未發布')
+     || (participationUI.hasUnsaved() && '學習評量尚未儲存')
+     || (lotteryUI.hasUnsaved() && '抽籤名單尚未儲存')
+@@ -1956,5 +1957,5 @@
+   e.preventDefault();
+   if (state.busy || $("submitButton").disabled) return;
+-  if (!guide(state,$('postBody').value.trim()||$('postTitle').value,!!state.editingPostId)) return;
++  if (!guide(state,$('postBody').value,!!state.editingPostId,$('postTitle').value.trim())) return;
+   setBusy(true);
+   stopCamera();
+--- a/src/web/course-package.js
++++ b/src/web/course-package.js
+@@ -28,4 +28,6 @@
+   COURSE_VERSION = 1,
+   COURSE_MAX_BYTES = 3 * 1024 ** 3;
++// Reserve room for the envelope in the 12 MiB JSON endpoint.
++export const COURSE_MANIFEST_BYTES = 10 * 1024 ** 2;
+ const bad = () =>
+   fail(
+@@ -161,5 +163,5 @@
+       raw.format !== COURSE_FORMAT ||
+       raw.version !== COURSE_VERSION ||
+-      JSON.stringify(raw).length > 3000000
++      JSON.stringify(raw).length > COURSE_MANIFEST_BYTES
+     )
+       bad();
+@@ -168,5 +170,5 @@
+       const n = c.codePointAt(0);
+       utf8Bytes += n < 128 ? 1 : n < 2048 ? 2 : n < 65536 ? 3 : 4;
+-      if (utf8Bytes > 3000000) bad();
++      if (utf8Bytes > COURSE_MANIFEST_BYTES) bad();
+     }
+     const sections = field("欄位", () =>
+--- a/src/web/teacher-course.js
++++ b/src/web/teacher-course.js
+@@ -4,5 +4,5 @@
+ import { fail, fileMetadata } from "./core.js";
+ import { normalizeBackgroundTheme, normalizeBoardLayout, normalizeBoardFont } from "./backgrounds.js";
+-import { COURSE_MAX_BYTES } from "./course-package.js";
++import { COURSE_MAX_BYTES, COURSE_MANIFEST_BYTES } from "./course-package.js";
+ 
+ export const TEACHER_COURSE_FORMAT = "mypad-teacher-course";
+@@ -151,5 +151,5 @@
+     raw.format !== TEACHER_COURSE_FORMAT ||
+     raw.version !== 1 ||
+-    new TextEncoder().encode(JSON.stringify(raw)).length > 3000000 ||
++    new TextEncoder().encode(JSON.stringify(raw)).length > COURSE_MANIFEST_BYTES ||
+     !plain(raw.board) ||
+     !Array.isArray(raw.files)
+--- a/src/web/course-archive.js
++++ b/src/web/course-archive.js
+@@ -8,5 +8,5 @@
+ import md5 from 'node-forge/lib/md5.js';
+ import { CHUNK_BYTES, fileChecksum } from './transfer-client.js';
+-import { validateCourse, COURSE_MAX_BYTES } from './course-package.js';
++import { validateCourse, COURSE_MAX_BYTES, COURSE_MANIFEST_BYTES } from './course-package.js';
+ 
+ export const bytesToBase64 = (bytes) => btoa(binary(bytes));
+@@ -31,4 +31,11 @@
+   const manifest = structuredClone(snapshot.manifest),
+     chunks = [];
++  // Account for each digest before downloading private attachments.
++  check();
++  const estimate = strToU8(JSON.stringify({...manifest,
++    files: manifest.files.map(f => ({...f, md5:'0'.repeat(32)}))})).length;
++  if (estimate > COURSE_MANIFEST_BYTES)
++    throw new Error('課程清單超過 10 MiB。請先複製看板，在副本分班或分單元匯出，保留原板。');
++  progress('課程清單 ' + Math.ceil(estimate / 1024) + ' KiB，附件 ' + manifest.files.length + ' 件');
+   let error = null;
+   const zip = new Zip((err, data) => {
+@@ -75,5 +82,5 @@
+     throw Error('這不是有效的 MyPad 課程 ZIP，請選擇原始匯出檔，不要解壓縮後重新壓縮。');
+   };
+-  if (!file || file.size < 22 || file.size > COURSE_MAX_BYTES + 5000000) invalid();
++  if (!file || file.size < 22 || file.size > COURSE_MAX_BYTES + COURSE_MANIFEST_BYTES + 2000000) invalid();
+   const read = async (start, length) => {
+     check();
+@@ -134,5 +141,5 @@
+       entries.has(name) ||
+       size < 1 ||
+-      size > (name === 'manifest.json' ? 3000000 : 1024 ** 3)
++      size > (name === 'manifest.json' ? COURSE_MANIFEST_BYTES : 1024 ** 3)
+     )
+       invalid();
+--- a/src/web/sticky-client.js
++++ b/src/web/sticky-client.js
+@@ -57,4 +57,13 @@
+     draft = null,
+     afterClose = null;
++  // Keep the original note revision and operation id. Never silently rebase or resubmit.
++  const held = new Map();
++  const sameSession = () => JSON.stringify([context().token, context().subject, context().boardId, context().board?.role]);
++  let session;
++  function checkSession() {
++    const next = sameSession();
++    if (session !== next) held.clear();
++    session = next;
++  }
+   const previews = new Map(),
+     message = (text) => ($('stickyStatus').textContent = text);
+@@ -194,5 +203,8 @@
+     $('stickySave').disabled = busy || readOnly();
+     $('stickyCancelEdit').disabled = busy;
+-    $('stickyText').disabled = busy || readOnly();
++    $('stickyText').disabled = busy;
++    $('stickyText').readOnly = readOnly();
++    $('stickyCancelEdit').textContent = readOnly() ? '放棄草稿' : '取消編輯';
++    $('stickyClose').textContent = readOnly() && editedNote() ? '保留草稿並關閉' : '關閉';
+     $('stickyColor').disabled = busy || readOnly();
+     $('stickyClose').disabled = busy;
+@@ -216,4 +228,8 @@
+       draftChanged();
+     }
++    if (!draft && selected && editedNote() && session === sameSession()) {
++      held.set(selected, { editing, operation, body: $('stickyText').value, color: $('stickyColor').value });
++    }
++    $('stickyText').value = '';
+     const callback = afterClose;
+     generation++;
+@@ -262,6 +278,18 @@
+       const value = await api('getStickyBoard', token, postId);
+       if (run !== generation || token !== context().token) return;
++      if (session !== sameSession()) return;
+       accept(value);
+-      message(statusText());
++      const copy = held.get(postId);
++      if (copy && !editing && data?.postId === postId) {
++        ({ editing, operation } = copy);
++        held.delete(postId);
++        $('stickyText').value = copy.body;
++        $('stickyColor').value = copy.color;
++        $('stickyFormTitle').textContent = '未送出的便利貼草稿';
++        form.hidden = false;
++        paint();
++      }
++      message(editedNote() && readOnly() ? '目前唯讀。可複製文字，關閉後草稿會保留在本分頁。' :
++        copy ? '已恢復草稿，請核對後儲存。' : statusText());
+       $('stickyRetry').hidden = true;
+     } catch (e) {
+@@ -408,4 +436,5 @@
+   async function commitEdit() {
+     if (!editing) return true;
++    if (readOnly()) return false;
+     if (busy) return false;
+     const body = $('stickyText').value,
+@@ -632,4 +661,5 @@
+     if (!context().board?.posts.some((p) => p.id === post.id && p.whiteboardEnabled)) return;
+     draft = null;
++    checkSession();
+     selected = post.id;
+     afterClose = onClose;
+@@ -662,4 +692,8 @@
+   }
+   function sync() {
++    if (session !== sameSession() && !draft) {
++      if (selected) void close(true);
++      checkSession();
++    }
+     if (!selected) return;
+     if (draft) {
+@@ -805,5 +839,5 @@
+   });
+   return {
+-    hasUnsaved: () => busy || editedNote(),
++    hasUnsaved: () => busy || held.size > 0 || editedNote(),
+     open,
+     openDraft,
+@@ -815,4 +849,6 @@
+       previews.clear();
+       void close(true);
++      held.clear();
++      session = undefined;
+     },
+   };
+--- a/src/web/ai-client.js
++++ b/src/web/ai-client.js
+@@ -189,6 +189,13 @@
+ 
+ export function createAiAssistant({ context, api, refresh, id }) {
+-  let current = null, keys;
++  let current = null, keys, owner, resume, dirty, choice;
++  const identity = () => {
++    const { token, subject, boardId, board } = context();
++    return JSON.stringify([token, subject, boardId, board?.id, board?.role, board?.isBoardOwner]);
++  };
++  const hasUnsaved = () => owner === identity() && !!dirty?.();
+   function reset() {
++    choice?.remove();
++    choice = resume = dirty = owner = null;
+     keys?.detach();
+     if (current) {
+@@ -201,5 +208,10 @@
+     const { board, token } = context();
+     if (!token || board?.role !== 'teacher' || board.studentView || document.body.dataset.embed) return;
++    if (current && owner === identity()) {
++      if (!current.open) resume?.();
++      return;
++    }
+     reset();
++    owner = identity();
+     const dialog = el('dialog');
+     current = dialog;
+@@ -210,5 +222,5 @@
+     const $ = (name) => dialog.querySelector('#ai' + name);
+     const alive = () =>
+-      current === dialog && context().token === token && context().board?.role === 'teacher';
++      current === dialog && identity() === owner && context().token === token && context().board?.role === 'teacher';
+     const allSections = () => context().board.sectionVisibility || context().board.sections;
+     const visible = () => allSections().filter((s) => !s.hidden);
+@@ -530,5 +542,5 @@
+         $('Topic').value = b.dataset.topic;
+       };
+-    const credentials = mountModelKey($('ModelKey'), $('Provider'), context);
++    let credentials = mountModelKey($('ModelKey'), $('Provider'), context);
+     keys = credentials;
+     resetModelInput($('Model'), $('Provider').value, models);
+@@ -621,4 +633,5 @@
+         const result = await rpc('publish', { ...batch, draftId, requestId });
+         $('Json').value = '';
++        $('Topic').value = '';
+         $('Cards').replaceChildren();
+         $('SectionRows').replaceChildren();
+@@ -667,7 +680,39 @@
+         });
+     };
+-    $('Close').onclick = reset;
++    // Keep the actual preview controls (including section edits) only in this tab.
++    dirty = () => busy || tab === 'preview' || !!($('Topic').value.trim() || $('Json').value.trim());
++    function requestClose() {
++      if (!alive() || !dirty()) return reset();
++      if (choice?.open) return;
++      const prompt = choice = el('dialog');
++      prompt.setAttribute('aria-label', 'AI 助教草稿');
++      prompt.style.cssText = 'max-width:min(92vw,28rem);padding:1.3rem;border:0;border-radius:1rem;line-height:1.7';
++      const cancel = () => { prompt.remove(); choice = null; };
++      prompt.oncancel = (e) => { e.preventDefault(); cancel(); };
++      prompt.append(el('p', busy ? '正在處理，請稍候。關閉不會撤銷已送出的要求。' :
++        '尚有未發布的內容。草稿只保留在本分頁，登出、換板或重新整理會清除。'),
++        button('繼續編輯', cancel));
++      if (!busy) prompt.append(button('保留草稿', () => {
++        cancel();
++        $('Key').value = '';
++        $('Once').hidden = true;
++        credentials.detach();
++        resume = () => {
++          resume = null;
++          keys = credentials = mountModelKey($('ModelKey'), $('Provider'), context);
++          updateTargets();
++          dialog.showModal();
++          note('已恢復本分頁草稿，請核對欄位後發布。');
++        };
++        dialog.close();
++      }));
++      prompt.append(button(busy ? '關閉視窗' : '放棄內容', reset));
++      document.body.append(prompt);
++      prompt.showModal();
++    }
++    $('Close').onclick = requestClose;
++    dialog.oncancel = (e) => { e.preventDefault(); requestClose(); };
+     dialog.onclose = () => {
+-      if (current === dialog) reset();
++      if (current === dialog && !dialog.open && !resume) reset();
+     };
+     if (window.MYPAD_DEMO) {
+@@ -687,4 +732,4 @@
+     dialog.showModal();
+   }
+-  return { open, reset };
++  return { open, reset, hasUnsaved };
+ }
+--- a/src/web/menu-client.js
++++ b/src/web/menu-client.js
+@@ -270,4 +270,5 @@
+   return {
+     sync,
++    hasUnsaved: assistant.hasUnsaved,
+     reset() {
+       assistant.reset();
+--- a/src/web/board-copy.js
++++ b/src/web/board-copy.js
+@@ -22,4 +22,9 @@
+  */
+ export function boardCopyInput(input) {
++  const timeMode = input?.timeMode ?? 'legacy';
++  const shiftDays = timeMode === 'shift' ? input?.shiftDays : 0;
++  if (!['legacy', 'clear', 'keep', 'shift'].includes(timeMode) ||
++      !Number.isSafeInteger(shiftDays) || Math.abs(shiftDays) > 3650)
++    fail('INVALID_INPUT', '請選擇時間處理方式，並填寫正負 3650 天內的整數。');
+   const title = typeof input?.title === "string" ? input.title.trim() : "";
+   if (
+@@ -36,5 +41,5 @@
+     operationId: input.operationId,
+     title,
+-    baseVersion: input.baseVersion,
++    timeMode, shiftDays, baseVersion: input.baseVersion,
+   };
+ }
+@@ -124,4 +129,16 @@
+   const bg = backgroundAsset(source);
+   if (bg) next.backgroundId = bind(bg).id;
++  const postIds = new Map();
++  const moveTime = (value) => {
++    if (!value || !input.shiftDays) return value;
++    const date = new Date(Date.parse(value) + input.shiftDays * 86400000);
++    if (!(date.getUTCFullYear() >= 2000 && date.getUTCFullYear() <= 2099))
++      fail('INVALID_INPUT', '平移後的日期須在 2000～2099 年內。');
++    return date.toISOString();
++  };
++  const copyWindow = (window) => ({
++    ...(window.startAt !== undefined && { startAt: moveTime(window.startAt) }),
++    ...(window.endAt !== undefined && { endAt: moveTime(window.endAt) }),
++  });
+   next.posts = source.posts
+     .filter((p) => !p.deletedAt)
+@@ -129,4 +146,5 @@
+       const id = "boardcopy-" + input.operationId + "-" + i,
+         sectionId = sections.get(p.sectionId);
++      postIds.set(p.id, id);
+       if (!sectionId)
+         fail("COPY_CONFLICT", "來源貼文的欄位不存在，請先整理看板。");
+@@ -141,5 +159,5 @@
+         title: p.title,
+         ...(p.mapPin ? { mapPin: { ...p.mapPin } } : {}),
+-        ...(p.displayWindow ? { displayWindow: { ...p.displayWindow } } : {}),
++        ...(p.displayWindow && input.timeMode !== 'clear' ? { displayWindow: copyWindow(p.displayWindow) } : {}),
+         body: p.body,
+         sectionId,
+@@ -183,4 +201,22 @@
+     operations: [],
+   }));
++  if (['keep', 'shift'].includes(input.timeMode) && source.activitySchedules) {
++    const clouds = new Map(source.wordClouds?.map((a, i) => [a.id, next.wordClouds[i].id]));
++    const targets = new Map([['section', sections], ['polls', postIds], ['whiteboard', postIds], ['wordCloud', clouds]]);
++    const schedules = [];
++    for (const [key, window] of Object.entries(source.activitySchedules)) {
++      const split = key.indexOf(':');
++      let target = key;
++      if (split >= 0) {
++        const kind = key.slice(0, split);
++        const mapped = targets.get(kind)?.get(key.slice(split + 1));
++        if (!mapped) continue; // Do not carry student-specific tasks or orphan schedules.
++        target = kind + ':' + mapped;
++      }
++      schedules.push([target, { ...copyWindow(window), revision: 1,
++        ...(window.afterDeadline && { afterDeadline: { ...window.afterDeadline } }) }]);
++    }
++    next.activitySchedules = Object.fromEntries(schedules);
++  }
+   next.lottery = {
+     revision: 0,
+--- a/src/web/board-copy-client.js
++++ b/src/web/board-copy-client.js
+@@ -66,4 +66,22 @@
+     }
+   }
++  const dates = document.createElement('div');
++  dates.innerHTML = '<label>貼文顯示與活動時間<select id="copyTimeMode">' +
++    '<option value="clear">清除時間，重新安排</option><option value="keep">沿用原時間</option>' +
++    '<option value="shift">整體平移日期</option></select></label>' +
++    '<label hidden>平移天數（負數提前）<input type="number" min="-3650" max="3650" value="7" id="copyShiftDays"></label>' +
++    '<p role="status"></p>';
++  const mode = dates.querySelector('select'), days = dates.querySelector('input');
++  function showDates() {
++    const board = context().board;
++    const count = (board.posts || []).filter(p => p.displayWindow).length;
++    const activities = Object.values(board.schedules || {}).filter(s => s.startAt || s.endAt).length;
++    days.parentElement.hidden = mode.value !== 'shift';
++    dates.querySelector('p').textContent = '目前可見範圍有 ' + count + ' 篇限時貼文、' + activities +
++      ' 項排程。' + (mode.value === 'clear' ? '副本會解除時間限制，請先核對再邀請學生。' :
++      mode.value === 'keep' ? '已到期的活動仍會截止。' : '開始與截止時間一起移動。') +
++      '手動隱藏與鎖定維持不變。';
++  }
++  mode.onchange = showDates;
+   function open() {
+     sync();
+@@ -72,4 +90,12 @@
+       pending?.title || context().board.title.slice(0, 116) + '（副本）';
+     $('boardCopyTitleInput').disabled = !!pending;
++    $('boardCopyTitleInput').closest('label').after(dates);
++    if (pending && !pending.timeMode && !mode.querySelector('[value="legacy"]'))
++      mode.add(new Option('接續先前複製（僅保留貼文時間）', 'legacy'));
++    if (!pending) mode.querySelector('[value="legacy"]')?.remove();
++    mode.value = pending ? pending.timeMode || 'legacy' : 'clear';
++    days.value = String(pending?.shiftDays ?? 7);
++    mode.disabled = days.disabled = !!pending;
++    showDates();
+     $('boardCopyCreate').hidden = false;
+     $('boardCopyCreate').disabled = false;
+@@ -88,5 +114,12 @@
+         return;
+       }
+-      pending = { operationId: id(), title, baseVersion: context().board.version };
++      const shiftDays = mode.value === 'shift' ? days.valueAsNumber : 0;
++      if (!Number.isInteger(shiftDays) || Math.abs(shiftDays) > 3650) {
++        $('boardCopyStatus').textContent = '請填寫正負 3650 天內的整數。';
++        days.focus();
++        return;
++      }
++      pending = { operationId: id(), title, baseVersion: context().board.version, timeMode: mode.value, shiftDays };
++      mode.disabled = days.disabled = true;
+       store.set(key(), JSON.stringify(pending));
+     }
+@@ -147,4 +180,5 @@
+         pending = null;
+         $('boardCopyTitleInput').disabled = false;
++        mode.disabled = days.disabled = false;
+       }
+       $('boardCopyStatus').textContent =
